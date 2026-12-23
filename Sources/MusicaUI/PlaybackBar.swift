@@ -2,55 +2,70 @@ import MusicaLibrary
 import MusicaPlayback
 import SwiftUI
 
-/// Transport, output and volume. Has no position slider, because there is no seeking (PLAY-001).
+/// Floats over the content, which scrolls underneath (UI-028).
 struct PlaybackBar: View {
+    /// The height pages keep free at the bottom.
+    static let room: CGFloat = 80
+
     let session: AppSession
     private var player: Player { session.player }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
-            NoticeRow(player: player).padding(.horizontal).padding(.top, player.notice == nil ? 0 : 8)
-            HStack(spacing: 16) {
-                TransportButtons(player: player)
-                nowPlaying
-                Spacer()
-                OutputMenu(player: player)
-                VolumeSlider(player: player)
-                Button("Now Playing", systemImage: "arrow.up.left.and.arrow.down.right") {
-                    session.browser.isNowPlaying = true
+        GlassEffectContainer {
+            VStack(spacing: 8) {
+                if player.notice != nil {
+                    NoticeRow(player: player)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .glassEffect(.regular, in: .capsule)
                 }
-                .labelStyle(.iconOnly).help("Show Now Playing")
+                HStack(spacing: 14) {
+                    TransportButtons(player: player).font(.title2)
+                    nowPlaying
+                    OutputMenu(player: player).labelStyle(.iconOnly)
+                    VolumeSlider(player: player).frame(width: 110)
+                    Button("Now Playing", systemImage: "arrow.up.left.and.arrow.down.right") {
+                        session.browser.isNowPlaying = true
+                    }
+                    .labelStyle(.iconOnly).help("Show Now Playing")
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 20)
+                .frame(height: 58)
+                .glassEffect(.regular, in: .capsule)
             }
-            .padding()
         }
-        .background(.bar)
+        .frame(maxWidth: 860)
+        .padding(.horizontal, 20).padding(.bottom, 14).padding(.top, 8)
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var nowPlaying: some View {
         if let entry = player.queue.current, let track = player.queue.currentTrack {
-            Button { session.browser.showAlbum(entry.album.id) } label: {
-                HStack {
-                    CoverView(
-                        album: entry.album.id, title: entry.album.title,
-                        artist: entry.album.artist ?? "", size: .grid, model: session.model
-                    )
-                    .frame(width: 40)
-                    VStack(alignment: .leading) {
-                        Text(track.title).lineLimit(1)
-                        Text("\(track.artist ?? entry.album.artist ?? "") — \(entry.album.title)")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            HStack(spacing: 10) {
+                Button { session.browser.showAlbum(entry.album.id) } label: {
+                    CoverView(entry.album, .grid, model: session.model).frame(width: 42)
+                }
+                .help("Show the album").accessibilityLabel("Show the album")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(track.title).fontWeight(.semibold).lineLimit(1)
+                    Text([track.artist ?? entry.album.artist, entry.album.title]
+                        .compactMap { $0 }.joined(separator: " — "))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    PositionSlider(player: player, isLarge: false)
+                }
+                if !player.queue.upcoming.isEmpty {
+                    Menu("Next: \(player.queue.upcoming.count)", systemImage: "list.bullet") {
+                        Section("Next") {
+                            ForEach(player.queue.upcoming) { entry in Text(entry.album.title) }
+                        }
                     }
+                    .labelStyle(.iconOnly).menuStyle(.button).menuIndicator(.hidden).fixedSize()
+                    .help("Albums waiting: \(player.queue.upcoming.count)")
                 }
             }
-            .buttonStyle(.plain)
-            .help("Show the album")
-        }
-        if !player.queue.upcoming.isEmpty {
-            Menu("Next: \(player.queue.upcoming.count)") {
-                ForEach(player.queue.upcoming) { entry in Text(entry.album.title) }
-            }
-            .fixedSize()
+            .frame(maxWidth: .infinity)
+        } else {
+            Text("Not playing").foregroundStyle(.secondary).frame(maxWidth: .infinity)
         }
     }
 }
@@ -68,21 +83,135 @@ struct NoticeRow: View {
     }
 }
 
+/// For Now Playing and the page of the playing album (UI-027).
+struct LargeControls: View {
+    let player: Player
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            PositionSlider(player: player, isLarge: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 28) {
+                    transport
+                    volume
+                }
+                VStack(alignment: .leading, spacing: 14) {
+                    transport
+                    volume
+                }
+            }
+        }
+    }
+
+    private var transport: some View {
+        TransportButtons(player: player, spacing: 26).font(.system(size: 30)).buttonStyle(.plain)
+    }
+    private var volume: some View {
+        VolumeSlider(player: player).frame(minWidth: 130, maxWidth: 200)
+    }
+}
+
 struct TransportButtons: View {
     let player: Player
+    var spacing: CGFloat = 12
+
     var body: some View {
-        HStack {
+        HStack(spacing: spacing) {
             Button("Previous", systemImage: "backward.fill") { player.previous() }
                 .disabled(player.queue.current == nil)
-            Button(
-                player.state == .playing ? "Pause" : "Play",
-                systemImage: player.state == .playing ? "pause.fill" : "play.fill"
-            ) { player.togglePlay() }
+            // Both symbols keep their place, so the buttons beside them do not move.
+            Button { player.togglePlay() } label: {
+                ZStack {
+                    Image(systemName: "pause.fill").opacity(player.state == .playing ? 1 : 0)
+                    Image(systemName: "play.fill").opacity(player.state == .playing ? 0 : 1)
+                }
+                .contentShape(.rect)
+            }
+            .accessibilityLabel(player.state == .playing ? "Pause" : "Play")
             .disabled(!player.canPlay)
             Button("Next", systemImage: "forward.fill") { player.next() }
                 .disabled(player.queue.current == nil)
         }
         .labelStyle(.iconOnly)
+    }
+}
+
+/// Shows and changes the position in the track. Absent when seeking is off (PLAY-007).
+struct PositionSlider: View {
+    let player: Player
+    /// With a knob and times, or else a thin line.
+    let isLarge: Bool
+    @ViewState private var drag: Drag?
+
+    private struct Drag {
+        var track: Int64?
+        var seconds: Double
+    }
+
+    var body: some View {
+        if player.canSeek, let duration = player.queue.currentTrack?.duration {
+            TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                let seconds = min(duration, drag?.seconds ?? player.position)
+                if isLarge {
+                    VStack(spacing: 2) {
+                        slider(seconds, duration)
+                        HStack {
+                            Text(PlaybackText.duration(seconds))
+                            Spacer()
+                            Text(PlaybackText.duration(duration))
+                        }
+                        .font(.callout).monospacedDigit().foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    }
+                } else {
+                    line(seconds, duration)
+                }
+            }
+        }
+    }
+
+    private func slider(_ seconds: Double, _ duration: Double) -> some View {
+        Slider(value: Binding { seconds } set: { new in
+            if drag == nil { player.seek(to: new) } else { drag?.seconds = new }
+        }, in: 0...duration) {
+            Text("Position")
+        } onEditingChanged: { isEditing in
+            if isEditing { begin(at: seconds) } else { end() }
+        }
+        .labelsHidden()
+        .accessibilityValue(PlaybackText.duration(seconds))
+    }
+
+    private func line(_ seconds: Double, _ duration: Double) -> some View {
+        GeometryReader { area in
+            let width = max(1, area.size.width)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.primary.opacity(0.2))
+                Capsule().fill(.primary.opacity(0.8)).frame(width: width * seconds / duration)
+            }
+            .frame(height: drag == nil ? 3 : 5)
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if drag == nil { begin(at: seconds) }
+                        drag?.seconds = min(1, max(0, value.location.x / width)) * duration
+                    }
+                    .onEnded { _ in end() })
+        }
+        .frame(height: 10)
+        .accessibilityRepresentation { slider(seconds, duration) }
+    }
+
+    private func begin(at seconds: Double) {
+        drag = Drag(track: player.queue.currentTrack?.id, seconds: seconds)
+    }
+
+    /// The music moves when the user lets go, unless another track has started meanwhile.
+    private func end() {
+        if let drag, drag.track == player.queue.currentTrack?.id { player.seek(to: drag.seconds) }
+        drag = nil
     }
 }
 
@@ -118,7 +247,6 @@ struct VolumeSlider: View {
             Image(systemName: "speaker.wave.3.fill")
         }
         .labelsHidden()
-        .frame(width: 160)
         .help("Volume in Musica for this output. The system volume is not changed.")
     }
 }
@@ -144,6 +272,10 @@ public struct PlaybackCommands: Commands {
                 session.browser.isNowPlaying.toggle()
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
+            Button(session.isFullScreen ? "Exit Full Screen" : "Enter Full Screen") {
+                session.toggleFullScreen()
+            }
+            .keyboardShortcut("f", modifiers: [.command, .control])  // KEY-006
         }
         CommandMenu("Playback") {
             // Space works too. As a menu shortcut it would block spaces in the search field.

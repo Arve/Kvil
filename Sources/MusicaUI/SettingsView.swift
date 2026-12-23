@@ -6,7 +6,20 @@ public struct SettingsView: View {
 
     public var body: some View {
         @Bindable var model = session.model
+        @Bindable var session = session
         Form {
+            Section("Playback") {
+                Toggle(
+                    "Allow seeking within tracks",
+                    isOn: Binding { session.player.allowsSeeking } set: {
+                        session.player.setAllowsSeeking($0)
+                    })
+                Text("When off, the position slider is removed everywhere, including Control Center.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle(
+                    "Keep the display on while Now Playing is in full screen",
+                    isOn: $session.keepsDisplayAwake)
+            }
             Section("Browsing") {
                 Toggle("Hide lossy music", isOn: $model.filter.hidesLossy)
                 Toggle("Hide singles", isOn: $model.filter.hidesSingles)

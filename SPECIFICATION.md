@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.8.0  
+**Version:** 0.9.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -454,8 +454,8 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-009 | Define threat model and implementation for optional database encryption. **Policy resolved (SEC-006); method and any dependency open.** |
 | TBD-010 | Confirm whether manual vinyl flipping affects playback order or only visual presentation. **Resolved (D-012).** |
 | TBD-011 | How is a file fingerprint computed (content hash, or size and modification time)? **Resolved: audio-data SHA-256 (D-016).** |
-| TBD-012 | Do Cmd-Left and Cmd-Right move within the track or between tracks? Do Space and the plain arrows remain? Until settled, they skip tracks and all remain. |
-| TBD-013 | The mockup for UI-027 shows a repeat control, but QUE-002 forbids repeat. |
+| TBD-012 | Do Cmd-Left and Cmd-Right move within the track or between tracks? Do Space and the plain arrows remain? **Resolved: they skip tracks. Space remains; plain arrows do not change the volume (D-046).** |
+| TBD-013 | The mockup for UI-027 shows a repeat control, but QUE-002 forbids repeat. **Resolved: not intended. There is no repeat (D-046).** |
 
 ## 16. Agent implementation rules
 
@@ -493,8 +493,10 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-024 | Albums without a genre MUST be shown under "No genre". Genres MUST NOT be guessed. |
 | UI-025 | The application has one browsing window. |
 | UI-026 | The background of Now Playing MUST take on characteristics, such as the colours, of the album cover when there is one. |
-| UI-027 | Now Playing and the album view MUST have large playback controls to the right of the cover, as in `Mockups/p4a-now-playing.png`. The mockup's "Cover Art" control is not part of the design, and its repeat control conflicts with QUE-002 (TBD-013). |
+| UI-027 | Now Playing and the album view MUST have large playback controls to the right of the cover, as in `Mockups/p4a-now-playing.png`. The mockup's "Cover Art" and repeat controls are not part of the design. On an album page these controls appear only while that album is playing; otherwise there is a Play button. |
 | UI-028 | The playback controls at the bottom of the window MUST use Liquid Glass and show the album cover. |
+| UI-029 | The content area SHOULD resemble `Mockups/p4a-apple-music.png`. The sidebar MUST offer what this specification defines, not Apple Music's sections. |
+| UI-030 | A Home view MUST show rows of albums, as in `Mockups/p4a-apple-music-home-view.png`: recently played and favorite albums, and recommendations once they exist (UI-005). |
 | UI-019 | Favorites apply to albums only and MUST be available from the media browser. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
@@ -502,10 +504,10 @@ A requirement change MUST be reflected here before the corresponding implementat
 | QUE-004 | (Later) Mixtapes are a separate browser feature with deliberate user friction. |
 | AUD-014 | If the selected output becomes unavailable, playback MUST stop, the system default output MUST become selected without resuming, and an in-app notification MUST be shown. Modal or system-wide dialogs MUST NOT be used. |
 | KEY-001 | In the file browser and artist views, typing MUST focus the closest match. |
-| KEY-002 | Cmd-Up and Cmd-Down MUST change application or renderer volume in every view, within WIIM-013 limits. In Now Playing and vinyl views, up/down arrows without Cmd also do so (TBD-012). |
+| KEY-002 | Cmd-Up and Cmd-Down MUST change application or renderer volume in every view, within WIIM-013 limits. Arrows without Cmd MUST NOT change the volume. |
 | KEY-003 | Media playback keys MUST work while the app runs, even with no window. |
 | KEY-004 | macOS volume keys MUST NOT change WiiM volume. |
-| KEY-005 | Playback shortcuts MUST be the media keys, the volume shortcuts in KEY-002, and Cmd-Left and Cmd-Right for rewind and fast-forward (TBD-012). While text is being edited, Cmd with an arrow MUST keep its text meaning. |
+| KEY-005 | Playback shortcuts MUST be the media keys, the volume shortcuts in KEY-002, Cmd-Left and Cmd-Right for the previous and next track, and Space for play and pause. While text is being edited, Cmd with an arrow MUST keep its text meaning. |
 | KEY-006 | Full screen MUST have the standard macOS keyboard shortcut. |
 | WIIM-015 | The WiiM volume control MUST be unavailable until the volume has been read from the device. |
 | WIIM-016 | When a WiiM is the selected output, the app MUST show what it is playing. |

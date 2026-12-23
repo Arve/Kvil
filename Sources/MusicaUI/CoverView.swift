@@ -1,4 +1,5 @@
 import MusicaLibrary
+import MusicaPlayback
 import SwiftUI
 
 /// An album's cover, or a plain one with its title and artist (UI-021).
@@ -13,13 +14,19 @@ struct CoverView: View {
     var body: some View {
         ZStack {
             if let image = image ?? model.cachedCover(album, size) {
-                Color.clear.overlay { Image(nsImage: image).resizable().scaledToFit() }
+                // Scans are often a little off square. Those are trimmed; others are shown whole.
+                let ratio = image.size.width / max(1, image.size.height)
+                Color.clear.overlay {
+                    Image(nsImage: image).resizable()
+                        .aspectRatio(contentMode: (0.88...1.14).contains(ratio) ? .fill : .fit)
+                }
             } else {
                 plain
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: 6))
+        .clipShape(.rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.1)) }
         .accessibilityHidden(true)
         .task(id: LoadID(album: album, revision: model.coverRevision[album] ?? 0)) {
             image = await model.cover(album, size)
@@ -44,7 +51,11 @@ struct CoverView: View {
             .padding(area.size.width * 0.09)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(Color(hue: Self.hue(title + artist), saturation: 0.35, brightness: 0.42))
+        .background(Self.plainColor(title + artist))
+    }
+
+    static func plainColor(_ text: String) -> Color {
+        Color(hue: hue(text), saturation: 0.35, brightness: 0.42)
     }
 
     /// The same colour for the same album every time.
@@ -58,5 +69,11 @@ extension CoverView {
         self.init(
             album: album.id, title: PlaybackText.title(album), artist: PlaybackText.artist(album),
             size: size, model: model)
+    }
+
+    init(_ album: PlayableAlbum, _ size: CoverStore.Size, model: LibraryModel) {
+        self.init(
+            album: album.id, title: album.title, artist: album.artist ?? "", size: size,
+            model: model)
     }
 }

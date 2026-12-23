@@ -16,6 +16,12 @@ public final class AppSession {
     @ObservationIgnored private weak var window: NSWindow?
     @ObservationIgnored private var keyMonitor: Any?
     private(set) var isFullScreen = false
+    /// AUD-012. On by default, and kept between launches.
+    var keepsDisplayAwake: Bool {
+        didSet { defaults.set(!keepsDisplayAwake, forKey: Self.letsDisplaySleep) }
+    }
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let letsDisplaySleep = "letsDisplaySleep"
 
     public convenience init() {
         self.init(
@@ -23,13 +29,19 @@ public final class AppSession {
             sleep: SleepGuard())
     }
 
-    init(model: LibraryModel, player: Player, media: any MediaCenter, sleep: SleepGuard) {
+    init(
+        model: LibraryModel, player: Player, media: any MediaCenter, sleep: SleepGuard,
+        defaults: UserDefaults = .standard
+    ) {
+        self.defaults = defaults
+        keepsDisplayAwake = !defaults.bool(forKey: Self.letsDisplaySleep)
         self.model = model
         self.player = player
         self.media = media
         self.sleep = sleep
         player.onTrackPlayed = { [weak model] track in model?.recordPlay(track.id) }
         media.connect { [weak player] in player?.perform($0) }
+        media.connectSeeking { [weak player] in player?.seek(to: $0) }
         followPlayer()
         followFullScreen()
     }
@@ -63,7 +75,9 @@ public final class AppSession {
 
     private func followPlayer() {
         let changes = Observations { [player] in
-            Changes(info: player.mediaInfo, album: player.queue.current?.album.id)
+            Changes(
+                info: player.mediaInfo, album: player.queue.current?.album.id,
+                canSeek: player.canSeek, jumps: player.positionJumps)
         }
         Task { [weak self] in
             var cover: (album: Int64, data: Data?)?
@@ -71,16 +85,19 @@ public final class AppSession {
                 guard let self else { return }
                 guard var info = change.info, let album = change.album else {
                     media.show(nil)
+                    media.showPosition(nil)
                     continue
                 }
                 if cover?.album != album {
                     media.show(info)  // The cover can take a moment.
+                    media.showPosition(player.mediaPosition)
                     cover = (album, await model.coverData(album, .grid))
                     if player.queue.current?.album.id != album { continue }
                     info = player.mediaInfo ?? info
                 }
                 info.cover = cover?.data
                 media.show(info)
+                media.showPosition(player.mediaPosition)
             }
         }
     }
@@ -88,6 +105,8 @@ public final class AppSession {
     private struct Changes: Equatable, Sendable {
         var info: MediaInfo?
         var album: Int64?
+        var canSeek: Bool
+        var jumps: Int
     }
 
     // MARK: - Window
@@ -112,13 +131,23 @@ public final class AppSession {
         }
     }
 
+    /// Lets the backdrop of Now Playing reach the top of the window.
+    func setTitleBar(isClear: Bool) {
+        window?.titlebarAppearsTransparent = isClear
+        window?.titlebarSeparatorStyle = isClear ? .none : .automatic
+    }
+
+    func toggleFullScreen() {
+        if let window, window.isVisible { window.toggleFullScreen(nil) }
+    }
+
     func setFullScreen(_ value: Bool) { isFullScreen = value }
 
     /// AUD-012
     private func followFullScreen() {
         let active = Observations { [weak self] in
             guard let self else { return false }
-            return isFullScreen && browser.isNowPlaying
+            return keepsDisplayAwake && isFullScreen && browser.isNowPlaying
         }
         Task { [weak sleep] in for await value in active { sleep?.set(value) } }
     }
@@ -144,13 +173,12 @@ public final class AppSession {
     /// Returns true if the key was used.
     func handle(_ characters: String, isEditing: Bool) -> Bool {
         let context = KeyAction.Context(
-            isEditing: isEditing, isNowPlaying: browser.isNowPlaying,
+            isEditing: isEditing,
             acceptsTyping: browser.acceptsTyping, isTyping: browser.isTyping())
         switch KeyAction.action(for: characters, in: context) {
         case .togglePlay:
             guard player.canPlay else { return false }
             player.togglePlay()
-        case .changeVolume(let step): player.setVolume(player.volume + step)  // KEY-002
         case .type(let text): browser.type(text)
         case nil: return false
         }

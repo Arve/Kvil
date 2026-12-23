@@ -12,12 +12,21 @@ struct MediaInfo: Equatable, Sendable {
     var cover: Data?
 }
 
+struct MediaPosition: Equatable, Sendable {
+    var seconds: Double
+    var duration: Double
+}
+
 /// macOS media keys and Control Center (AUD-010). Faked in tests.
 @MainActor
 protocol MediaCenter: AnyObject {
     func connect(_ handle: @escaping @MainActor (MediaCommand) -> Void)
     /// Nil when nothing is playing.
     func show(_ info: MediaInfo?)
+    /// Called with the seconds the user asked for.
+    func connectSeeking(_ handle: @escaping @MainActor (Double) -> Void)
+    /// Nil when there is no seeking (PLAY-007). Called after `show`, and when the position jumps.
+    func showPosition(_ position: MediaPosition?)
 }
 
 @MainActor
@@ -36,9 +45,10 @@ final class SystemMediaCenter: MediaCenter {
             remote.isEnabled = true
             remote.addTarget(handler: Self.handler(command, handle))
         }
-        // There is no seeking (PLAY-001).
+        // Seeking is done with the position slider only.
+        center.changePlaybackPositionCommand.isEnabled = false
         for remote in [
-            center.changePlaybackPositionCommand, center.seekForwardCommand,
+            center.seekForwardCommand,
             center.seekBackwardCommand, center.skipForwardCommand, center.skipBackwardCommand,
         ] { remote.isEnabled = false }
     }
@@ -50,7 +60,7 @@ final class SystemMediaCenter: MediaCenter {
             center.playbackState = .stopped
             return
         }
-        // No duration, so that Control Center shows no position slider.
+        // `showPosition` adds the duration. Without it, Control Center shows no position slider.
         var values: [String: Any] = [
             MPMediaItemPropertyTitle: info.title, MPMediaItemPropertyAlbumTitle: info.album,
             MPNowPlayingInfoPropertyPlaybackRate: info.isPlaying ? 1.0 : 0.0,
@@ -63,12 +73,36 @@ final class SystemMediaCenter: MediaCenter {
         center.playbackState = info.isPlaying ? .playing : .paused
     }
 
+    func connectSeeking(_ handle: @escaping @MainActor (Double) -> Void) {
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand
+            .addTarget(handler: Self.seekHandler(handle))
+    }
+
+    func showPosition(_ position: MediaPosition?) {
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = position != nil
+        let center = MPNowPlayingInfoCenter.default()
+        guard var values = center.nowPlayingInfo else { return }
+        values[MPMediaItemPropertyPlaybackDuration] = position?.duration
+        values[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position?.seconds
+        center.nowPlayingInfo = values
+    }
+
     // macOS calls these closures on threads of its own, so they must not belong to the main actor.
     nonisolated private static func handler(
         _ command: MediaCommand, _ handle: @escaping @MainActor (MediaCommand) -> Void
     ) -> @Sendable (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus {
         { _ in
             Task { @MainActor in handle(command) }
+            return .success
+        }
+    }
+    nonisolated private static func seekHandler(
+        _ handle: @escaping @MainActor (Double) -> Void
+    ) -> @Sendable (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus {
+        { event in
+            guard let seconds = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime
+            else { return .commandFailed }
+            Task { @MainActor in handle(seconds) }
             return .success
         }
     }
@@ -86,6 +120,11 @@ extension Player {
         case .next: next()
         case .previous: previous()
         }
+    }
+
+    var mediaPosition: MediaPosition? {
+        guard canSeek, let duration = queue.currentTrack?.duration else { return nil }
+        return MediaPosition(seconds: position, duration: duration)
     }
 
     var mediaInfo: MediaInfo? {

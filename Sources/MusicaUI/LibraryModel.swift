@@ -58,8 +58,9 @@ public final class LibraryModel {
             self.library = library
             Task { [weak self] in
                 for await snapshot in await library.snapshots() {
-                    self?.snapshot = snapshot
+                    // Albums first, so a finished scan is never shown without its albums.
                     await self?.reloadAlbums()
+                    self?.snapshot = snapshot
                     self?.isLoaded = true
                 }
             }

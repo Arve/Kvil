@@ -2,30 +2,44 @@ import Foundation
 import MusicaLibrary
 import Observation
 
-enum BrowserSection: String, CaseIterable, Identifiable {
-    case albums, artists, genres, recentlyPlayed, favorites, library
+enum BrowserSection: String, Identifiable {
+    case home, recentlyPlayed, artists, albums, genres, favorites, folders
     var id: String { rawValue }
+
+    /// The sidebar's groups.
+    static let library: [BrowserSection] = [.recentlyPlayed, .artists, .albums, .genres, .favorites]
+    static let files: [BrowserSection] = [.folders]
 
     var title: String {
         switch self {
-        case .albums: "Albums"
-        case .artists: "Artists"
-        case .genres: "Genres"
+        case .home: "Home"
         case .recentlyPlayed: "Recently Played"
+        case .artists: "Artists"
+        case .albums: "Albums"
+        case .genres: "Genres"
         case .favorites: "Favorites"
-        case .library: "Library"
+        case .folders: "Music Folders"
         }
     }
     var symbol: String {
         switch self {
-        case .albums: "square.stack"
-        case .artists: "music.microphone"
-        case .genres: "guitars"
+        case .home: "house"
         case .recentlyPlayed: "clock"
+        case .artists: "music.microphone"
+        case .albums: "square.stack"
+        case .genres: "guitars"
         case .favorites: "star"
-        case .library: "music.note.house"
+        case .folders: "folder"
         }
     }
+}
+
+extension [LibraryAlbum] {
+    /// Newest first (UI-003, UI-023).
+    var recentlyPlayed: [LibraryAlbum] {
+        filter { $0.lastPlayed != nil }.sorted { $0.lastPlayed! > $1.lastPlayed! }
+    }
+    var favorites: [LibraryAlbum] { filter(\.isFavorite) }
 }
 
 enum Route: Hashable {

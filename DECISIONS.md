@@ -204,6 +204,12 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** PLAY-001, PLAY-007
 
 ## D-045 — Direction for Now Playing and the playback controls
-- **Status:** Accepted (2026-12-23). The detailed design is still under discussion.
+- **Status:** Accepted (2026-12-23). Details in D-046.
 - **Decision:** Cover on the left with large controls on the right, a background that takes on the cover's character, and Liquid Glass controls at the bottom. Keeping the display awake becomes a preference.
 - **Requirements:** AUD-012, UI-026 to UI-028, KEY-002, KEY-005, KEY-006
+
+## D-046 — Details of the Now Playing, album and Home design
+- **Status:** Accepted (2026-12-23)
+- **Decision:** Cmd-Left and Cmd-Right skip tracks, because seeking from the keyboard is not important. Volume changes need Cmd, so they are always deliberate. No repeat. The album page, bottom bar and Home follow Apple Music's content area; the sidebar follows this specification. Turning seeking off removes the position display too.
+- **Assumed:** Home has only the rows the specification defines, so no "Recently Added". Musica still opens on Albums.
+- **Requirements:** KEY-002, KEY-005, PLAY-001, PLAY-007, UI-026 to UI-030

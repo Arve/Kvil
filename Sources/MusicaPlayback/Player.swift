@@ -2,8 +2,6 @@ import Foundation
 import Observation
 
 /// Playback state and commands. Independent of the UI (AUD-005).
-///
-/// There is deliberately no seeking (PLAY-001).
 @MainActor
 @Observable
 public final class Player {
@@ -19,6 +17,10 @@ public final class Player {
     /// The app's own volume for the output in use, 0 to 1 (AUD-008).
     public private(set) var volume = 1.0
     public private(set) var switchesSampleRate: Bool
+    /// PLAY-007
+    public private(set) var allowsSeeking: Bool
+    /// Changes when the position jumps, for whoever shows it without asking all the time.
+    public private(set) var positionJumps = 0
     /// Something the user should know, shown inside the app (AUD-014).
     public private(set) var notice: String?
 
@@ -30,6 +32,8 @@ public final class Player {
     private let defaults: UserDefaults
     private let settleTime: Duration
     private var run = 0
+    /// Where the run began, shown until sound is ready.
+    @ObservationIgnored private var startSeconds = 0.0
     private var outputName = "The output"
     /// The track the output reported last, until something interrupts it.
     @ObservationIgnored private var heard: PlaybackQueue.Position?
@@ -38,6 +42,7 @@ public final class Player {
         static let volumes = "outputVolumes"
         static let output = "selectedOutput"
         static let switchesSampleRate = "switchesSampleRate"
+        static let disablesSeeking = "disablesSeeking"
     }
 
     public convenience init() {
@@ -54,6 +59,7 @@ public final class Player {
         self.defaults = defaults
         self.settleTime = settleTime
         switchesSampleRate = defaults.bool(forKey: Key.switchesSampleRate)
+        allowsSeeking = !defaults.bool(forKey: Key.disablesSeeking)
         outputs = devices.outputs()
         let saved = defaults.string(forKey: Key.output)
         selectedOutputID = outputs.contains { $0.id == saved } ? saved : nil
@@ -116,6 +122,36 @@ public final class Player {
         startCurrent()
     }
 
+    // MARK: - Position
+
+    /// Seconds into the current track, as heard. Not observable: it changes all the time.
+    public var position: Double {
+        guard state != .stopped, let current = queue.current else { return 0 }
+        guard let clock = sink.clock, clock.run == run else { return startSeconds }
+        guard clock.position == .init(entry: current.id, track: queue.trackIndex) else { return 0 }
+        let seconds = clock.seconds(at: .now)
+        return queue.currentTrack?.duration.map { min($0, seconds) } ?? seconds
+    }
+
+    public var canSeek: Bool {
+        allowsSeeking && state != .stopped && (queue.currentTrack?.duration ?? 0) > 0
+    }
+
+    /// Moves within the current track (PLAY-001). Stays paused if paused.
+    public func seek(to seconds: Double) {
+        guard canSeek, seconds.isFinite, let duration = queue.currentTrack?.duration else { return }
+        run += 1
+        heard = nil
+        startSeconds = min(duration, max(0, seconds))
+        positionJumps += 1
+        sink.seek(run: run, items: queue.remaining, to: startSeconds, settings: settings)
+    }
+
+    public func setAllowsSeeking(_ value: Bool) {
+        allowsSeeking = value
+        defaults.set(!value, forKey: Key.disablesSeeking)
+    }
+
     // MARK: - Output
 
     public func selectOutput(_ id: String?) {
@@ -160,6 +196,8 @@ public final class Player {
     private func startCurrent() {
         run += 1
         heard = nil
+        startSeconds = 0
+        positionJumps += 1
         notice = nil
         guard queue.current != nil else {
             state = .stopped
@@ -183,6 +221,7 @@ public final class Player {
             if let heard, heard != position { trackPlayed() }
             queue.move(to: position)
             heard = position
+            positionJumps += 1
         case .skipped(let title):
             // It broke off partway, so it does not count as played.
             if queue.currentTrack?.title == title { heard = nil }

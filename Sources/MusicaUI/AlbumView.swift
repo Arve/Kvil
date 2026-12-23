@@ -8,6 +8,7 @@ struct AlbumView: View {
     let session: AppSession
     @ViewState private var tracks: [LibraryTrack] = []
     @ViewState private var selection: Int64?
+    @ViewState private var width: CGFloat = 0
     @ViewState private var isChoosingCover = false
     @ViewState private var hasChosenCover = false
     @ViewState private var coverProblem = false
@@ -22,19 +23,35 @@ struct AlbumView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header.padding(20)
-            ScrollViewReader { scroll in
-                List(tracks, selection: $selection) { track in
-                    TrackRow(track: track, isCurrent: isCurrent(track))
+        ScrollViewReader { scroll in
+            List(selection: $selection) {
+                header
+                    .padding(.vertical, 20)
+                    .listRowInsets(Self.insets)
+                    .listRowSeparator(.hidden)
+                    .selectionDisabled()
+                ForEach(tracks) { track in
+                    TrackRow(
+                        track: track, albumArtist: album.artist, isCurrent: isCurrent(track),
+                        showsFormat: formats.count > 1
+                    )
+                    .listRowInsets(Self.insets)
                 }
-                // Double-click plays the album from here (PLAY-004). Rows have no buttons (PLAY-003).
-                .contextMenu(forSelectionType: Int64.self) { _ in
-                } primaryAction: { picked in
-                    if let id = picked.first { play(from: id) }
-                }
-                .onChange(of: tracks.isEmpty) { if let selection { scroll.scrollTo(selection) } }
+                Text(PlaybackText.summary(album, tracks))
+                    .font(.callout).foregroundStyle(.secondary)
+                    .padding(.vertical, 20)
+                    .listRowInsets(Self.insets)
+                    .listRowSeparator(.hidden)
+                    .selectionDisabled()
             }
+            .listStyle(.plain)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // Double-click plays the album from here (PLAY-004). Rows have no buttons (PLAY-003).
+            .contextMenu(forSelectionType: Int64.self) { _ in
+            } primaryAction: { picked in
+                if let id = picked.first { play(from: id) }
+            }
+            .onChange(of: tracks.isEmpty) { if let selection { scroll.scrollTo(selection) } }
         }
         .navigationTitle(PlaybackText.title(album))
         .task(id: Reload(snapshot: model.snapshot, filter: model.filter)) {
@@ -56,43 +73,71 @@ struct AlbumView: View {
         var filter: LibraryFilter
     }
 
+    private var formats: [String] { PlaybackText.formats(tracks) }
+    private var isPlayingAlbum: Bool {
+        player.state != .stopped && player.queue.current?.album.id == album.id
+    }
+
+    private static let insets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+
     private var header: some View {
-        HStack(alignment: .top, spacing: 20) {
-            CoverView(album, .large, model: model).frame(width: 200)
+        HStack(alignment: .center, spacing: 32) {
+            CoverView(album, .large, model: model)
+                .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+                .frame(width: min(270, max(170, width * 0.36)))
                 .contextMenu { coverCommands }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(PlaybackText.title(album)).font(.title).lineLimit(3)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(PlaybackText.title(album)).font(.title.bold()).lineLimit(3)
                 Button(PlaybackText.artist(album)) {
                     if let artist = album.artist { session.browser.open(.artist(artist)) }
                 }
-                .buttonStyle(.plain).font(.title3).foregroundStyle(.secondary)
-                Text(PlaybackText.details(album)).font(.caption).foregroundStyle(.secondary)
-                HStack {
-                    Button("Play", systemImage: "play.fill") { play(from: nil) }
-                        .buttonStyle(.borderedProminent)
-                    if !album.isSingle {
-                        Button("Add to Queue", systemImage: "text.append") {
-                            Task { await session.addToQueue(album) }
-                        }
-                    }
+                .buttonStyle(.plain).font(.title2).foregroundStyle(.tint)
+                .disabled(album.artist == nil)
+                Text(PlaybackText.details(album, formats: formats))
+                    .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                ForEach(PlaybackText.remarks(album), id: \.self) {
+                    Text($0).font(.caption).foregroundStyle(.secondary)
                 }
-                .disabled(tracks.isEmpty)
-                .padding(.top, 8)
-                HStack {
-                    Button(
-                        album.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                        systemImage: album.isFavorite ? "star.fill" : "star"
-                    ) { model.setFavorite(album, !album.isFavorite) }
-                    Menu("Cover") { coverCommands }.fixedSize()
-                }
-                .buttonStyle(.borderless)
+                // Controls for what is playing belong here only if that is this album (UI-027).
+                if isPlayingAlbum { LargeControls(player: player).padding(.top, 12) }
+                actions.padding(.top, 16)
                 if coverProblem {
                     Label("That file could not be used as a cover.", systemImage: "exclamationmark.triangle")
                         .font(.caption)
                 }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 12) {
+            if !isPlayingAlbum {
+                Button { play(from: nil) } label: {
+                    Label("Play", systemImage: "play.fill")
+                        .font(.title3.weight(.semibold)).frame(width: 110)
+                }
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                .disabled(tracks.isEmpty)
+            }
+            Group {
+                if !album.isSingle {
+                    Button("Add to Queue", systemImage: "text.append") {
+                        Task { await session.addToQueue(album) }
+                    }
+                    .help("Add to Queue").disabled(tracks.isEmpty)
+                }
+                Button(
+                    album.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                    systemImage: album.isFavorite ? "star.fill" : "star"
+                ) { model.setFavorite(album, !album.isFavorite) }
+                .help(album.isFavorite ? "Remove from Favorites" : "Add to Favorites")
+                Menu("Cover", systemImage: "photo") { coverCommands }
+                    .menuIndicator(.hidden).help("Cover")
+            }
+            .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
+        }
+        .controlSize(.extraLarge)
     }
 
     @ViewBuilder private var coverCommands: some View {
@@ -116,29 +161,37 @@ struct AlbumView: View {
 
 private struct TrackRow: View {
     let track: LibraryTrack
+    let albumArtist: String?
     let isCurrent: Bool
+    let showsFormat: Bool
 
     var body: some View {
-        HStack {
+        HStack(spacing: 14) {
             Group {
                 if isCurrent {
-                    Image(systemName: "speaker.wave.2.fill").accessibilityLabel("Current track")
+                    Image(systemName: "speaker.wave.2.fill").foregroundStyle(.tint)
+                        .accessibilityLabel("Current track")
                 } else {
-                    Text(PlaybackText.number(track)).foregroundStyle(.secondary)
+                    Text(PlaybackText.number(track)).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 44, alignment: .trailing)
-            VStack(alignment: .leading) {
-                Text(PlaybackText.title(track))
-                if let artist = track.artist {
+            .frame(width: 34, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(PlaybackText.title(track)).fontWeight(isCurrent ? .semibold : nil)
+                if let artist = track.artist, artist != albumArtist {
                     Text(artist).font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer()
-            Text(track.format ?? "").font(.caption).foregroundStyle(.secondary)
+            if showsFormat {
+                Text(track.format ?? "").font(.caption).foregroundStyle(.secondary)
+            }
             Text(PlaybackText.duration(track.duration)).monospacedDigit()
                 .foregroundStyle(.secondary)
         }
+        .padding(.vertical, 8)
+        // Below the title in every row, whatever stands in for the number.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 48 }
         .help(track.path)
     }
 }
@@ -155,14 +208,38 @@ enum PlaybackText {
         track.title ?? ((track.path as NSString).lastPathComponent as NSString).deletingPathExtension
     }
 
-    static func details(_ album: LibraryAlbum) -> String {
-        var parts = [LibraryText.count(album.trackCount, "track", "tracks")]
-        if let year = album.year { parts.append(year) }
+    /// Such as "Jazz · 1959 · FLAC".
+    static func details(_ album: LibraryAlbum, formats: [String] = []) -> String {
+        var parts: [String] = []
         if !album.genres.isEmpty { parts.append(album.genres.joined(separator: ", ")) }
+        if let year = album.year { parts.append(year) }
         if album.isSingle { parts.append("Single") }
-        if album.isInferred { parts.append("Grouped by folder, not by tags") }
-        if album.hasNumberClash { parts.append("Some track numbers are used twice") }
+        if formats.count == 1 { parts.append(formats[0]) }
         return parts.joined(separator: " · ")
+    }
+
+    /// What the user should know about how the album was put together.
+    static func remarks(_ album: LibraryAlbum) -> [String] {
+        var remarks: [String] = []
+        if album.isInferred { remarks.append("Grouped by folder, not by tags") }
+        if album.hasNumberClash { remarks.append("Some track numbers are used twice") }
+        return remarks
+    }
+
+    static func formats(_ tracks: [LibraryTrack]) -> [String] {
+        Set(tracks.compactMap(\.format)).sorted()
+    }
+
+    /// Such as "10 tracks, 35 minutes". The time is left out unless every track has one.
+    static func summary(_ album: LibraryAlbum, _ tracks: [LibraryTrack]) -> String {
+        let count = LibraryText.count(album.trackCount, "track", "tracks")
+        let durations = tracks.compactMap(\.duration)
+        guard !tracks.isEmpty, durations.count == tracks.count else { return count }
+        let minutes = max(1, Int((durations.reduce(0, +) / 60).rounded()))
+        let hours = LibraryText.count(minutes / 60, "hour", "hours")
+        let rest = LibraryText.count(minutes % 60, "minute", "minutes")
+        if minutes < 60 { return "\(count), \(rest)" }
+        return minutes % 60 == 0 ? "\(count), \(hours)" : "\(count), \(hours) \(rest)"
     }
 
     static func number(_ track: LibraryTrack) -> String {
@@ -184,7 +261,7 @@ enum PlaybackText {
             tracks: LibraryTrack.playbackOrder(tracks, picked: picked).map {
                 PlayableTrack(
                     id: $0.id, url: URL(fileURLWithPath: $0.path), title: title($0),
-                    artist: $0.artist)
+                    artist: $0.artist, duration: $0.duration)
             })
     }
 }

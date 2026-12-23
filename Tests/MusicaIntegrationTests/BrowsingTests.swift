@@ -11,6 +11,10 @@ private final class FakeMediaCenter: MediaCenter {
     var shown: [MediaInfo?] = []
     func connect(_ handle: @escaping @MainActor (MediaCommand) -> Void) { send = handle }
     func show(_ info: MediaInfo?) { shown.append(info) }
+    var seek: (@MainActor (Double) -> Void)?
+    var position: MediaPosition?
+    func connectSeeking(_ handle: @escaping @MainActor (Double) -> Void) { seek = handle }
+    func showPosition(_ position: MediaPosition?) { self.position = position }
 }
 
 @MainActor
@@ -98,7 +102,7 @@ struct BrowsingTests {
         #expect(await eventually { media.shown.last == .some(nil) })
     }
 
-    @Test("Space, volume keys and typing reach the right place")
+    @Test("Space plays and pauses, and a plain arrow leaves the volume alone")
     func keys() async throws {
         let (rig, session, _) = try await setup()
         #expect(!session.handle(" ", isEditing: false))
@@ -108,8 +112,8 @@ struct BrowsingTests {
         #expect(rig.player.state == .paused)
         #expect(!session.handle(" ", isEditing: true))
         session.browser.isNowPlaying = true
-        #expect(session.handle("\u{F701}", isEditing: false))
-        #expect(abs(rig.player.volume - 0.95) < 0.0001)
+        #expect(!session.handle("\u{F701}", isEditing: false))
+        #expect(rig.player.volume == 1)
         rig.player.next()
     }
 
@@ -138,5 +142,44 @@ struct BrowsingTests {
         let album = try #require(rig.albums("One").first)
         rig.model.setFavorite(album, true)
         #expect(await eventually { rig.albums("One").first?.isFavorite == true })
+    }
+
+    @Test("PLAY-001, PLAY-007: Control Center can seek, until seeking is turned off")
+    func controlCenterSeeking() async throws {
+        let (rig, session, media) = try await setup()
+        rig.output.hold(at: 1_000)
+        await session.play(try #require(rig.albums("One").first))
+        #expect(await eventually { media.position?.duration == 0.5 })
+        rig.player.togglePlay()
+        media.seek?(0.3)
+        #expect(await eventually { media.position?.seconds == 0.3 })
+        #expect(rig.player.state == .paused)
+        rig.player.setAllowsSeeking(false)
+        #expect(await eventually { media.position == nil })
+        media.seek?(0.1)
+        #expect(rig.player.position >= 0.3)
+        rig.player.next()
+    }
+
+    @Test("AUD-012: the display stays on in full-screen Now Playing, unless the user objects")
+    func displaySleep() async throws {
+        let rig = try Rig()
+        let suite = "musica-test-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sleep = SleepGuard()
+        func session() -> AppSession {
+            AppSession(
+                model: rig.model, player: rig.player, media: FakeMediaCenter(), sleep: sleep,
+                defaults: defaults)
+        }
+        let first = session()
+        #expect(first.keepsDisplayAwake)
+        first.setFullScreen(true)
+        first.browser.isNowPlaying = true
+        #expect(await eventually { sleep.isActive })
+        first.keepsDisplayAwake = false
+        #expect(await eventually { !sleep.isActive })
+        #expect(!session().keepsDisplayAwake)
     }
 }

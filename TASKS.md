@@ -88,7 +88,15 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   1. The look of the album grid, album view, sidebar and Now Playing. Result (2026-12-23): needs discussion. See the follow-up below.
   2. Media keys work with Musica's window closed, and Control Center shows the track without a position slider. Result (2026-12-23): pass, before seeking was requested.
   3. Now Playing in full screen for longer than the display sleep time. The display stays on. Result (2026-12-23): pass.
-- **Follow-up, requested and not started:** the design in UI-026 to UI-028, seeking (PLAY-001, PLAY-007), the display sleep option (AUD-012), the full screen shortcut (KEY-006). Open: TBD-012, TBD-013.
+- **Redesign (2026-12-23), built:** AUD-012 (setting), KEY-002, KEY-005, KEY-006, PLAY-001, PLAY-007, UI-026 to UI-030 (D-046). Recommendations in Home come in P7.
+- **Redesign tests:** 140 pass, in `Scripts/test.sh`. Seeking is checked sample by sample in WAV, FLAC and ALAC, and within codec error in AAC.
+- **Fixed on the way:** a finished scan could briefly be shown without its albums.
+- **Tests changed with approval:** `volumeKeys` and `keys` now check that plain arrows leave the volume alone.
+- **Manual checks of the redesign** (human judgement or macOS itself):
+  4. The look of Home, an album page, Now Playing and the floating bar, in light and dark. Result: not verified.
+  5. Drag the position slider in Now Playing and in the bar while listening. The music continues from there without noise. Result: not verified.
+  6. Control Center shows a position slider that works. With seeking off in Settings, it is gone everywhere. Result: not verified.
+  7. Ctrl-Cmd-F enters and leaves full screen. Result: not verified.
 - **Done after the checks:** Cmd-P removed, Cmd-Up and Cmd-Down change the volume, and Cmd with an arrow works in the search field again.
 
 ## Task reporting template

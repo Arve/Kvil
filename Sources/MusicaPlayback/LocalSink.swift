@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 
 /// Plays on an audio output of this Mac.
 ///
@@ -27,19 +28,29 @@ final class LocalSink: OutputSink, @unchecked Sendable {
         var renderer: (any Renderer)?
         var scheduled: [DecodePipeline.Chunk] = []
         var isDecoding = false
-        var isPlaying = false
+        var isPlaying = false {
+            didSet { if isPlaying != oldValue { onPlaying(isPlaying) } }
+        }
+        let onPlaying: (Bool) -> Void
         var end: DecodePipeline.End?
         var skippedAtEnd: [String] = []
         /// Where to continue if the output changes.
         var item = 0
         var frame: AVAudioFramePosition
+        /// Added to `frame` until the first sound is ready.
+        var seconds: Double
         var announced: Int?
 
-        init(id: Int, items: [SinkItem], frame: AVAudioFramePosition) {
+        init(
+            id: Int, items: [SinkItem], frame: AVAudioFramePosition = 0, seconds: Double = 0,
+            onPlaying: @escaping (Bool) -> Void
+        ) {
             self.id = id
+            self.seconds = seconds
+            self.onPlaying = onPlaying
             self.items = items
             self.frame = frame
-            pipeline = DecodePipeline(items: items, startFrame: frame)
+            pipeline = DecodePipeline(items: items, startFrame: frame, startSeconds: seconds)
         }
 
         var buffered: Double {
@@ -53,6 +64,9 @@ final class LocalSink: OutputSink, @unchecked Sendable {
     private var settings = SinkSettings(outputUID: "", gain: 1, switchesSampleRate: false)
     private var run: Run?
     private var isPaused = false
+    private let time = OSAllocatedUnfairLock<SinkClock?>(initialState: nil)
+
+    var clock: SinkClock? { time.withLock { $0 } }
 
     init(makeRenderer: @escaping MakeRenderer) {
         self.makeRenderer = makeRenderer
@@ -76,7 +90,14 @@ final class LocalSink: OutputSink, @unchecked Sendable {
         control.async { [self] in
             self.settings = settings
             isPaused = false
-            begin(Run(id: id, items: items, frame: 0))
+            begin(makeRun(id, items))
+        }
+    }
+
+    func seek(run id: Int, items: [SinkItem], to seconds: Double, settings: SinkSettings) {
+        control.async { [self] in
+            self.settings = settings
+            begin(makeRun(id, items, seconds: seconds))
         }
     }
 
@@ -125,7 +146,16 @@ final class LocalSink: OutputSink, @unchecked Sendable {
 
     // MARK: - Running
 
+    private func makeRun(
+        _ id: Int, _ items: [SinkItem], frame: AVAudioFramePosition = 0, seconds: Double = 0
+    ) -> Run {
+        Run(id: id, items: items, frame: frame, seconds: seconds) { [time] isPlaying in
+            time.withLock { $0?.set(isRunning: isPlaying) }
+        }
+    }
+
     private func tearDown() {
+        run?.isPlaying = false
         run?.renderer?.stop()
         run = nil
     }
@@ -160,7 +190,8 @@ final class LocalSink: OutputSink, @unchecked Sendable {
     /// Continues at the same place on a new renderer.
     private func rebuild(switchesRate: Bool = true) {
         guard let run else { return }
-        let next = Run(id: run.id, items: Array(run.items[run.item...]), frame: run.frame)
+        let next = makeRun(
+            run.id, Array(run.items[run.item...]), frame: run.frame, seconds: run.seconds)
         next.announced = run.announced == run.item ? 0 : nil
         begin(next, switchesRate: switchesRate)
     }
@@ -238,7 +269,15 @@ final class LocalSink: OutputSink, @unchecked Sendable {
     private func announce(_ run: Run) {
         guard let chunk = run.scheduled.first else { return }
         for title in chunk.skipped { emit(run, .skipped(title: title)) }
-        if chunk.sourceFrame != .max { (run.item, run.frame) = (chunk.item, chunk.sourceFrame) }
+        if chunk.sourceFrame != .max {
+            (run.item, run.frame, run.seconds) = (chunk.item, chunk.sourceFrame, 0)
+            let clock = SinkClock(
+                run: run.id, position: run.items[chunk.item].position,
+                seconds: Double(chunk.sourceFrame) / chunk.sourceRate,
+                limit: Double(chunk.buffer.frameLength) / chunk.buffer.format.sampleRate,
+                since: run.isPlaying ? .now : nil)
+            time.withLock { $0 = clock }
+        }
         guard run.announced != chunk.item else { return }
         run.announced = chunk.item
         emit(run, .started(run.items[chunk.item].position))
@@ -248,7 +287,7 @@ final class LocalSink: OutputSink, @unchecked Sendable {
     private func complete(_ run: Run) {
         for title in run.skippedAtEnd { emit(run, .skipped(title: title)) }
         switch run.end {
-        case .otherRate(let item): begin(Run(id: run.id, items: Array(run.items[item...]), frame: 0))
+        case .otherRate(let item): begin(makeRun(run.id, Array(run.items[item...])))
         case .folderUnavailable(let name): finish(run, .folderUnavailable(name: name))
         case .finished, nil: finish(run, .finished)
         }

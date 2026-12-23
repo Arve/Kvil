@@ -54,22 +54,31 @@ private struct BrowserView: View {
     var body: some View {
         @Bindable var browser = session.browser
         NavigationSplitView {
-            List(BrowserSection.allCases, selection: $browser.section) { section in
-                Label(section.title, systemImage: section.symbol).tag(section)
+            List(selection: $browser.section) {
+                item(.home)
+                Section("Library") { ForEach(BrowserSection.library) { item($0) } }
+                Section("Files") { ForEach(BrowserSection.files) { item($0) } }
             }
             .navigationSplitViewColumnWidth(min: 160, ideal: 190)
         } detail: {
             NavigationStack(path: $browser.path) {
                 root
+                    .roomForPlaybackBar()
                     .navigationTitle(browser.searchText.isEmpty ? browser.section?.title ?? "" : "Search")
-                    .navigationDestination(for: Route.self) { route in destination(route) }
+                    .navigationDestination(for: Route.self) { route in
+                        destination(route).roomForPlaybackBar()
+                    }
             }
+            .overlay(alignment: .bottom) { PlaybackBar(session: session) }
         }
         .searchable(
             text: $browser.searchText, isPresented: $browser.isSearching, placement: .toolbar,
             prompt: session.model.usesRegexSearch ? "Regular expression" : "Search")
         .onChange(of: browser.searchText) { browser.path = [] }
-        .safeAreaInset(edge: .bottom, spacing: 0) { PlaybackBar(session: session) }
+    }
+
+    private func item(_ section: BrowserSection) -> some View {
+        Label(section.title, systemImage: section.symbol).tag(section)
     }
 
     @ViewBuilder private var root: some View {
@@ -77,6 +86,7 @@ private struct BrowserView: View {
             SearchView(session: session)
         } else {
             switch session.browser.section {
+            case .home: HomeView(session: session)
             case .albums: grid(albums, empty: "No albums to show")
             case .artists:
                 GroupsView(section: .artists, groups: AlbumGroup.artists(albums), session: session)
@@ -84,11 +94,11 @@ private struct BrowserView: View {
                 GroupsView(section: .genres, groups: AlbumGroup.genres(albums), session: session)
             case .recentlyPlayed:
                 grid(
-                    albums.filter { $0.lastPlayed != nil }.sorted { $0.lastPlayed! > $1.lastPlayed! },
+                    albums.recentlyPlayed,
                     empty: "Albums appear here once a track has played to its end")
             case .favorites:
-                grid(albums.filter(\.isFavorite), empty: "Add an album to Favorites to see it here")
-            case .library: LibraryStatusView(model: session.model, addFolders: addFolders)
+                grid(albums.favorites, empty: "Add an album to Favorites to see it here")
+            case .folders: LibraryStatusView(model: session.model, addFolders: addFolders)
             case nil: ContentUnavailableView("Choose a section", systemImage: "opticaldisc")
             }
         }
@@ -119,6 +129,14 @@ private struct BrowserView: View {
             )
             .navigationTitle(name)
         }
+    }
+}
+
+extension View {
+    /// Lets the page scroll clear of the floating bar. An inset around the whole navigation stack
+    /// does not reach lists on opened pages.
+    fileprivate func roomForPlaybackBar() -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: PlaybackBar.room) }
     }
 }
 

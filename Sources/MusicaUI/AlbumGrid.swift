@@ -15,7 +15,7 @@ struct AlbumGrid: View {
     }
 }
 
-private struct AlbumTile: View {
+struct AlbumTile: View {
     let album: LibraryAlbum
     let session: AppSession
     @ViewState private var isHovered = false

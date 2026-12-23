@@ -9,10 +9,10 @@ struct BrowserTests {
     private let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
     private let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
 
-    @Test("KEY-002: arrows change the volume in Now Playing only")
+    @Test("KEY-002: arrows without Cmd do not change the volume")
     func volumeKeys() {
-        #expect(KeyAction.action(for: up, in: .init(isNowPlaying: true)) == .changeVolume(0.05))
-        #expect(KeyAction.action(for: down, in: .init(isNowPlaying: true)) == .changeVolume(-0.05))
+        #expect(KeyAction.action(for: up, in: .init()) == nil)
+        #expect(KeyAction.action(for: down, in: .init()) == nil)
         #expect(KeyAction.action(for: up, in: .init(acceptsTyping: true)) == nil)
     }
 

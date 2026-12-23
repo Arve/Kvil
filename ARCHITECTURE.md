@@ -50,13 +50,17 @@ Grouping always runs over the whole library, but only differences are written. A
 - `AppSession`: owns the library model, player, browser state, media keys and window state. Lives as long as the app.
 - `Browser`: section, navigation path, search text and type-to-find.
 - `KeyAction`: decides what keys without a menu shortcut do. Space is not a menu shortcut, because that would block spaces in the search field.
-- `MediaCenter`: macOS media keys and Control Center, faked in tests. No duration is reported, so no position slider appears.
+- `MediaCenter`: macOS media keys and Control Center, faked in tests. The position is sent only when it jumps; macOS moves the slider in between. When seeking is off, no duration is sent, so no slider appears.
+- `CoverBackdrop`: the playing album's cover, blurred once at a small size and scaled up, behind Now Playing.
+- `PlaybackBar`: floats over the navigation. Pages reserve room for it themselves, because an inset around the navigation stack does not reach lists.
 
 ## Playback module
 - `Player` (main actor): the public interface. Owns the queue, output selection, volumes and notices.
 - `PlaybackQueue`: value type with the album and queue rules.
 - `OutputSink`: protocol that plays a list of tracks and declares capabilities. It works at track level, so WiiM can be a sink in P6.
 - `LocalSink`: plays on this Mac. Each start decodes on its own dispatch queue, so slow reads never delay controls. Up to 20 seconds are held in memory.
+- `SinkClock`: where playback is, as heard. An output sets it at every buffer and it moves by itself in between, so nothing has to report time. `Player.position` reads it when a view asks.
+- Seeking starts a new run partway into the current track, with the rest of the queue behind it. Events and clock readings of the old run are then ignored.
 - `DecodePipeline`: turns files into one continuous stream of buffers.
 - `EngineRenderer`: `AVAudioEngine` on one device. App volume is a gain on the player.
 - `AudioDeviceSource`: lists outputs and reports changes. Faked in tests.

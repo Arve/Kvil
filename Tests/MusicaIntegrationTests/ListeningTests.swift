@@ -201,4 +201,31 @@ struct ListeningTests {
         let speakers = try #require(rig.output.heard.first { $0.output == "speakers" })
         #expect(abs(speakers.left[15_000] - 0.125) < 0.001)
     }
+
+    @Test("PLAY-001: seeking lands on the exact place in compressed files too",
+        arguments: [
+            ("flac", kAudioFormatFLAC, Float(0.001)), ("m4a", kAudioFormatAppleLossless, 0.001),
+            ("m4a", kAudioFormatMPEG4AAC, 0.02),
+        ])
+    func seekCompressed(type: String, format: AudioFormatID, tolerance: Float) async throws {
+        let rig = try Rig()
+        try rig.tone("Tone/1.\(type)", [AVFormatIDKey: format], 0..<132_300)
+        rig.output.hold(at: 1)
+        rig.player.play(
+            PlayableAlbum(
+                id: 1, title: "Tone",
+                tracks: [
+                    PlayableTrack(id: 1, url: try rig.file("Tone/1.\(type)"), title: "1", duration: 3)
+                ]))
+        #expect(await eventually { !rig.output.heard.isEmpty })
+        let before = rig.output.left.count
+        rig.player.seek(to: 1.5)
+        rig.output.hold(at: .max)
+        await rig.waitForEnd()
+        let heard = Array(rig.output.left[before...])
+        #expect(abs(heard.count - 66_150) < 2_200)
+        // The decoder of a lossy format needs a moment to settle after a jump.
+        let errors = (4_096..<60_000).map { abs(heard[$0] - toneSample($0 + 66_150, 44_100)) }
+        #expect(errors.max()! < tolerance)
+    }
 }
