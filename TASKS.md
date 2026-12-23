@@ -150,10 +150,10 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Tests:** `Scripts/test.sh`, 199 pass (8 new). No existing test was changed.
 - **Decision:** D-053.
 - **Checked:** the 292 files of the user's library, written to `build/sidecar-preview` on the Mac. Every folder and track is there, and all 3,221 values that are also in the logs agree within 0.5.
-- **Known limit:** when a folder is renamed, the file with the old name stays beside the new one.
+- **Known limit:** when a folder is renamed, the file with the old name stays beside the new one. On the user's network share, macOS adds a hidden `._` file to each written file; an app cannot prevent this.
 - **Before the real library:** each step needs the user's approval.
-  1. The user looks at `build/sidecar-preview`. Result:
-  2. Write to `/Volumes/Music/Musica-tests` only. Result:
+  1. The user looks at `build/sidecar-preview`. Result (2026-12-23): approved.
+  2. Write to `/Volumes/Music/Musica-tests` only. Result (2026-12-23): 25 files for 25 folders, no other file changed by Musica, and nothing is rewritten by a new library. Fixed on the way: files were replaced when only the measuring time differed.
   3. Turn it on in the app, for the whole library. Result:
 
 ## Task reporting template

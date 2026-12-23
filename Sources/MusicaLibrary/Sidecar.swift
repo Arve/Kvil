@@ -100,6 +100,13 @@ struct Sidecar: Codable, Equatable, Sendable {
     static func path(in folder: String) -> String {
         "\(folder)/\((folder as NSString).lastPathComponent).r128x.json"
     }
+    /// Of the results without their time. Otherwise two Macs that measure the same music would
+    /// keep replacing each other's files.
+    func digest() throws -> String {
+        var results = self
+        results.scannedAt = nil
+        return Self.digest(try results.data())
+    }
     static func digest(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
@@ -164,13 +171,13 @@ extension Library {
             (staleSidecars, checksAllSidecars) = ([], false)
             for folder in folders {
                 await attempt {
-                    guard let data = try await store.sidecar(folder)?.data(),
-                        try await !store.isSidecarCurrent(folder, Sidecar.digest(data)),
+                    guard let sidecar = try await store.sidecar(folder),
+                        try await !store.isSidecarCurrent(folder, sidecar.digest()),
                         try await refreshOnlineState().contains(where: { $0.isOnline && isInside(folder, $0.path) })
                     else { return }
                     do {
-                        let stamp = try await Self.write(data, to: Sidecar.path(in: folder))
-                        try await store.sidecarWritten(folder, stamp, Sidecar.digest(data))
+                        let stamp = try await Self.write(sidecar.data(), to: Sidecar.path(in: folder))
+                        try await store.sidecarWritten(folder, stamp, sidecar.digest())
                     } catch let problem as Sidecar.Problem {
                         try await store.sidecarFailed(folder, problem.reason)
                     }
@@ -192,7 +199,9 @@ extension Library {
             where known[folder] != stamp || changed.contains(folder) {
                 try Task.checkCancellation()
                 guard let data = await Self.contents(Sidecar.path(in: folder)) else { continue }
-                try await store.importSidecar(folder, stamp, Sidecar(data), Sidecar.digest(data))
+                let sidecar = Sidecar(data)
+                try await store.importSidecar(
+                    folder, stamp, sidecar, sidecar?.digest() ?? Sidecar.digest(data))
             }
             for folder in known.keys where walk.listed.contains(folder) && walk.sidecars[folder] == nil {
                 try await store.forgetSidecar(folder)
@@ -235,6 +244,10 @@ extension LibraryStore {
             let scale = pow(10, Double(digits))
             return (value * scale).rounded() / scale
         }
+        /// From the rounded level, so that a library that read it from the file agrees.
+        func roundedPeak(_ peak: Double) -> Double {
+            round(ReplayGain.peak(round(20 * log10(peak), 2)), 6)
+        }
         var isComplete = true
         var albums: [Int64: Sidecar.Album] = [:]
         var newest: Double?
@@ -267,8 +280,8 @@ extension LibraryStore {
                 loudness: round(row.double(3), 2), range: round(row.double(4), 2),
                 truePeak: round(row.double(5), 2))
             track.replayGain = .init(
-                trackGain: round(row.double(6), 2), trackPeak: round(row.double(7), 6),
-                albumGain: round(row.double(8), 2), albumPeak: round(row.double(9), 6))
+                trackGain: round(row.double(6), 2), trackPeak: roundedPeak(row.double(7)),
+                albumGain: round(row.double(8), 2), albumPeak: roundedPeak(row.double(9)))
             newest = max(newest ?? 0, row.double(10))
             return track
         }

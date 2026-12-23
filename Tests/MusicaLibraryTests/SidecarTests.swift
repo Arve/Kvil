@@ -92,7 +92,7 @@ struct SidecarTests {
     @Test("PERF-003: unchanged results are not written again")
     func unchanged() async throws {
         let folder = try TestFolder()
-        for i in 1...2 { try tone(folder, "music/A/\(i).wav", -20) }
+        for i in 1...2 { try tone(folder, "music/A/\(i).wav", -20.123 * Double(i)) }
         let library = try library(folder)
         await scan(library, folder)
         let (written, writes) = (try folder.contents("music"), await library.store.totalChanges)
@@ -101,6 +101,14 @@ struct SidecarTests {
         await library.waitUntilIdle()
         #expect(try folder.contents("music") == written)
         #expect(await library.store.totalChanges - writes == 2)  // The scan-pending flag.
+
+        // Nor when only the time differs, as when another Mac has measured the same music.
+        try change(folder.file("music/A/A.r128x.json")) { $0.scannedAt = "2026-01-01T00:00:00Z" }
+        let other = try folder.contents("music")
+        await library.rescan()
+        await library.waitUntilIdle()
+        await scan(try self.library(folder, database: "db2"), folder)
+        #expect(try folder.contents("music") == other)
     }
 
     @Test("NORM-037: an album in two folders is written when all of it is measured, with one album gain")
