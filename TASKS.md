@@ -129,14 +129,14 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Tests:** `Scripts/test.sh`, 190 pass (23 new). No existing test was changed.
 - **Compared:** six tracks of the user's library agree with their logs and with ffmpeg within rounding.
 - **Decisions:** D-050 to D-052.
-- **Library trial (2026-12-23, on a copy of the database):** all 250 albums got values from the logs at once, 58 of them with some tracks missing. 157 log rows and 157 files do not match by name, because the logs lost accented letters. 100 measured tracks had no failures and no differences over 0.5. The full pass takes about 52 minutes.
+- **Library trial (2026-12-23, on a copy of the database):** all 250 albums got values from the logs at once, 58 of them with some tracks missing. 157 log rows and 157 files do not match by name, because the logs lost accented letters. 100 measured tracks had no failures and no differences over 0.5. The full pass was estimated at 52 minutes. In real use (3,473 tracks, Wi-Fi) it reads about 24 MB/s, about an hour in all, while the connection can carry about 46 MB/s.
 - **Unresolved, waiting for approval to change tests:** two older tests fail now and then when the Mac is busy, also without P5. In "seeking lands on the exact place", the recorder goes on before the seek has begun. In "heard as one unbroken tone", the recorder (`MemoryOutput`) overtakes the decoder and takes the engine's silence for music. A fix was tried on a copy: 8 of 8 runs pass, and no check is weaker.
 - **Known limits:** values measured while an album plays apply the next time it is played or queued. Changing the settings while music plays causes a short pause.
 - **Manual checks:** run `Scripts/build.sh production`, then `open build/production/Musica.app`.
-  1. Music Folders, Overview: the logs are imported and the pass makes progress. Pause and Resume work, and it continues after quitting and reopening. Result:
-  2. Playing during the pass has no dropouts. Result:
-  3. Integrated Loudness: a loud and a quiet album sound closer in level, and the tracks of an album keep their differences. Result:
-  4. Queue two albums with different levels. There is no gap or click where they join. Result:
+  1. Music Folders, Overview: the logs are imported and the pass makes progress. Pause and Resume work, and it continues after quitting and reopening. Result: (2026-12-23): pass.
+  2. Playing during the pass has no dropouts. Result: (2026-12-23): pass.
+  3. Integrated Loudness: a loud and a quiet album sound closer in level, and the tracks of an album keep their differences. Result: (2026-12-23): pass.
+  4. Queue two albums with different levels. There is no gap or click where they join. Result: (2026-12-23): pass.
   5. When the pass has finished: the failures and differences in Overview make sense. Result:
 
 ## Task reporting template
