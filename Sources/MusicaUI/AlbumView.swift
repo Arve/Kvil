@@ -7,7 +7,7 @@ struct AlbumView: View {
     let album: LibraryAlbum
     let session: AppSession
     @ViewState private var tracks: [LibraryTrack] = []
-    @ViewState private var selection: Int64?
+    @ViewState private var selection: Set<Int64>
     @ViewState private var width: CGFloat = 0
     @ViewState private var isChoosingCover = false
     @ViewState private var hasChosenCover = false
@@ -19,7 +19,7 @@ struct AlbumView: View {
     init(album: LibraryAlbum, session: AppSession, highlighted: Int64? = nil) {
         self.album = album
         self.session = session
-        _selection = ViewState(initialValue: highlighted)
+        _selection = ViewState(initialValue: highlighted.map { [$0] } ?? [])
     }
 
     var body: some View {
@@ -33,7 +33,7 @@ struct AlbumView: View {
                 ForEach(tracks) { track in
                     TrackRow(
                         track: track, albumArtist: album.artist, isCurrent: isCurrent(track),
-                        showsFormat: formats.count > 1
+                        showsFormat: formats.count > 1, session: session
                     )
                     .listRowInsets(Self.insets)
                 }
@@ -47,14 +47,15 @@ struct AlbumView: View {
             .listStyle(.plain)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             // Double-click plays the album from here (PLAY-004). Rows have no buttons (PLAY-003).
-            .contextMenu(forSelectionType: Int64.self) { _ in
+            .contextMenu(forSelectionType: Int64.self) { picked in
+                TrackCommands(tracks: tracks.filter { picked.contains($0.id) }, session: session)
             } primaryAction: { picked in
                 if let id = picked.first { play(from: id) }
             }
-            .onChange(of: tracks.isEmpty) { if let selection { scroll.scrollTo(selection) } }
+            .onChange(of: tracks.isEmpty) { if let first = selection.first { scroll.scrollTo(first) } }
         }
         .navigationTitle(PlaybackText.title(album))
-        .task(id: Reload(snapshot: model.snapshot, filter: model.filter)) {
+        .task(id: Reload(revision: model.revision, filter: model.filter)) {
             tracks = await model.tracks(album)
         }
         .task {
@@ -69,7 +70,7 @@ struct AlbumView: View {
     }
 
     private struct Reload: Equatable {
-        var snapshot: LibrarySnapshot
+        var revision: Int
         var filter: LibraryFilter
     }
 
@@ -134,6 +135,10 @@ struct AlbumView: View {
                 .help(album.isFavorite ? "Remove from Favorites" : "Add to Favorites")
                 Menu("Cover", systemImage: "photo") { coverCommands }
                     .menuIndicator(.hidden).help("Cover")
+                Menu("More", systemImage: "ellipsis") {
+                    AlbumOrganisingCommands(album: album, session: session)
+                }
+                .menuIndicator(.hidden).help("More")
             }
             .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
         }
@@ -159,11 +164,13 @@ struct AlbumView: View {
     }
 }
 
-private struct TrackRow: View {
+struct TrackRow: View {
     let track: LibraryTrack
     let albumArtist: String?
     let isCurrent: Bool
     let showsFormat: Bool
+    let session: AppSession
+    var showsFolderCommand = true
 
     var body: some View {
         HStack(spacing: 14) {
@@ -188,6 +195,12 @@ private struct TrackRow: View {
             }
             Text(PlaybackText.duration(track.duration)).monospacedDigit()
                 .foregroundStyle(.secondary)
+            Menu("More", systemImage: "ellipsis") {
+                TrackCommands(
+                    tracks: [track], session: session, showsFolderCommand: showsFolderCommand)
+            }
+            .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .foregroundStyle(.secondary).fixedSize().help("More")
         }
         .padding(.vertical, 8)
         // Below the title in every row, whatever stands in for the number.
@@ -212,10 +225,17 @@ enum PlaybackText {
     static func details(_ album: LibraryAlbum, formats: [String] = []) -> String {
         var parts: [String] = []
         if !album.genres.isEmpty { parts.append(album.genres.joined(separator: ", ")) }
-        if let year = album.year { parts.append(year) }
+        if let years = years(album) { parts.append(years) }
         if album.isSingle { parts.append("Single") }
         if formats.count == 1 { parts.append(formats[0]) }
         return parts.joined(separator: " · ")
+    }
+
+    /// Such as "1959, reissued 1997" (META-017). A single known year is shown as it is.
+    static func years(_ album: LibraryAlbum) -> String? {
+        guard let original = album.originalYear else { return album.year }
+        guard let release = album.year, release > original else { return original }
+        return "\(original), reissued \(release)"
     }
 
     /// What the user should know about how the album was put together.

@@ -102,7 +102,7 @@ struct ListeningTests {
         #expect(info.tags.genre == "Rock")
     }
 
-    @Test("A library from P3 is upgraded, and rereads only files that may hold an older genre tag")
+    @Test("A library from P3 is upgraded, and only files that may hold an older genre tag count as changed")
     func upgrade() async throws {
         let folder = try TestFolder()
         try FileManager.default.createDirectory(

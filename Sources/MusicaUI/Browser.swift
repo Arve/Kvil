@@ -108,6 +108,13 @@ final class Browser {
     /// Set by the group list, so that typing can find names.
     @ObservationIgnored var groupNames: [String] = []
 
+    // The file browser. An empty selection shows the overview.
+    private(set) var tree = FolderTree()
+    var selectedFolders: Set<String> = []
+    var expandedFolders: Set<String> = []
+    /// Waits for the user to confirm folders that were not selected directly.
+    var groupingRequest: GroupingRequest?
+
     @ObservationIgnored private var typed = ""
     @ObservationIgnored private var lastTyped = Date.distantPast
 
@@ -116,13 +123,19 @@ final class Browser {
         var section: BrowserSection?
         var path: [Route]
         var selectedGroup: [BrowserSection: String]
+        var folders: [String]? = nil
     }
     var place: Place {
-        get { Place(section: section, path: path, selectedGroup: selectedGroup) }
+        get {
+            Place(
+                section: section, path: path, selectedGroup: selectedGroup,
+                folders: selectedFolders.isEmpty ? nil : selectedFolders.sorted())
+        }
         set {
             section = newValue.section ?? .home
             path = newValue.path
             selectedGroup = newValue.selectedGroup
+            select(Set(newValue.folders ?? []))
         }
     }
 
@@ -146,9 +159,33 @@ final class Browser {
     /// Shows an album from outside the browser, such as from the playback bar.
     func showAlbum(_ id: Int64) { open(.album(id)) }
 
+    // MARK: Folders
+
+    /// Drops folders that are gone from the selection.
+    func setTree(_ new: FolderTree) {
+        if new != tree { tree = new }
+        let existing = selectedFolders.filter { new.nodes[$0] != nil }
+        if existing != selectedFolders { selectedFolders = existing }
+    }
+
+    private func select(_ folders: Set<String>) {
+        selectedFolders = folders
+        for folder in folders { expandedFolders.formUnion(FolderTree.parents(of: folder)) }
+    }
+
+    /// Shows folders in the file browser, from anywhere (UI-013).
+    func showFolders(_ folders: Set<String>) {
+        isNowPlaying = false
+        searchText = ""
+        isSearching = false
+        section = .folders
+        path = []
+        select(folders)
+    }
+
     var acceptsTyping: Bool {
         !isNowPlaying && path.isEmpty && searchText.isEmpty
-            && (section == .artists || section == .genres)
+            && (section == .artists || section == .genres || section == .folders)
     }
 
     func isTyping(at date: Date = .now) -> Bool {
@@ -160,6 +197,13 @@ final class Browser {
         guard acceptsTyping, let section else { return }
         typed = isTyping(at: date) ? typed + text : text
         lastTyped = date
+        if section == .folders {
+            let folders = tree.byDepth
+            if let index = closestMatch(typed, in: folders.map { ($0 as NSString).lastPathComponent }) {
+                select([folders[index]])
+            }
+            return
+        }
         if let index = closestMatch(typed, in: groupNames) {
             selectedGroup[section] = groupNames[index]
         }

@@ -74,6 +74,13 @@ struct SearchView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            switch hit {
+            case .artist: EmptyView()
+            case .album(let album): AlbumCommands(album: album, session: session)
+            case .track(let track): TrackCommands(tracks: [track], session: session)
+            }
+        }
     }
 
     private func lines(_ title: String, _ detail: String) -> some View {

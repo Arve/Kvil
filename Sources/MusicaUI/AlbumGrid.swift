@@ -65,6 +65,45 @@ struct AlbumCommands: View {
         Button(album.isFavorite ? "Remove from Favorites" : "Add to Favorites") {
             session.model.setFavorite(album, !album.isFavorite)
         }
+        Divider()
+        AlbumOrganisingCommands(album: album, session: session)
+    }
+}
+
+struct AlbumOrganisingCommands: View {
+    let album: LibraryAlbum
+    let session: AppSession
+
+    var body: some View {
+        Button("Edit Info…") { Task { await session.editInfo(album) } }
+        Button("Fix Grouping in Folder Browser") {
+            Task { session.showFolder(of: await session.model.allTracks(album.id)) }
+        }
+        Button("Show in Finder") {
+            Task {
+                let tracks = await session.model.allTracks(album.id)
+                let folders = Set(tracks.map { ($0.path as NSString).deletingLastPathComponent })
+                session.showInFinder(folders.sorted())
+            }
+        }
+    }
+}
+
+/// For one or more tracks. Has no play commands (PLAY-003).
+struct TrackCommands: View {
+    let tracks: [LibraryTrack]
+    let session: AppSession
+    var showsFolderCommand = true
+
+    var body: some View {
+        if !tracks.isEmpty {
+            Button("Edit Info…") { Task { await session.editInfo(tracks.map(\.id)) } }
+            if showsFolderCommand {
+                Button("Reveal Track Folder in Browser") { session.showFolder(of: tracks) }
+            }
+            Button("Show in Finder") { session.showInFinder(tracks.map(\.path)) }
+                .disabled(!tracks.allSatisfy { session.model.isAvailable($0.path) })
+        }
     }
 }
 

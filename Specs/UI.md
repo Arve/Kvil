@@ -11,3 +11,5 @@ Key invariants:
 - The album page, bottom bar and Home follow `Mockups/p4a-apple-music.png` and `Mockups/p4a-apple-music-home-view.png`, but the sidebar does not (UI-029, UI-030).
 - The bottom bar floats over the content, which can scroll clear of it. Each page has its own bar, because macOS draws opened pages on top of anything floating over the navigation stack.
 - Now Playing follows `Mockups/p4a-now-playing.png` (UI-026, UI-027). The vinyl record comes in P8; until then the cover takes its place.
+- Music Folders shows a folder tree with an Overview for scanning, suggestions and unreadable files. A folder without tracks of its own shows the albums below it.
+- Pages reload on `LibraryModel.revision`, not on the snapshot, because a correction can leave all counts the same.

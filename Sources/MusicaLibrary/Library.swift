@@ -124,15 +124,38 @@ public actor Library {
         await addRule(FolderRule(id: 0, kind: kind, folders: folders, scope: .allTracks))
     }
 
-    /// META-002, LIB-005. A nil value marks the field as unknown.
-    public func correct(_ track: Int64, _ field: CorrectableField, to value: String?) async {
-        await attempt { try await store.setCorrection(track, field, value) }
+    /// Undoes the user's decisions about these folders, so that they are grouped by their tags.
+    public func resetGrouping(of folders: Set<String>) async {
+        await attempt { try await store.removeRules(of: folders) }
         await regroup()
     }
 
-    public func removeCorrection(_ track: Int64, _ field: CorrectableField) async {
-        await attempt { try await store.removeCorrection(track, field) }
+    /// META-002, LIB-005. Changes all of the tracks, or none if a value cannot be used.
+    public func correct(_ tracks: [Int64], _ changes: [CorrectableField: Correction]) async {
+        await attempt { try await store.correct(tracks, changes) }
         await regroup()
+    }
+
+    /// A nil value marks the field as unknown.
+    public func correct(_ track: Int64, _ field: CorrectableField, to value: String?) async {
+        await correct([track], [field: value.map(Correction.value) ?? .unknown])
+    }
+
+    public func removeCorrection(_ track: Int64, _ field: CorrectableField) async {
+        await correct([track], [field: .original])
+    }
+
+    /// The tags and corrections of tracks, for editing.
+    public func details(_ tracks: [Int64]) async throws -> [TrackDetails] {
+        try await store.details(tracks)
+    }
+
+    /// The folders that directly hold tracks (UI-011).
+    public func folders() async throws -> [LibraryFolder] { try await store.folders() }
+
+    /// Every track directly in these folders.
+    public func tracks(folders: Set<String>) async throws -> [LibraryTrack] {
+        try await store.tracks(folders: folders)
     }
 
     public func albums(_ filter: LibraryFilter = LibraryFilter()) async throws -> [LibraryAlbum] {
@@ -251,7 +274,7 @@ public actor Library {
 
         let changed = walk.files.filter { path, stamp in
             guard let file = known[path] else { return true }
-            return file.stamp != stamp || file.hasError
+            return file.stamp != stamp || file.hasError || file.isOutdated
         }.sorted { $0.key < $1.key }
         let returned = walk.files.compactMap { path, stamp -> Int64? in
             guard let file = known[path], file.isMissing, file.stamp == stamp else { return nil }
