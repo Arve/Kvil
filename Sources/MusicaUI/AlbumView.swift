@@ -12,6 +12,7 @@ struct AlbumView: View {
     @ViewState private var isChoosingCover = false
     @ViewState private var hasChosenCover = false
     @ViewState private var coverProblem = false
+    @ViewState private var loudness: AlbumLoudness?
 
     private var model: LibraryModel { session.model }
     private var player: Player { session.player }
@@ -58,6 +59,7 @@ struct AlbumView: View {
         .task(id: Reload(revision: model.revision, filter: model.filter)) {
             tracks = await model.tracks(album)
         }
+        .task(id: model.snapshot.loudness.failureCount) { loudness = await model.loudness(album.id) }
         .task {
             hasChosenCover = await model.hasChosenCover(album.id)
             model.opened(await model.tracks(album))
@@ -96,7 +98,10 @@ struct AlbumView: View {
                 .disabled(album.artist == nil)
                 Text(PlaybackText.details(album, formats: formats))
                     .font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                ForEach(PlaybackText.remarks(album), id: \.self) {
+                ForEach(
+                    PlaybackText.remarks(album) + [PlaybackText.remark(loudness)].compactMap { $0 },
+                    id: \.self
+                ) {
                     Text($0).font(.caption).foregroundStyle(.secondary)
                 }
                 // Controls for what is playing belong here only if that is this album (UI-027).
@@ -246,6 +251,12 @@ enum PlaybackText {
         return remarks
     }
 
+    /// NORM-018. Nil when there is nothing to point out.
+    static func remark(_ loudness: AlbumLoudness?) -> String? {
+        guard let count = loudness?.failedCount, count > 0 else { return nil }
+        return "The loudness of \(LibraryText.count(count, "track", "tracks")) could not be measured"
+    }
+
     static func formats(_ tracks: [LibraryTrack]) -> [String] {
         Set(tracks.compactMap(\.format)).sorted()
     }
@@ -274,7 +285,8 @@ enum PlaybackText {
     }
 
     static func playable(
-        _ album: LibraryAlbum, _ tracks: [LibraryTrack], picked: Int64? = nil
+        _ album: LibraryAlbum, _ tracks: [LibraryTrack], picked: Int64? = nil,
+        loudness: AlbumLoudness? = nil
     ) -> PlayableAlbum {
         PlayableAlbum(
             id: album.id, title: title(album), artist: artist(album), isSingle: album.isSingle,
@@ -282,6 +294,11 @@ enum PlaybackText {
                 PlayableTrack(
                     id: $0.id, url: URL(fileURLWithPath: $0.path), title: title($0),
                     artist: $0.artist, duration: $0.duration)
+            },
+            loudness: loudness.flatMap { known in
+                known.loudest.flatMap { loudest in
+                    known.peak.map { Loudness(loudest: loudest, peak: $0) }
+                }
             })
     }
 }

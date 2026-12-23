@@ -228,3 +228,19 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-23)
 - **Decision:** The browser shows folders with music known to the library, read from the database, so it works offline. The filters for lossy music and singles do not apply to its tracks. A nested root is shown only as its own top-level entry. Grouping decisions include subfolders after asking.
 - **Requirements:** UI-011, UI-016 to UI-018, UI-034 to UI-036
+
+## D-050 — Choices for measuring that the specification left open
+- **Status:** Accepted (2026-12-23)
+- **Decision:** Files that match neither the database nor the sidecar are measured again without asking. Silent tracks are scan failures. Albums without values play at their normal level.
+- **Requirements:** Section 9.2, NORM-034 to NORM-036
+
+## D-051 — Groove data is stored in the database
+- **Status:** Accepted (2026-12-23)
+- **Decision:** 20 points a second for each side, collected in the full pass.
+- **Rationale:** Computing it when a record is shown took 11 to 14 seconds per album from the user's network share. Storage is about 35 MB for 237 hours of music. It can always be recalculated.
+- **Requirements:** VIN-011, PERF-003
+
+## D-052 — Album loudness from stored blocks
+- **Status:** Accepted (2026-12-23)
+- **Decision:** Each track keeps a histogram of its 400 ms loudness blocks in steps of 0.1 LU. Album ReplayGain is calculated from these, so a new grouping needs no new pass over the files.
+- **Requirements:** NORM-026

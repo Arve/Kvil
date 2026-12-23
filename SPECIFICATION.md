@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.11.0  
+**Version:** 0.12.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -330,7 +330,7 @@ A file that cannot be decoded, or whose sidecar cannot be written, MUST be flagg
 **Reconciliation**, when database and sidecar disagree:
 1. If the database record matches the audio file, the database wins.
 2. Otherwise, if the sidecar record matches the audio file, the sidecar wins.
-3. If neither matches, ask the user. Stale measurements MUST NOT be used silently.
+3. If neither matches, measure the file again. Stale measurements MUST NOT be used.
 
 "Matches" means the file fingerprint agrees.
 
@@ -340,7 +340,7 @@ A file that cannot be decoded, or whose sidecar cannot be written, MUST be flagg
 
 Recheck fingerprints when file size or modification time changes. A tag-only change rereads metadata and keeps measurements only if the full fingerprint still matches.
 
-**Groove data:** the full pass MUST also store a compact left/right level curve for each track in the database, for vinyl rendering (VIN-011). It is a summary, not decoded audio (PERF-003). Its resolution is settled in P5.
+**Groove data:** the full pass MUST also store a compact left/right level curve for each track in the database, for vinyl rendering (VIN-011). It is a summary, not decoded audio (PERF-003). It holds the peak level of each side 20 times a second, one byte each.
 
 ### 9.3 Sidecar format
 
@@ -540,3 +540,6 @@ A requirement change MUST be reflected here before the corresponding implementat
 | PLAY-006 | Singles MAY be played but not queued (QUE-001). Previous-track on the first track MUST restart the album. |
 | PLAY-007 | Preferences MUST offer an option to disable seeking. The position slider then stays visible but does not react to input, in Musica and in Control Center. Seeking is available by default. |
 | NORM-018 | If a track fails to scan, album gain MUST be calculated from the remaining tracks and the album flagged. |
+| NORM-034 | A track that is completely silent, or too short for a loudness value, MUST be treated as a scan failure with that reason. It still plays. |
+| NORM-035 | An album without any loudness values MUST play at its normal level, with an in-app notice, and be measured next. |
+| NORM-036 | The full pass MUST run in the background, resume after an interruption, give way to playback, and be possible to pause. |

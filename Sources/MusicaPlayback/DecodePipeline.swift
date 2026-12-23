@@ -1,4 +1,5 @@
 import AVFoundation
+import Accelerate
 
 /// Turns a list of files into one continuous stream of buffers in the output's format.
 ///
@@ -102,6 +103,7 @@ final class DecodePipeline {
                 advance()
                 continue
             }
+            apply(items[index].gain, to: source)
             guard let buffer = convert(source, to: output) else { continue }
             return .chunk(chunk(buffer, at: start, rate: format.sampleRate))
         }
@@ -152,6 +154,16 @@ final class DecodePipeline {
     private func end(_ reason: End) -> Step {
         defer { skipped = [] }
         return .end(reason, skipped: skipped)
+    }
+
+    /// Before conversion, so that every album keeps its own gain where two of them join (NORM-030).
+    private func apply(_ gain: Float, to buffer: AVAudioPCMBuffer) {
+        guard gain != 1, let channels = buffer.floatChannelData else { return }
+        for channel in 0..<Int(buffer.format.channelCount) {
+            var gain = gain
+            let samples = channels[channel]
+            vDSP_vsmul(samples, 1, &gain, samples, 1, vDSP_Length(buffer.frameLength))
+        }
     }
 
     // MARK: - Conversion

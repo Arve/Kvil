@@ -38,6 +38,8 @@ Add other modules when their phase begins.
 - `AlbumGrouper`: pure function from tracks, roots and folder rules to albums and suggestions.
 - `LibraryStore` (actor): owns the SQLite connection. Writes in batches and only what changed.
 - `FolderMonitor`: FSEvents wrapper.
+- `AudioMeasurer`: the full pass over one file: fingerprint, R128 loudness and groove data. Uses the vendored libebur128 (`CEBUR128`).
+- `LoudnessLog`: reads `.r128x.log` files from other programs.
 
 A scan lists files, compares size and modification time with the database, reads only what differs, then regroups. Files that disappear are marked missing, not deleted, so corrections and album identity survive moves, removed folders and offline drives.
 
@@ -59,6 +61,7 @@ Grouping always runs over the whole library, but only differences are written. A
 
 ## Playback module
 - `Player` (main actor): the public interface. Owns the queue, output selection, volumes and notices.
+- `Normalization`: turns an album's loudness into one gain (section 8).
 - `PlaybackQueue`: value type with the album and queue rules.
 - `OutputSink`: protocol that plays a list of tracks and declares capabilities. It works at track level, so WiiM can be a sink in P6.
 - `LocalSink`: plays on this Mac. Each start decodes on its own dispatch queue, so slow reads never delay controls. Up to 20 seconds are held in memory.

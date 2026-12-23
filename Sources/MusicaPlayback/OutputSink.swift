@@ -12,6 +12,8 @@ public struct SinkCapabilities: Equatable, Sendable {
 struct SinkItem: Equatable, Sendable {
     var position: PlaybackQueue.Position
     var track: PlayableTrack
+    /// Linear gain of the album, applied to the samples. Separate from the volume (section 8).
+    var gain: Float = 1
 }
 
 struct SinkSettings: Equatable, Sendable {

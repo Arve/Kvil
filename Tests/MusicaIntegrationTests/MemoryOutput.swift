@@ -23,6 +23,8 @@ final class MemoryOutput: @unchecked Sendable {
     /// One per start, or per change of output or rate.
     var heard: [Segment] { segments.withLockUnchecked { $0 }.filter { !$0.left.isEmpty } }
     var left: [Float] { heard.flatMap(\.left) }
+    /// How often playing was started, also when nothing was heard yet.
+    var starts: Int { segments.withLockUnchecked { $0.count } }
 
     func sink() -> LocalSink {
         LocalSink { [self] settings, rate, _ in
@@ -55,6 +57,7 @@ private final class MemoryRenderer: Renderer, @unchecked Sendable {
     private let record: ([Float], [Float]) -> Void
     private let lock = NSLock()
     private var outstanding = 0
+    private var lastScheduled = ContinuousClock.now
     private var isPlaying = false
     private var isStopped = false
 
@@ -80,6 +83,7 @@ private final class MemoryRenderer: Renderer, @unchecked Sendable {
     func schedule(_ buffer: AVAudioPCMBuffer, onPlayed: @escaping @Sendable () -> Void) {
         lock.withLock {
             outstanding += Int(buffer.frameLength)
+            lastScheduled = .now
             inner.schedule(buffer, onPlayed: onPlayed)
         }
     }
@@ -105,6 +109,9 @@ private final class MemoryRenderer: Renderer, @unchecked Sendable {
     private func pull() -> Bool {
         let wait = lock.withLock { () -> Bool in
             guard isPlaying, mayPlay() else { return true }
+            // Do not overtake the decoder, or the engine's silence would be taken for music.
+            guard outstanding > 4096 || lastScheduled.duration(to: .now) > .milliseconds(250)
+            else { return true }
             // Without audio waiting, render silence so the engine reports the last buffer as played.
             let frames = outstanding == 0 ? 512 : min(4096, outstanding)
             let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096)!

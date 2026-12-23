@@ -22,6 +22,13 @@ public final class LibraryModel {
             Task { await reloadAlbums() }
         }
     }
+    var pausesMeasuring: Bool {
+        didSet {
+            defaults.set(pausesMeasuring, forKey: Key.pausesMeasuring)
+            let isPaused = pausesMeasuring
+            perform { await $0.setMeasuringPaused(isPaused) }
+        }
+    }
     /// SRCH-003. Off by default.
     var usesRegexSearch: Bool { didSet { defaults.set(usesRegexSearch, forKey: Key.usesRegex) } }
     /// Grows when an album's cover changes, so that views load it again.
@@ -31,18 +38,23 @@ public final class LibraryModel {
         static let hidesLossy = "hidesLossy"
         static let hidesSingles = "hidesSingles"
         static let usesRegex = "usesRegexSearch"
+        static let pausesMeasuring = "pausesMeasuring"
     }
     private let defaults: UserDefaults
     @ObservationIgnored private let images = NSCache<NSString, NSImage>()
     @ObservationIgnored private var checked: [String: Date] = [:]
     private let databaseURL: URL
+    private let measuresLoudness: Bool
     private var library: Library?
     private var isStarted = false
 
     public init(
-        databaseURL: URL = Library.defaultDatabaseURL, defaults: UserDefaults = .standard
+        databaseURL: URL = Library.defaultDatabaseURL, defaults: UserDefaults = .standard,
+        measuresLoudness: Bool = false
     ) {
         self.databaseURL = databaseURL
+        self.measuresLoudness = measuresLoudness
+        pausesMeasuring = defaults.bool(forKey: Key.pausesMeasuring)
         self.defaults = defaults
         filter = LibraryFilter(
             hidesLossy: defaults.bool(forKey: Key.hidesLossy),
@@ -56,14 +68,16 @@ public final class LibraryModel {
         guard !isStarted else { return }
         isStarted = true
         do {
-            let library = try await Self.open(databaseURL)
+            let library = try await Self.open(databaseURL, measuresLoudness)
+            if pausesMeasuring { await library.setMeasuringPaused(true) }
             self.library = library
             Task { [weak self] in
                 for await snapshot in await library.snapshots() {
                     // Albums first, so a finished scan is never shown without its albums.
-                    await self?.reloadAlbums()
+                    let isChanged = snapshot.revision != self?.snapshot.revision
+                    if isChanged { await self?.reloadAlbums() }
                     self?.snapshot = snapshot
-                    self?.revision += 1
+                    if isChanged { self?.revision += 1 }
                     self?.isLoaded = true
                 }
             }
@@ -87,6 +101,14 @@ public final class LibraryModel {
     func album(_ id: Int64) async -> LibraryAlbum? {
         try? await library?.albums().first { $0.id == id }
     }
+
+    // MARK: - Loudness
+
+    /// `isWanted` measures the album next, if it still has to be.
+    func loudness(_ album: Int64, isWanted: Bool = false) async -> AlbumLoudness? {
+        await library?.loudness(album, isWanted: isWanted)
+    }
+    func setPlaying(_ isPlaying: Bool) { perform { await $0.setPlaying(isPlaying) } }
 
     // MARK: - Folders and corrections
 
@@ -250,12 +272,13 @@ public final class LibraryModel {
     }
 
     @concurrent
-    private static func open(_ url: URL) async throws -> Library {
+    private static func open(_ url: URL, _ measuresLoudness: Bool) async throws -> Library {
         // macOS may empty the caches folder, which is fine for scaled covers.
         let isDefault = url == Library.defaultDatabaseURL
         return try Library(
             databaseURL: url,
-            coverCacheURL: isDefault ? URL.cachesDirectory.appending(path: "Musica/Covers") : nil)
+            coverCacheURL: isDefault ? URL.cachesDirectory.appending(path: "Musica/Covers") : nil,
+            measuresLoudness: measuresLoudness)
     }
 
     private func observeVolumes(_ library: Library) {

@@ -26,16 +26,19 @@ public struct PlayableAlbum: Equatable, Sendable, Identifiable {
     public var artist: String?
     public var isSingle: Bool
     public var tracks: [PlayableTrack]
+    /// Nil if nothing is known about its loudness.
+    public var loudness: Loudness?
 
     public init(
         id: Int64, title: String, artist: String? = nil, isSingle: Bool = false,
-        tracks: [PlayableTrack]
+        tracks: [PlayableTrack], loudness: Loudness? = nil
     ) {
         self.id = id
         self.title = title
         self.artist = artist
         self.isSingle = isSingle
         self.tracks = tracks
+        self.loudness = loudness
     }
 }
 
@@ -110,6 +113,10 @@ public struct PlaybackQueue: Equatable, Sendable {
     var remaining: [SinkItem] {
         guard let current else { return [] }
         return Self.items(current).dropFirst(trackIndex) + upcoming.flatMap(Self.items)
+    }
+
+    func album(_ entry: Int) -> PlayableAlbum? {
+        current?.id == entry ? current?.album : upcoming.first { $0.id == entry }?.album
     }
 
     static func items(_ entry: Entry) -> [SinkItem] {

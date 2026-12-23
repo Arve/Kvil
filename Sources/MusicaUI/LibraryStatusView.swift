@@ -34,14 +34,11 @@ struct LibraryStatusView: View {
                     }
                 }
             }
+            LoudnessSection(model: model)
             if snapshot.issueCount > 0 {
                 Section(LibraryText.issues(snapshot)) {
                     ForEach(snapshot.issues) { issue in
-                        VStack(alignment: .leading) {
-                            Text((issue.path as NSString).lastPathComponent)
-                            Text(issue.reason).font(.caption).foregroundStyle(.secondary)
-                        }
-                        .help(issue.path)
+                        PathRow(path: issue.path, detail: issue.reason)
                     }
                 }
             }
@@ -51,6 +48,74 @@ struct LibraryStatusView: View {
             Button("Rescan", systemImage: "arrow.clockwise") { model.rescan() }
                 .disabled(snapshot.scan != nil)
         }
+    }
+}
+
+/// The full pass and what it found out (section 9).
+private struct LoudnessSection: View {
+    let model: LibraryModel
+    private var status: LoudnessStatus { model.snapshot.loudness }
+
+    var body: some View {
+        Section("Loudness") {
+            HStack {
+                if status.isRunning {
+                    ProgressView(
+                        value: Double(status.measured + status.failureCount),
+                        total: Double(max(1, status.total))
+                    ) { Text(LibraryText.loudness(status)) }
+                } else {
+                    Text(LibraryText.loudness(status))
+                }
+                Spacer()
+                if status.isRunning || status.isPaused {
+                    Button(status.isPaused ? "Resume" : "Pause") {
+                        model.pausesMeasuring = !status.isPaused
+                    }
+                }
+            }
+            if status.temporary > 0 {
+                Text(
+                    "\(LibraryText.count(status.temporary, "track uses", "tracks use")) values from an earlier log until then."
+                )
+                .font(.callout).foregroundStyle(.secondary)
+            }
+            list("Could not be measured", status.failureCount) {
+                ForEach(status.failures) { PathRow(path: $0.path, detail: $0.reason) }
+            }
+            list("Differ from an earlier log", status.differenceCount) {
+                ForEach(status.differences) {
+                    PathRow(path: $0.path, detail: LibraryText.difference($0))
+                }
+            }
+            list("Log entries and files without a match", status.unmatchedCount) {
+                ForEach(status.unmatched) { PathRow(path: $0.path, detail: $0.reason) }
+            }
+        }
+    }
+
+    @ViewBuilder private func list(
+        _ title: String, _ count: Int, @ViewBuilder rows: @escaping () -> some View
+    ) -> some View {
+        if count > 0 { DisclosureGroup("\(title) (\(count.formatted()))", content: rows) }
+    }
+}
+
+/// A file and what is wrong with it. The full path can be selected and copied.
+private struct PathRow: View {
+    let path: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text((path as NSString).lastPathComponent)
+            Group {
+                Text(path)
+                Text(detail)
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        .textSelection(.enabled)
     }
 }
 
@@ -132,6 +197,23 @@ enum LibraryText {
         case .merge: "Is this one album: “\(suggestion.title)”?"
         case .compilation: "Is “\(suggestion.title)” a compilation?"
         }
+    }
+
+    static func loudness(_ status: LoudnessStatus) -> String {
+        let progress =
+            "\(status.measured.formatted()) of \(count(status.total, "track", "tracks")) measured"
+        if status.isPaused { return progress + ". Paused." }
+        return status.measured < status.total || status.total == 0
+            ? progress : "Every track has been measured"
+    }
+
+    static func difference(_ difference: LoudnessDifference) -> String {
+        func text(_ values: LoudnessDifference.Values) -> String {
+            String(
+                format: "%.1f LUFS, range %.1f LU, peak %.1f dBTP", values.loudness, values.range,
+                values.truePeak)
+        }
+        return "Log: \(text(difference.logged))\nMeasured: \(text(difference.measured))"
     }
 
     static func issues(_ snapshot: LibrarySnapshot) -> String {

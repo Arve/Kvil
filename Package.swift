@@ -5,7 +5,14 @@ let package = Package(
     name: "Musica",
     platforms: [.macOS("27.2.1")],  // TECH-001
     targets: [
-        .target(name: "MusicaLibrary", linkerSettings: [.linkedLibrary("sqlite3")]),
+        // Vendored and unmodified (D-007).
+        .target(
+            name: "CEBUR128", path: "ThirdParty/libebur128", exclude: ["COPYING"],
+            sources: ["ebur128.c", "ebur128/once.pthread.c"], publicHeadersPath: ".",
+            cSettings: [.headerSearchPath("queue"), .unsafeFlags(["-O2"])]),
+        .target(
+            name: "MusicaLibrary", dependencies: ["CEBUR128"],
+            linkerSettings: [.linkedLibrary("sqlite3")]),
         .target(name: "MusicaPlayback"),
         .target(name: "MusicaUI", dependencies: ["MusicaLibrary", "MusicaPlayback"]),
         .executableTarget(name: "MusicaApp", dependencies: ["MusicaPlayback", "MusicaUI"]),

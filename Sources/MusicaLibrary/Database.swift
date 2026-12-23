@@ -10,6 +10,7 @@ enum SQLValue: Equatable, Sendable {
     case integer(Int64)
     case real(Double)
     case text(String)
+    case blob(Data)
 }
 
 protocol SQLConvertible { var sql: SQLValue { get } }
@@ -18,6 +19,7 @@ extension Int: SQLConvertible { var sql: SQLValue { .integer(Int64(self)) } }
 extension Bool: SQLConvertible { var sql: SQLValue { .integer(self ? 1 : 0) } }
 extension Double: SQLConvertible { var sql: SQLValue { .real(self) } }
 extension String: SQLConvertible { var sql: SQLValue { .text(self) } }
+extension Data: SQLConvertible { var sql: SQLValue { .blob(self) } }
 extension Optional: SQLConvertible where Wrapped: SQLConvertible {
     var sql: SQLValue { self?.sql ?? .null }
 }
@@ -33,6 +35,11 @@ struct Row {
     func double(_ i: Int32) -> Double { sqlite3_column_double(statement, i) }
     func string(_ i: Int32) -> String {
         sqlite3_column_text(statement, i).map { String(cString: $0) } ?? ""
+    }
+    func data(_ i: Int32) -> Data {
+        sqlite3_column_blob(statement, i).map {
+            Data(bytes: $0, count: Int(sqlite3_column_bytes(statement, i)))
+        } ?? Data()
     }
     func optionalInt(_ i: Int32) -> Int? { isNull(i) ? nil : int(i) }
     func optionalInt64(_ i: Int32) -> Int64? { isNull(i) ? nil : int64(i) }
@@ -115,6 +122,12 @@ final class Database {
                     sqlite3_bind_text(
                         statement, position, text, -1,
                         unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                case .blob(let data):
+                    data.withUnsafeBytes {
+                        sqlite3_bind_blob(
+                            statement, position, $0.baseAddress, Int32($0.count),
+                            unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+                    }
                 }
             guard status == SQLITE_OK else { throw failure(sql) }
         }
