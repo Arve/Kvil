@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1, P2 and P3 complete. One hardware check is left for later. **Status:** P1, P2 and P3 complete. One hardware check is left for later. P4 part A is implemented; part B (file browser, album fixing, corrections) is planned and not started.
+**Status:** P1, P2, P3 and P4 part A complete. One hardware check is left for later. P4 part B (file browser, album fixing, corrections) is being planned.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
