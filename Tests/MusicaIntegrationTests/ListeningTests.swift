@@ -219,7 +219,10 @@ struct ListeningTests {
                 ]))
         #expect(await eventually { !rig.output.heard.isEmpty })
         let before = rig.output.left.count
+        let starts = rig.output.starts
         rig.player.seek(to: 1.5)
+        // Until the seek has begun, the audio from before it would still be heard.
+        #expect(await eventually { rig.output.starts > starts })
         rig.output.hold(at: .max)
         await rig.waitForEnd()
         let heard = Array(rig.output.left[before...])

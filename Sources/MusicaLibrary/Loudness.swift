@@ -103,8 +103,9 @@ extension Library {
         await publishProgress()
         await withTaskGroup(of: (PendingTrack, Result<Measurement, MeasurementError>?).self) { group in
             while true {
-                // Three at a time keep a network share busy. A scan goes first.
-                while active.count < (isPlaying ? 1 : 3), !isScanning, !Task.isCancelled {
+                // Each file is read and then measured, so it takes six to keep a network share busy.
+                // A scan goes first.
+                while active.count < (isPlaying ? 1 : 6), !isScanning, !Task.isCancelled {
                     let offline = ((try? await refreshOnlineState()) ?? []).filter { !$0.isOnline }
                     let wanted = wantedAlbums.last
                     // Results waiting to be saved still look unmeasured in the database.

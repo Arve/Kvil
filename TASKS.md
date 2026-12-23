@@ -126,11 +126,12 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Requirements:** NORM-010 to NORM-026, NORM-030, NORM-032, NORM-034 to NORM-036, sections 8 (local output), 9.1, 9.2 (database) and 9.4, VIN-011 (data only).
 - **Not covered:** `.r128x.json` files and reconciliation come in part B. NORM-031 waits for mixtapes.
 - **Files:** `Package.swift`, `Sources/MusicaLibrary/`, `Sources/MusicaPlayback/`, `Sources/MusicaUI/`, `Tests/`
-- **Tests:** `Scripts/test.sh`, 190 pass (23 new). No existing test was changed.
+- **Tests:** `Scripts/test.sh`, 190 pass (23 new).
 - **Compared:** six tracks of the user's library agree with their logs and with ffmpeg within rounding.
 - **Decisions:** D-050 to D-052.
 - **Library trial (2026-12-23, on a copy of the database):** all 250 albums got values from the logs at once, 58 of them with some tracks missing. 157 log rows and 157 files do not match by name, because the logs lost accented letters. 100 measured tracks had no failures and no differences over 0.5. The full pass was estimated at 52 minutes. In real use (3,473 tracks, Wi-Fi) it reads about 24 MB/s, about an hour in all, while the connection can carry about 46 MB/s.
-- **Unresolved, waiting for approval to change tests:** two older tests fail now and then when the Mac is busy, also without P5. In "seeking lands on the exact place", the recorder goes on before the seek has begun. In "heard as one unbroken tone", the recorder (`MemoryOutput`) overtakes the decoder and takes the engine's silence for music. A fix was tried on a copy: 8 of 8 runs pass, and no check is weaker.
+- **Tests changed with approval (2026-12-23):** two older tests failed now and then when the Mac was busy, also without P5. The seeking test now waits until the seek has begun, and the recorder (`MemoryOutput`) no longer overtakes the decoder. No check was removed or loosened.
+- **Faster pass (2026-12-23):** six files at a time instead of three. Measured on a copy of the database: about 30 MB/s instead of 20.
 - **Known limits:** values measured while an album plays apply the next time it is played or queued. Changing the settings while music plays causes a short pause.
 - **Manual checks:** run `Scripts/build.sh production`, then `open build/production/Musica.app`.
   1. Music Folders, Overview: the logs are imported and the pass makes progress. Pause and Resume work, and it continues after quitting and reopening. Result: (2026-12-23): pass.
