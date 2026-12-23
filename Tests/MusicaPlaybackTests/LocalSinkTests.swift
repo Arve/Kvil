@@ -169,6 +169,52 @@ struct LocalSinkTests {
         #expect(await eventually { events.all.last == .outputFailed })
     }
 
+    @Test("PLAY-001: seeking continues from the exact place, and joins the next track without a gap")
+    func seek() async throws {
+        let folder = try AudioFolder()
+        let list = items([
+            try folder.tone("a.wav", 0..<200_000), try folder.tone("b.wav", 200_000..<250_000),
+        ])
+        let output = FakeOutput()
+        let sink = output.sink()
+        let events = Events(sink)
+        sink.start(run: 1, items: list, settings: settings())
+        #expect(await eventually { output.playOne() })
+        sink.seek(run: 2, items: list, to: 3, settings: settings())
+        #expect(await eventually { sink.clock?.run == 2 })
+        #expect(sink.clock?.position == list[0].position)
+        #expect(abs((sink.clock?.seconds ?? 0) - 3) < 0.0001)
+        let before = output.now.heard.count
+        let playing = output.run()
+        defer { playing.cancel() }
+        #expect(await eventually { events.all.last == .finished })
+        #expect(
+            Array(output.now.heard[before...]) == (132_300..<250_000).map { toneSample($0, 44_100) })
+        #expect(sink.clock?.position == list[1].position)
+    }
+
+    @Test("Seeking while paused stays silent, and a changed output keeps the new place")
+    func seekPaused() async throws {
+        let folder = try AudioFolder()
+        let list = items([try folder.tone("a.wav", 0..<200_000)])
+        let output = FakeOutput()
+        let sink = output.sink()
+        sink.start(run: 1, items: list, settings: settings())
+        #expect(await eventually { output.now.isPlaying })
+        sink.pause()
+        sink.seek(run: 2, items: list, to: 2, settings: settings())
+        sink.change(settings("b"))
+        #expect(await eventually { output.now.outputs.last == "b" && sink.clock?.run == 2 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!output.now.isPlaying && output.now.heard.isEmpty)
+        #expect(abs((sink.clock?.seconds(at: .now) ?? 0) - 2) < 0.0001)
+        sink.resume()
+        let playing = output.run()
+        defer { playing.cancel() }
+        #expect(await eventually { output.now.heard.count == 200_000 - 88_200 })
+        #expect(output.now.heard.first == toneSample(88_200, 44_100))
+    }
+
     @Test("AUD-003, AUD-008: Apple's audio engine joins buffers and applies the app volume")
     func engine() throws {
         let renderer = try EngineRenderer(offlineRate: 44_100)

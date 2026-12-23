@@ -5,12 +5,17 @@ public struct PlayableTrack: Equatable, Sendable, Identifiable {
     public var url: URL
     public var title: String
     public var artist: String?
+    /// In seconds, if known.
+    public var duration: Double?
 
-    public init(id: Int64, url: URL, title: String, artist: String? = nil) {
+    public init(
+        id: Int64, url: URL, title: String, artist: String? = nil, duration: Double? = nil
+    ) {
         self.id = id
         self.url = url
         self.title = title
         self.artist = artist
+        self.duration = duration
     }
 }
 

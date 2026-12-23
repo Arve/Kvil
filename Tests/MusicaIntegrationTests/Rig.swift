@@ -22,7 +22,9 @@ final class Rig {
         try FileManager.default.createDirectory(
             at: raw.appending(path: "music"), withIntermediateDirectories: true)
         folder = URL(fileURLWithPath: String(cString: realpath(raw.path, nil)))
-        model = LibraryModel(databaseURL: folder.appending(path: "db/Library.sqlite"))
+        model = LibraryModel(
+            databaseURL: folder.appending(path: "db/Library.sqlite"),
+            defaults: UserDefaults(suiteName: suite)!)
         output = MemoryOutput(rates: rates)
         player = Player(
             sink: output.sink(), devices: devices, defaults: UserDefaults(suiteName: suite)!,

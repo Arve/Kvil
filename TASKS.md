@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1, P2 and P3 complete. One hardware check is left for later. No later phase is approved yet.
+**Status:** P1, P2 and P3 complete. One hardware check is left for later. **Status:** P1, P2 and P3 complete. One hardware check is left for later. P4 part A is implemented; part B (file browser, album fixing, corrections) is planned and not started.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -75,7 +75,31 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   6. Turn on Match Sample Rate to Music and play files with different rates. Audio MIDI Setup shows the device following. Skip this if the output has only one rate. Result (2026-12-23): pass.
   7. Play while a rescan runs. There are no dropouts. Result (2026-12-23): pass.
   8. The View and Window menus have no tab commands. Result (2026-12-23): pass.
-- **Open issues:** macOS logs "reentrant operation in its NSTableView delegate" once at launch when the album list is longer than the window. A minimal SwiftUI list does the same, and nothing visible breaks. macOS says it will become an assert, so check it again when P4 replaces the list.
+- **Resolved in P4:** macOS logged a "reentrant operation" table warning at launch. It no longer appears now that the cover grid has replaced the long list.
+
+### P4 part A — Browsing, search, Now Playing and media keys
+- **Status:** complete (2026-12-23)
+- **Requirements:** UI-001 to UI-004, UI-008, UI-019, UI-021 to UI-025, SRCH-001 to SRCH-004, KEY-001 (artists and genres), KEY-002 (local output), KEY-003, AUD-010, AUD-012, PLAY-003, LIB-008, LIB-010, LIB-011, META-001 (older genre tag).
+- **Not covered:** KEY-001 in the file browser comes in part B.
+- **Files:** `Sources/MusicaUI/`, `Sources/MusicaLibrary/`, `Sources/MusicaPlayback/Player.swift`, `Tests/`
+- **Tests:** `Scripts/test.sh`.
+- **Decisions:** D-041 to D-043. D-046.
+- **Manual checks** (need macOS itself or human judgement):
+  1. The look of the album grid, album view, sidebar and Now Playing. Result (2026-12-23): needs discussion. See the follow-up below.
+  2. Media keys work with Musica's window closed, and Control Center shows the track without a position slider. Result (2026-12-23): pass, before seeking was requested.
+  3. Now Playing in full screen for longer than the display sleep time. The display stays on. Result (2026-12-23): pass.
+- **Redesign (2026-12-23), built:** AUD-012 (setting), KEY-002, KEY-005, KEY-006, PLAY-001, PLAY-007, UI-026 to UI-030 (D-046). Recommendations in Home come in P7.
+- **Redesign tests:** 142 pass, in `Scripts/test.sh`. Seeking is checked sample by sample in WAV, FLAC and ALAC, and within codec error in AAC.
+- **Fixed on the way:** a finished scan could briefly be shown without its albums.
+- **Tests changed with approval:** `volumeKeys` and `keys` check that plain arrows leave the volume alone. `controlCenterSeeking` checks that the position stays visible with seeking off.
+- **Manual checks of the redesign** (human judgement or macOS itself):
+  4. The look of Home, an album page, Now Playing and the bar, in light and dark. Result (2026-12-23): pass, except that the bar disappeared on album pages. Fixed; second check (2026-12-23): pass.
+  5. Drag the position slider while listening. The music continues without noise. Result (2026-12-23): pass.
+  6. With seeking off in Settings, Control Center shows a position slider that does not react. Result (2026-12-23): pass.
+  7. Ctrl-Cmd-F enters and leaves full screen. Result (2026-12-23): pass.
+  8. Settings can force light or dark. Quitting on an album page and opening Musica again returns to it. Result (2026-12-23): pass.
+- **Added after the checks:** UI-031 to UI-033, and Recently Added in Home.
+- **Done after the checks:** Cmd-P removed, Cmd-Up and Cmd-Down change the volume, and Cmd with an arrow works in the search field again.
 
 ## Task reporting template
 For each task, record:

@@ -164,4 +164,71 @@ struct PlayerTests {
         #expect(await eventually { s.player.state == .stopped })
         #expect(s.player.notice?.contains("Rites") == true)
     }
+
+    private func timed(_ seconds: Double?) -> PlayableAlbum {
+        var result = album(1, count: 2)
+        for i in result.tracks.indices { result.tracks[i].duration = seconds }
+        return result
+    }
+
+    @Test("PLAY-001: seeking stays in the track, within its length, and keeps the album following")
+    func seek() {
+        let s = Setup()
+        s.player.seek(to: 5)
+        #expect(s.sink.commands.isEmpty)  // Nothing to seek in yet
+        s.player.play(timed(100))
+        s.player.seek(to: 40)
+        #expect(s.sink.commands.last == .seek(run: 2, titles: ["T0", "T1"], to: 40))
+        #expect(s.player.position == 40)
+        s.player.togglePlay()
+        s.player.seek(to: 400)
+        #expect(s.sink.commands.last == .seek(run: 3, titles: ["T0", "T1"], to: 100))
+        #expect(s.player.state == .paused)
+        s.player.next()
+        #expect(s.player.position == 0)
+    }
+
+    @Test("The position follows the output's clock, and ignores another track or an earlier run")
+    func position() throws {
+        let s = Setup()
+        s.player.play(timed(100))
+        let entry = try #require(s.player.queue.current?.id)
+        func clock(run: Int = 1, track: Int = 0) -> SinkClock {
+            SinkClock(run: run, position: .init(entry: entry, track: track), seconds: 12, limit: 1)
+        }
+        s.sink.clock = clock()
+        #expect(s.player.position == 12)
+        s.sink.clock = clock(track: 1)
+        #expect(s.player.position == 0)
+        s.player.seek(to: 30)
+        s.sink.clock = clock()
+        #expect(s.player.position == 30)
+    }
+
+    @Test("The clock moves only while sound plays, and never past the audio that is ready")
+    func clock() {
+        let start = ContinuousClock.now
+        var clock = SinkClock(
+            run: 1, position: .init(entry: 1, track: 0), seconds: 10, limit: 0.25)
+        clock.set(isRunning: true, at: start)
+        #expect(abs(clock.seconds(at: start + .milliseconds(100)) - 10.1) < 0.001)
+        #expect(clock.seconds(at: start + .seconds(9)) == 10.25)
+        clock.set(isRunning: false, at: start + .milliseconds(100))
+        #expect(abs(clock.seconds(at: start + .seconds(9)) - 10.1) < 0.001)
+    }
+
+    @Test("PLAY-007: seeking can be turned off, and the choice is kept")
+    func seekingOff() {
+        let s = Setup()
+        s.player.play(timed(100))
+        #expect(s.player.canSeek)
+        s.player.setAllowsSeeking(false)
+        #expect(!s.player.canSeek && s.player.hasPosition)
+        s.player.seek(to: 40)
+        #expect(s.sink.commands.count == 1)
+        #expect(!Player(sink: FakeSink(), devices: s.devices, defaults: s.defaults).allowsSeeking)
+        s.player.setAllowsSeeking(true)
+        s.player.play(timed(nil))
+        #expect(!s.player.canSeek)  // Unknown length
+    }
 }

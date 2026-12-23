@@ -79,7 +79,31 @@ actor LibraryStore {
             id INTEGER PRIMARY KEY, old_path TEXT NOT NULL, new_path TEXT NOT NULL,
             moved_at REAL NOT NULL
         );
+        """,
+        // P4. The updates make one scan read the older iTunes genre tag that P2 missed.
         """
+        CREATE TABLE plays (
+            id INTEGER PRIMARY KEY,
+            track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+            finished_at REAL NOT NULL
+        );
+        CREATE INDEX plays_track ON plays(track_id, finished_at);
+        CREATE TABLE favorites (
+            album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+            added_at REAL NOT NULL
+        );
+        CREATE TABLE chosen_covers (
+            album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+            file TEXT NOT NULL
+        );
+        CREATE TABLE search_choices (
+            query TEXT NOT NULL, item TEXT NOT NULL, count INTEGER NOT NULL,
+            PRIMARY KEY (query, item)
+        ) WITHOUT ROWID;
+        UPDATE roots SET scan_pending = 1 WHERE EXISTS
+            (SELECT 1 FROM tracks WHERE genre IS NULL AND format IN ('ALAC', 'AAC'));
+        UPDATE tracks SET modified = 0 WHERE genre IS NULL AND format IN ('ALAC', 'AAC');
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -363,6 +387,7 @@ actor LibraryStore {
                 })
 
             var claimed: Set<Int64> = []
+            var successor: [Int64: Int64] = [:]
             for album in result.albums.sorted(by: { $0.trackIDs.count > $1.trackIDs.count }) {
                 var votes: [Int64: Int] = [:]
                 for id in album.trackIDs {
@@ -397,6 +422,8 @@ actor LibraryStore {
                     albumID = db.lastInsertID
                 }
                 claimed.insert(albumID)
+                // Larger albums come first, so the largest one inherits.
+                for old in votes.keys where successor[old] == nil { successor[old] = albumID }
                 for id in album.trackIDs {
                     guard let old = tracks[id], let placement = result.placements[id],
                         old != Existing(album: albumID, placement: placement)
@@ -415,6 +442,12 @@ actor LibraryStore {
                     $0.int64(0)
                 })
             for id in Set(albums.keys).union(claimed).subtracting(used) {
+                // A merged album keeps the favorite and the chosen cover of its parts.
+                if let new = successor[id], new != id {
+                    for table in ["favorites", "chosen_covers"] {
+                        try db.run("UPDATE OR IGNORE \(table) SET album_id = ? WHERE album_id = ?", new, id)
+                    }
+                }
                 try db.run("DELETE FROM albums WHERE id = ?", id)
             }
             if try suggestions() != result.suggestions {
@@ -503,10 +536,29 @@ actor LibraryStore {
     private static let visible = "t.missing_since IS NULL AND t.scan_error IS NULL"
 
     func albums(_ filter: LibraryFilter = LibraryFilter()) throws -> [LibraryAlbum] {
-        try db.query(
+        var genres: [Int64: [String]] = [:]
+        for (id, genre) in try db.query(
+            """
+            SELECT DISTINCT t.album_id, CASE WHEN c.track_id IS NULL THEN t.genre ELSE c.value END
+            FROM tracks t LEFT JOIN track_corrections c
+                ON c.track_id = t.id AND c.field = 'genre'
+            WHERE \(Self.visible) AND t.album_id IS NOT NULL
+            """, row: { ($0.int64(0), $0.optionalString(1)) })
+        {
+            if let genre { genres[id, default: []].append(genre) }
+        }
+        let played = Dictionary(
+            uniqueKeysWithValues: try db.query(
+                """
+                SELECT t.album_id, max(p.finished_at) FROM plays p JOIN tracks t ON t.id = p.track_id
+                WHERE t.album_id IS NOT NULL GROUP BY t.album_id
+                """
+            ) { ($0.int64(0), Date(timeIntervalSince1970: $0.double(1))) })
+        return try db.query(
             """
             SELECT a.id, a.title, a.artist, a.is_compilation, a.is_inferred, a.is_single,
-                a.has_number_clash, count(*)
+                a.has_number_clash, count(*), min(t.date),
+                EXISTS (SELECT 1 FROM favorites f WHERE f.album_id = a.id), min(t.added_at)
             FROM albums a JOIN tracks t ON t.album_id = a.id
             WHERE \(Self.visible) AND (NOT ?1 OR t.is_lossless) AND (NOT ?2 OR NOT a.is_single)
             GROUP BY a.id
@@ -516,7 +568,10 @@ actor LibraryStore {
             LibraryAlbum(
                 id: $0.int64(0), title: $0.optionalString(1), artist: $0.optionalString(2),
                 isCompilation: $0.bool(3), isInferred: $0.bool(4), isSingle: $0.bool(5),
-                hasNumberClash: $0.bool(6), trackCount: $0.int(7))
+                hasNumberClash: $0.bool(6), trackCount: $0.int(7),
+                genres: (genres[$0.int64(0)] ?? []).sorted(), date: $0.optionalString(8),
+                isFavorite: $0.bool(9), lastPlayed: played[$0.int64(0)],
+                addedAt: Date(timeIntervalSince1970: $0.double(10)))
         }
     }
 
@@ -558,6 +613,67 @@ actor LibraryStore {
             }
             return track
         }
+    }
+
+    // MARK: - Listening
+
+    func addPlay(_ track: Int64, at date: Date) throws {
+        try db.run(
+            "INSERT INTO plays (track_id, finished_at) SELECT id, ? FROM tracks WHERE id = ?",
+            date.timeIntervalSince1970, track)
+    }
+
+    func setFavorite(_ album: Int64, _ isFavorite: Bool) throws {
+        if isFavorite {
+            try db.run(
+                "INSERT OR IGNORE INTO favorites SELECT id, ? FROM albums WHERE id = ?",
+                Date().timeIntervalSince1970, album)
+        } else {
+            try db.run("DELETE FROM favorites WHERE album_id = ?", album)
+        }
+    }
+
+    // MARK: - Search
+
+    func addSearchChoice(_ query: String, _ item: String) throws {
+        try db.run(
+            """
+            INSERT INTO search_choices VALUES (?, ?, 1)
+            ON CONFLICT DO UPDATE SET count = count + 1
+            """, query, item)
+    }
+
+    func searchChoices() throws -> [SearchChoice] {
+        try db.query("SELECT query, item, count FROM search_choices") {
+            SearchChoice(query: $0.string(0), item: $0.string(1), count: $0.int(2))
+        }
+    }
+
+    // MARK: - Covers
+
+    func chosenCover(_ album: Int64) throws -> String? {
+        try db.query("SELECT file FROM chosen_covers WHERE album_id = ?", album) { $0.string(0) }
+            .first
+    }
+
+    /// Returns the replaced file, if any.
+    func setChosenCover(_ album: Int64, _ file: String?) throws -> String? {
+        let old = try chosenCover(album)
+        if let file {
+            try db.run("INSERT OR REPLACE INTO chosen_covers VALUES (?, ?)", album, file)
+        } else {
+            try db.run("DELETE FROM chosen_covers WHERE album_id = ?", album)
+        }
+        return old
+    }
+
+    /// Where a cover may be found, with a stamp that changes when the files do.
+    func coverFiles(_ album: Int64) throws -> [(path: String, modified: Double)] {
+        try db.query(
+            """
+            SELECT t.path, t.modified FROM tracks t WHERE t.album_id = ? AND \(Self.visible)
+            ORDER BY t.effective_disc, t.track_number, t.path
+            """, album) { ($0.string(0), $0.double(1)) }
     }
 
     func moves() throws -> [FileMove] {

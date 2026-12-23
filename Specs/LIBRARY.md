@@ -19,3 +19,9 @@ Key invariants:
 - An unmounted folder is recognised by its missing path or a different volume identifier.
 - Folders are listed eight at a time, because each listing on a network share waits for a reply. Never block a Swift concurrency thread while waiting for this; it deadlocks under load.
 - Tracks stay "not measured" until P5.
+
+## Implementation notes (P4)
+- Schema 2 makes one scan reread ALAC and AAC files without a genre, to pick up the older iTunes `gnre` tag.
+- Scaled covers are cached in `~/Library/Caches/Musica/Covers`; chosen covers are in `~/Library/Application Support/Musica/Covers`. "No cover" is remembered too, until the files change or the album is opened.
+- Opening an album on a network folder checks that folder for changes, at most every five minutes (LIB-008).
+- Favorites and chosen covers follow an album when it is merged into another.

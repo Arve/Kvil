@@ -34,6 +34,30 @@ struct SinkEvent: Equatable, Sendable {
     var kind: Kind
 }
 
+/// Where playback is, as heard. Moves by itself between updates.
+struct SinkClock: Equatable, Sendable {
+    var run: Int
+    var position: PlaybackQueue.Position
+    /// Seconds into the track when the clock was last set.
+    var seconds: Double
+    /// How far it may move on its own: the length of the audio now playing.
+    var limit: Double
+    /// Nil while no sound comes out.
+    var since: ContinuousClock.Instant?
+
+    func seconds(at now: ContinuousClock.Instant) -> Double {
+        guard let since else { return seconds }
+        return seconds + min(limit, max(0, (now - since) / .seconds(1)))
+    }
+
+    mutating func set(isRunning: Bool, at now: ContinuousClock.Instant = .now) {
+        let moved = seconds(at: now) - seconds
+        seconds += moved
+        limit -= moved
+        since = isRunning ? now : nil
+    }
+}
+
 /// Plays a list of tracks in order without gaps. Works at track level, so a network renderer that
 /// fetches files itself can be a sink too.
 protocol OutputSink: AnyObject, Sendable {
@@ -41,6 +65,10 @@ protocol OutputSink: AnyObject, Sendable {
     var events: AsyncStream<SinkEvent> { get }
     /// Replaces whatever is playing.
     func start(run: Int, items: [SinkItem], settings: SinkSettings)
+    /// Like `start`, but begins within the first track, and stays paused if it was paused.
+    func seek(run: Int, items: [SinkItem], to seconds: Double, settings: SinkSettings)
+    /// Nil until sound is ready. Can be read from any thread.
+    var clock: SinkClock? { get }
     /// Adds to the end of the running list.
     func append(run: Int, items: [SinkItem])
     /// Continues from the same place with other settings, such as another output.

@@ -182,3 +182,33 @@ Record settled product and technical decisions here. Each decision should have a
 ## D-040 — Windows do not use tabs
 - **Status:** Accepted (2026-12-23)
 - **Requirements:** UI-020
+
+## D-041 — Browsing choices the specification left open
+- **Status:** Accepted (2026-12-23)
+- **Decision:** Cover order, user-chosen covers, the recently played rule and "No genre" as in UI-021 to UI-024. Online cover lookup (META-008) is planned separately, because it needs consent and a choice of service.
+- **Requirements:** UI-021 to UI-024
+
+## D-042 — One browsing window
+- **Status:** Accepted (2026-12-23)
+- **Decision:** The New Window command is removed. There is one player and one place in the library, so a second window would only mirror the first.
+- **Requirements:** UI-025
+
+## D-043 — Search runs in memory
+- **Status:** Accepted (2026-12-23)
+- **Decision:** An index of folded names is built from the database when first needed, and dropped when the library changes. Not SQLite full-text search.
+- **Rationale:** No extra writes (PERF-003), any part of a word can match, and regular expressions use the same data. 100,000 synthetic tracks take about 0.25 seconds in a debug build.
+- **Requirements:** SRCH-001 to SRCH-003, PERF-002
+
+## D-044 — Seeking is allowed, with an option to disable it
+- **Status:** Accepted (2026-12-23); supersedes the "without seeking" part of D-027
+- **Requirements:** PLAY-001, PLAY-007
+
+## D-045 — Direction for Now Playing and the playback controls
+- **Status:** Accepted (2026-12-23). Details in D-046.
+- **Decision:** Cover on the left with large controls on the right, a background that takes on the cover's character, and Liquid Glass controls at the bottom. Keeping the display awake becomes a preference.
+- **Requirements:** AUD-012, UI-026 to UI-028, KEY-002, KEY-005, KEY-006
+
+## D-046 — Details of the Now Playing, album and Home design
+- **Status:** Accepted (2026-12-23)
+- **Decision:** Cmd-Left and Cmd-Right skip tracks, because seeking from the keyboard is not important. Volume changes need Cmd, so they are always deliberate. No repeat. The album page, bottom bar and Home follow Apple Music's content area; the sidebar follows this specification. With seeking off, the position is shown but cannot be changed. Home includes recently added albums, and Musica reopens where it was left.
+- **Requirements:** KEY-002, KEY-005, PLAY-001, PLAY-007, UI-026 to UI-033

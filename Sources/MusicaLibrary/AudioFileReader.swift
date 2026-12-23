@@ -146,7 +146,7 @@ enum AudioFileReader {
 
     fileprivate enum Field {
         case title, artist, album, albumArtist, genre, date
-        case track, trackTotal, disc, discTotal, compilation
+        case numberedGenre, track, trackTotal, disc, discTotal, compilation
     }
 
     private static let fields: [String: Field] = [
@@ -160,6 +160,7 @@ enum AudioFileReader {
         "INFO-TRACK NUMBER": .track,
         // iTunes (M4A)
         "©NAM": .title, "©ART": .artist, "©ALB": .album, "AART": .albumArtist, "©GEN": .genre,
+        "GNRE": .numberedGenre,
         "©DAY": .date, "TRKN": .track, "DISK": .disc, "CPIL": .compilation,
         // ID3 (MP3, AIFF)
         "TIT2": .title, "TPE1": .artist, "TALB": .album, "TPE2": .albumArtist, "TCON": .genre,
@@ -182,6 +183,7 @@ extension AudioTags {
         case .album: album = album ?? text(value)
         case .albumArtist: albumArtist = albumArtist ?? text(value)
         case .genre: genre = genre ?? text(value)
+        case .numberedGenre: genre = genre ?? numberedGenre(value)
         case .date: date = date ?? text(value)
         case .track:
             let pair = numbers(value)
@@ -205,6 +207,35 @@ extension AudioTags {
             in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\0")))
         return trimmed?.isEmpty == false ? trimmed : nil
     }
+
+    /// The older iTunes form: a number from the ID3 list, counted from 1.
+    private func numberedGenre(_ value: Any) -> String? {
+        let number: Int?
+        if let data = value as? Data {
+            number = data.reduce(0) { $0 << 8 | Int($1) }
+        } else {
+            number = (value as? NSNumber)?.intValue
+        }
+        guard let number, AudioTags.id3Genres.indices.contains(number - 1) else {
+            // AVFoundation may already have turned it into a name.
+            return number == nil ? text(value) : nil
+        }
+        return AudioTags.id3Genres[number - 1]
+    }
+
+    static let id3Genres = [
+        "Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop", "Jazz",
+        "Metal", "New Age", "Oldies", "Other", "Pop", "R&B", "Rap", "Reggae", "Rock", "Techno",
+        "Industrial", "Alternative", "Ska", "Death Metal", "Pranks", "Soundtrack", "Euro-Techno",
+        "Ambient", "Trip-Hop", "Vocal", "Jazz+Funk", "Fusion", "Trance", "Classical",
+        "Instrumental", "Acid", "House", "Game", "Sound Clip", "Gospel", "Noise", "AlternRock",
+        "Bass", "Soul", "Punk", "Space", "Meditative", "Instrumental Pop", "Instrumental Rock",
+        "Ethnic", "Gothic", "Darkwave", "Techno-Industrial", "Electronic", "Pop-Folk",
+        "Eurodance", "Dream", "Southern Rock", "Comedy", "Cult", "Gangsta", "Top 40",
+        "Christian Rap", "Pop/Funk", "Jungle", "Native American", "Cabaret", "New Wave",
+        "Psychedelic", "Rave", "Showtunes", "Trailer", "Lo-Fi", "Tribal", "Acid Punk",
+        "Acid Jazz", "Polka", "Retro", "Musical", "Rock & Roll", "Hard Rock",
+    ]
 
     /// "3", "3/7", or the iTunes binary form. Zero means unknown.
     private func numbers(_ value: Any) -> (Int?, Int?) {

@@ -41,13 +41,27 @@ Add other modules when their phase begins.
 
 A scan lists files, compares size and modification time with the database, reads only what differs, then regroups. Files that disappear are marked missing, not deleted, so corrections and album identity survive moves, removed folders and offline drives.
 
+- `Search`, `SearchIndex`: in-memory search and ranking.
+- `CoverStore` (actor): finds, scales and caches covers, two at a time so they never crowd out playback. Reads FLAC pictures itself, because AVFoundation does not report them.
+
 Grouping always runs over the whole library, but only differences are written. An album keeps its database ID while it keeps most of its tracks.
+
+## UI module
+- `AppSession`: owns the library model, player, browser state, media keys and window state. Lives as long as the app.
+- `Browser`: section, navigation path, search text and type-to-find.
+- `KeyAction`: decides what keys without a menu shortcut do. Space is not a menu shortcut, because that would block spaces in the search field.
+- `MediaCenter`: macOS media keys and Control Center, faked in tests. The position is sent only when it jumps; macOS moves the slider in between. When seeking is off, the position is still sent but the seek command is disabled.
+- `CoverBackdrop`: the playing album's cover, blurred once at a small size and scaled up, behind Now Playing.
+- `PlaybackBar`: one per page, as a bottom inset. A single bar over the navigation stack ends up behind opened pages.
+- `Browser.Place`: the section and pages, saved at every change and restored at launch.
 
 ## Playback module
 - `Player` (main actor): the public interface. Owns the queue, output selection, volumes and notices.
 - `PlaybackQueue`: value type with the album and queue rules.
 - `OutputSink`: protocol that plays a list of tracks and declares capabilities. It works at track level, so WiiM can be a sink in P6.
 - `LocalSink`: plays on this Mac. Each start decodes on its own dispatch queue, so slow reads never delay controls. Up to 20 seconds are held in memory.
+- `SinkClock`: where playback is, as heard. An output sets it at every buffer and it moves by itself in between, so nothing has to report time. `Player.position` reads it when a view asks.
+- Seeking starts a new run partway into the current track, with the rest of the queue behind it. Events and clock readings of the old run are then ignored.
 - `DecodePipeline`: turns files into one continuous stream of buffers.
 - `EngineRenderer`: `AVAudioEngine` on one device. App volume is a gain on the player.
 - `AudioDeviceSource`: lists outputs and reports changes. Faked in tests.

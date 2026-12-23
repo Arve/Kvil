@@ -11,6 +11,7 @@ final class DecodePipeline {
         var item: Int
         /// Where the chunk starts in its file.
         var sourceFrame: AVAudioFramePosition
+        var sourceRate: Double
         /// Titles of unreadable tracks passed over just before this chunk.
         var skipped: [String]
     }
@@ -30,6 +31,8 @@ final class DecodePipeline {
     private var items: [SinkItem]
     private var index = 0
     private var startFrame: AVAudioFramePosition
+    /// Added to `startFrame`, for when the file's rate is not known yet.
+    private var startSeconds: Double
     private var file: AVAudioFile?
     private var skipped: [String] = []
 
@@ -40,9 +43,10 @@ final class DecodePipeline {
     /// The track the converter last read from.
     private var convertedItem = 0
 
-    init(items: [SinkItem], startFrame: AVAudioFramePosition = 0) {
+    init(items: [SinkItem], startFrame: AVAudioFramePosition = 0, startSeconds: Double = 0) {
         self.items = items
         self.startFrame = startFrame
+        self.startSeconds = startSeconds
     }
 
     func append(_ more: [SinkItem]) { items += more }
@@ -99,7 +103,7 @@ final class DecodePipeline {
                 continue
             }
             guard let buffer = convert(source, to: output) else { continue }
-            return .chunk(chunk(buffer, at: start))
+            return .chunk(chunk(buffer, at: start, rate: format.sampleRate))
         }
         if let tail = flush() { return .chunk(tail) }
         return end(.finished)
@@ -113,8 +117,9 @@ final class DecodePipeline {
         if file != nil { return true }
         guard let opened = try? AVAudioFile(forReading: items[index].track.url), opened.length > 0
         else { return false }
-        opened.framePosition = min(startFrame, opened.length)
-        startFrame = 0
+        let offset = AVAudioFramePosition(startSeconds * opened.processingFormat.sampleRate)
+        opened.framePosition = min(startFrame + offset, opened.length)
+        (startFrame, startSeconds) = (0, 0)
         file = opened
         return true
     }
@@ -122,7 +127,7 @@ final class DecodePipeline {
     private func advance() {
         file = nil
         index += 1
-        startFrame = 0
+        (startFrame, startSeconds) = (0, 0)
     }
 
     private func skipCurrent() {
@@ -136,9 +141,12 @@ final class DecodePipeline {
         return FileManager.default.fileExists(atPath: folder.path) ? nil : folder.lastPathComponent
     }
 
-    private func chunk(_ buffer: AVAudioPCMBuffer, at frame: AVAudioFramePosition) -> Chunk {
+    private func chunk(
+        _ buffer: AVAudioPCMBuffer, at frame: AVAudioFramePosition, rate: Double
+    ) -> Chunk {
         defer { skipped = [] }
-        return Chunk(buffer: buffer, item: index, sourceFrame: frame, skipped: skipped)
+        return Chunk(
+            buffer: buffer, item: index, sourceFrame: frame, sourceRate: rate, skipped: skipped)
     }
 
     private func end(_ reason: End) -> Step {
@@ -166,7 +174,9 @@ final class DecodePipeline {
         guard converter != nil else { return nil }
         defer { converter = nil }
         guard let tail = run(nil) else { return nil }
-        return Chunk(buffer: tail, item: convertedItem, sourceFrame: .max, skipped: [])
+        return Chunk(
+            buffer: tail, item: convertedItem, sourceFrame: .max,
+            sourceRate: converter?.inputFormat.sampleRate ?? 0, skipped: [])
     }
 
     private func run(_ source: AVAudioPCMBuffer?) -> AVAudioPCMBuffer? {

@@ -202,6 +202,7 @@ final class FakeDevices: AudioDeviceSource, @unchecked Sendable {
 final class FakeSink: OutputSink, @unchecked Sendable {
     enum Command: Equatable {
         case start(run: Int, titles: [String], SinkSettings)
+        case seek(run: Int, titles: [String], to: Double)
         case append([String])
         case change(SinkSettings)
         case gain(Float)
@@ -216,6 +217,14 @@ final class FakeSink: OutputSink, @unchecked Sendable {
 
     func start(run: Int, items: [SinkItem], settings: SinkSettings) {
         add(.start(run: run, titles: items.map(\.track.title), settings))
+    }
+    func seek(run: Int, items: [SinkItem], to seconds: Double, settings: SinkSettings) {
+        add(.seek(run: run, titles: items.map(\.track.title), to: seconds))
+    }
+    private let time = OSAllocatedUnfairLock<SinkClock?>(initialState: nil)
+    var clock: SinkClock? {
+        get { time.withLock { $0 } }
+        set { time.withLock { $0 = newValue } }
     }
     func append(run: Int, items: [SinkItem]) { add(.append(items.map(\.track.title))) }
     func change(_ settings: SinkSettings) { add(.change(settings)) }

@@ -1,0 +1,82 @@
+import AppKit
+import MusicaLibrary
+import Testing
+
+@testable import MusicaUI
+
+@MainActor
+struct BrowserTests {
+    private let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
+    private let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+
+    @Test("KEY-002: arrows without Cmd do not change the volume")
+    func volumeKeys() {
+        #expect(KeyAction.action(for: up, in: .init()) == nil)
+        #expect(KeyAction.action(for: down, in: .init()) == nil)
+        #expect(KeyAction.action(for: up, in: .init(acceptsTyping: true)) == nil)
+    }
+
+    @Test("Cmd with an arrow stays with the text being edited, and is a shortcut otherwise")
+    func commandArrows() {
+        let left = String(UnicodeScalar(NSLeftArrowFunctionKey)!)
+        for key in [up, down, left] {
+            #expect(KeyAction.belongsToText(key, isCommand: true, isEditing: true))
+            #expect(!KeyAction.belongsToText(key, isCommand: true, isEditing: false))
+            #expect(!KeyAction.belongsToText(key, isCommand: false, isEditing: true))
+        }
+        #expect(!KeyAction.belongsToText("f", isCommand: true, isEditing: true))
+    }
+
+    @Test("Space plays and pauses, except while typing")
+    func space() {
+        #expect(KeyAction.action(for: " ", in: .init()) == .togglePlay)
+        #expect(KeyAction.action(for: " ", in: .init(isEditing: true)) == nil)
+        #expect(
+            KeyAction.action(for: " ", in: .init(acceptsTyping: true, isTyping: true)) == .type(" "))
+    }
+
+    @Test("KEY-001: letters reach the artist list, control keys do not")
+    func letters() {
+        #expect(KeyAction.action(for: "b", in: .init(acceptsTyping: true)) == .type("b"))
+        #expect(KeyAction.action(for: "b", in: .init()) == nil)
+        #expect(KeyAction.action(for: "\r", in: .init(acceptsTyping: true)) == nil)
+    }
+
+    @Test("KEY-001: letters typed together narrow the match, and a pause starts again")
+    func typing() {
+        let browser = Browser()
+        browser.section = .artists
+        browser.groupNames = ["Abba", "Bach", "Beatles", "Eno"]
+        let start = Date()
+        browser.type("b", at: start)
+        #expect(browser.selectedGroup[.artists] == "Bach")
+        browser.type("e", at: start + 0.5)
+        #expect(browser.selectedGroup[.artists] == "Beatles")
+        browser.type("e", at: start + 3)
+        #expect(browser.selectedGroup[.artists] == "Eno")
+        browser.section = .albums
+        #expect(!browser.acceptsTyping)
+    }
+
+    @Test("Opening an album leaves Now Playing, and changing section starts from its top")
+    func navigation() {
+        let browser = Browser()
+        browser.isNowPlaying = true
+        browser.showAlbum(3)
+        browser.showAlbum(3)
+        #expect(browser.path == [.album(3)])
+        #expect(!browser.isNowPlaying)
+        browser.section = .genres
+        #expect(browser.path.isEmpty)
+    }
+
+    @Test("AUD-012: the display is kept awake only while asked")
+    func sleep() {
+        let guardian = SleepGuard()
+        guardian.set(true)
+        guardian.set(true)
+        #expect(guardian.isActive)
+        guardian.set(false)
+        #expect(!guardian.isActive)
+    }
+}

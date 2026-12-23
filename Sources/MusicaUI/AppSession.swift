@@ -1,0 +1,268 @@
+import AppKit
+import MusicaLibrary
+import MusicaPlayback
+import Observation
+
+/// UI-031
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+    var native: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+/// Everything that lives as long as the app: library, player, media keys and window state.
+@MainActor
+@Observable
+public final class AppSession {
+    let model: LibraryModel
+    let player: Player
+    let browser = Browser()
+
+    @ObservationIgnored private let media: any MediaCenter
+    @ObservationIgnored private let sleep: SleepGuard
+    @ObservationIgnored private weak var window: NSWindow?
+    @ObservationIgnored private var keyMonitor: Any?
+    private(set) var isFullScreen = false
+    /// AUD-012. On by default, and kept between launches.
+    var keepsDisplayAwake: Bool {
+        didSet { defaults?.set(!keepsDisplayAwake, forKey: Key.letsDisplaySleep) }
+    }
+    var appearance: Appearance {
+        didSet {
+            defaults?.set(appearance.rawValue, forKey: Key.appearance)
+            applyAppearance()
+        }
+    }
+    @ObservationIgnored private let defaults: UserDefaults?
+    private enum Key {
+        static let letsDisplaySleep = "letsDisplaySleep"
+        static let appearance = "appearance"
+        static let place = "browserPlace"
+    }
+
+    public convenience init() {
+        self.init(
+            model: LibraryModel(), player: Player(), media: SystemMediaCenter(),
+            sleep: SleepGuard(), defaults: .standard)
+    }
+
+    /// Without `defaults`, nothing is kept between launches.
+    init(
+        model: LibraryModel, player: Player, media: any MediaCenter, sleep: SleepGuard,
+        defaults: UserDefaults? = nil
+    ) {
+        self.defaults = defaults
+        keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
+        appearance =
+            defaults?.string(forKey: Key.appearance).flatMap(Appearance.init) ?? .system
+        self.model = model
+        self.player = player
+        self.media = media
+        self.sleep = sleep
+        player.onTrackPlayed = { [weak model] track in model?.recordPlay(track.id) }
+        media.connect { [weak player] in player?.perform($0) }
+        media.connectSeeking { [weak player] in player?.seek(to: $0) }
+        followPlayer()
+        followFullScreen()
+        restorePlace()
+    }
+
+    // MARK: - Between launches
+
+    private func restorePlace() {
+        guard let defaults else { return }
+        if let data = defaults.data(forKey: Key.place),
+            let place = try? JSONDecoder().decode(Browser.Place.self, from: data)
+        {
+            browser.place = place
+        }
+        // Saved at every change, so that nothing depends on how the app quits.
+        let places = Observations { [browser] in browser.place }
+        Task {
+            for await place in places {
+                defaults.set(try? JSONEncoder().encode(place), forKey: Key.place)
+            }
+        }
+        let loaded = Observations { [model] in model.isLoaded }
+        Task { [weak self] in
+            for await isLoaded in loaded where isLoaded {
+                guard let self else { return }
+                browser.closeMissing(model.albums)
+                return
+            }
+        }
+    }
+
+    private func applyAppearance() { NSApp?.appearance = appearance.native }
+
+    // MARK: - Playing
+
+    /// PLAY-003: playing from anywhere switches to the album.
+    func play(_ album: LibraryAlbum, from track: Int64? = nil, opensAlbum: Bool = true) async {
+        let playable = PlaybackText.playable(album, await model.tracks(album), picked: track)
+        guard !playable.tracks.isEmpty else { return }
+        player.play(playable, at: playable.tracks.firstIndex { $0.id == track } ?? 0)
+        if opensAlbum { browser.showAlbum(album.id) }
+    }
+
+    func addToQueue(_ album: LibraryAlbum) async {
+        player.addToQueue(PlaybackText.playable(album, await model.tracks(album)))
+    }
+
+    /// Opens what was found and remembers the choice (SRCH-002, SRCH-004).
+    func choose(_ hit: SearchHit) {
+        model.rememberChoice(hit, for: browser.searchText)
+        switch hit {
+        case .artist(let name): browser.open(.artist(name))
+        case .album(let album): browser.open(.album(album.id))
+        case .track(let track):
+            if let album = track.albumID { browser.open(.album(album, track: track.id)) }
+        }
+    }
+
+    // MARK: - Media keys
+
+    private func followPlayer() {
+        let changes = Observations { [player] in
+            Changes(
+                info: player.mediaInfo, album: player.queue.current?.album.id,
+                canSeek: player.canSeek, jumps: player.positionJumps)
+        }
+        Task { [weak self] in
+            var cover: (album: Int64, data: Data?)?
+            for await change in changes {
+                guard let self else { return }
+                guard var info = change.info, let album = change.album else {
+                    media.show(nil)
+                    media.showPosition(nil)
+                    continue
+                }
+                if cover?.album != album {
+                    media.show(info)  // The cover can take a moment.
+                    media.showPosition(player.mediaPosition)
+                    cover = (album, await model.coverData(album, .grid))
+                    if player.queue.current?.album.id != album { continue }
+                    info = player.mediaInfo ?? info
+                }
+                info.cover = cover?.data
+                media.show(info)
+                media.showPosition(player.mediaPosition)
+            }
+        }
+    }
+
+    private struct Changes: Equatable, Sendable {
+        var info: MediaInfo?
+        var album: Int64?
+        var canSeek: Bool
+        var jumps: Int
+    }
+
+    // MARK: - Window
+
+    func attach(_ window: NSWindow?) {
+        guard let window, window !== self.window else { return }
+        self.window = window
+        applyAppearance()
+        isFullScreen = window.styleMask.contains(.fullScreen)
+        for (name, value) in [
+            (NSWindow.didEnterFullScreenNotification, true),
+            (NSWindow.didExitFullScreenNotification, false),
+            (NSWindow.willCloseNotification, false),
+        ] {
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) {
+                [weak self] _ in MainActor.assumeIsolated { self?.setFullScreen(value) }
+            }
+        }
+        if keyMonitor == nil {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                MainActor.assumeIsolated { self?.handle(event) == true } ? nil : event
+            }
+        }
+    }
+
+    /// Lets the backdrop of Now Playing reach the top of the window.
+    func setTitleBar(isClear: Bool) {
+        window?.titlebarAppearsTransparent = isClear
+        window?.titlebarSeparatorStyle = isClear ? .none : .automatic
+    }
+
+    func toggleFullScreen() {
+        if let window, window.isVisible { window.toggleFullScreen(nil) }
+    }
+
+    func setFullScreen(_ value: Bool) { isFullScreen = value }
+
+    /// AUD-012
+    private func followFullScreen() {
+        let active = Observations { [weak self] in
+            guard let self else { return false }
+            return keepsDisplayAwake && isFullScreen && browser.isNowPlaying
+        }
+        Task { [weak sleep] in for await value in active { sleep?.set(value) } }
+    }
+
+    // MARK: - Keys
+
+    private func handle(_ event: NSEvent) -> Bool {
+        if let text = event.window?.firstResponder as? NSText,
+            KeyAction.belongsToText(
+                event.charactersIgnoringModifiers ?? "",
+                isCommand: event.modifierFlags.contains(.command), isEditing: true)
+        {
+            text.interpretKeyEvents([event])
+            return true
+        }
+        guard let window, event.window === window, window.attachedSheet == nil,
+            event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
+            let characters = event.characters
+        else { return false }
+        return handle(characters, isEditing: window.firstResponder is NSText)
+    }
+
+    /// Returns true if the key was used.
+    func handle(_ characters: String, isEditing: Bool) -> Bool {
+        let context = KeyAction.Context(
+            isEditing: isEditing,
+            acceptsTyping: browser.acceptsTyping, isTyping: browser.isTyping())
+        switch KeyAction.action(for: characters, in: context) {
+        case .togglePlay:
+            guard player.canPlay else { return false }
+            player.togglePlay()
+        case .type(let text): browser.type(text)
+        case nil: return false
+        }
+        return true
+    }
+}
+
+/// Keeps the display awake while asked to.
+@MainActor
+final class SleepGuard {
+    private var activity: (any NSObjectProtocol)?
+    var isActive: Bool { activity != nil }
+
+    func set(_ isActive: Bool) {
+        if isActive, activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: [.idleDisplaySleepDisabled, .userInitiated],
+                reason: "Now Playing is shown in full screen")
+        } else if !isActive, let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
+        }
+    }
+}
