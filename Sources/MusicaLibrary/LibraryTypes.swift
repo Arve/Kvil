@@ -28,6 +28,8 @@ public struct LibraryAlbum: Identifiable, Equatable, Sendable {
     public var isFavorite: Bool
     /// When a track of the album last played to its end.
     public var lastPlayed: Date?
+    /// When the first of its tracks entered the library, so later retagging does not make it new.
+    public var addedAt: Date? = nil
 
     public var year: String? {
         date.flatMap { $0.prefix(4).count == 4 && Int($0.prefix(4)) != nil ? String($0.prefix(4)) : nil }

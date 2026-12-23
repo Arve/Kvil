@@ -15,6 +15,8 @@ struct MediaInfo: Equatable, Sendable {
 struct MediaPosition: Equatable, Sendable {
     var seconds: Double
     var duration: Double
+    /// PLAY-007
+    var isSeekable: Bool
 }
 
 /// macOS media keys and Control Center (AUD-010). Faked in tests.
@@ -25,7 +27,7 @@ protocol MediaCenter: AnyObject {
     func show(_ info: MediaInfo?)
     /// Called with the seconds the user asked for.
     func connectSeeking(_ handle: @escaping @MainActor (Double) -> Void)
-    /// Nil when there is no seeking (PLAY-007). Called after `show`, and when the position jumps.
+    /// Nil when there is no position. Called after `show`, and when the position jumps.
     func showPosition(_ position: MediaPosition?)
 }
 
@@ -79,7 +81,8 @@ final class SystemMediaCenter: MediaCenter {
     }
 
     func showPosition(_ position: MediaPosition?) {
-        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = position != nil
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled =
+            position?.isSeekable == true
         let center = MPNowPlayingInfoCenter.default()
         guard var values = center.nowPlayingInfo else { return }
         values[MPMediaItemPropertyPlaybackDuration] = position?.duration
@@ -123,8 +126,8 @@ extension Player {
     }
 
     var mediaPosition: MediaPosition? {
-        guard canSeek, let duration = queue.currentTrack?.duration else { return nil }
-        return MediaPosition(seconds: position, duration: duration)
+        guard hasPosition, let duration = queue.currentTrack?.duration else { return nil }
+        return MediaPosition(seconds: position, duration: duration, isSeekable: canSeek)
     }
 
     var mediaInfo: MediaInfo? {

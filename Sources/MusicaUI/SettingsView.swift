@@ -14,11 +14,17 @@ public struct SettingsView: View {
                     isOn: Binding { session.player.allowsSeeking } set: {
                         session.player.setAllowsSeeking($0)
                     })
-                Text("When off, the position slider is removed everywhere, including Control Center.")
+                Text("When off, the position slider shows where you are but cannot be moved.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle(
                     "Keep the display on while Now Playing is in full screen",
                     isOn: $session.keepsDisplayAwake)
+            }
+            Section("Appearance") {
+                Picker("Appearance", selection: $session.appearance) {
+                    ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
             }
             Section("Browsing") {
                 Toggle("Hide lossy music", isOn: $model.filter.hidesLossy)

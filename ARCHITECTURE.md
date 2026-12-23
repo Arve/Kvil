@@ -50,9 +50,10 @@ Grouping always runs over the whole library, but only differences are written. A
 - `AppSession`: owns the library model, player, browser state, media keys and window state. Lives as long as the app.
 - `Browser`: section, navigation path, search text and type-to-find.
 - `KeyAction`: decides what keys without a menu shortcut do. Space is not a menu shortcut, because that would block spaces in the search field.
-- `MediaCenter`: macOS media keys and Control Center, faked in tests. The position is sent only when it jumps; macOS moves the slider in between. When seeking is off, no duration is sent, so no slider appears.
+- `MediaCenter`: macOS media keys and Control Center, faked in tests. The position is sent only when it jumps; macOS moves the slider in between. When seeking is off, the position is still sent but the seek command is disabled.
 - `CoverBackdrop`: the playing album's cover, blurred once at a small size and scaled up, behind Now Playing.
-- `PlaybackBar`: floats over the navigation. Pages reserve room for it themselves, because an inset around the navigation stack does not reach lists.
+- `PlaybackBar`: one per page, as a bottom inset. A single bar over the navigation stack ends up behind opened pages.
+- `Browser.Place`: the section and pages, saved at every change and restored at launch.
 
 ## Playback module
 - `Player` (main actor): the public interface. Owns the queue, output selection, volumes and notices.

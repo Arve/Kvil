@@ -223,7 +223,7 @@ struct PlayerTests {
         s.player.play(timed(100))
         #expect(s.player.canSeek)
         s.player.setAllowsSeeking(false)
-        #expect(!s.player.canSeek)
+        #expect(!s.player.canSeek && s.player.hasPosition)
         s.player.seek(to: 40)
         #expect(s.sink.commands.count == 1)
         #expect(!Player(sink: FakeSink(), devices: s.devices, defaults: s.defaults).allowsSeeking)

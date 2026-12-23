@@ -144,7 +144,7 @@ struct BrowsingTests {
         #expect(await eventually { rig.albums("One").first?.isFavorite == true })
     }
 
-    @Test("PLAY-001, PLAY-007: Control Center can seek, until seeking is turned off")
+    @Test("PLAY-001, PLAY-007: Control Center can seek; with seeking off it only shows the position")
     func controlCenterSeeking() async throws {
         let (rig, session, media) = try await setup()
         rig.output.hold(at: 1_000)
@@ -155,7 +155,8 @@ struct BrowsingTests {
         #expect(await eventually { media.position?.seconds == 0.3 })
         #expect(rig.player.state == .paused)
         rig.player.setAllowsSeeking(false)
-        #expect(await eventually { media.position == nil })
+        #expect(await eventually { media.position?.isSeekable == false })
+        #expect(media.position?.duration == 0.5)
         media.seek?(0.1)
         #expect(rig.player.position >= 0.3)
         rig.player.next()
@@ -181,5 +182,54 @@ struct BrowsingTests {
         first.keepsDisplayAwake = false
         #expect(await eventually { !sleep.isActive })
         #expect(!session().keepsDisplayAwake)
+    }
+
+    @Test("UI-033: Musica opens where it was left, at first on Home, without pages that are gone")
+    func reopening() async throws {
+        let (rig, _, _) = try await setup()
+        let suite = "musica-test-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func session() -> AppSession {
+            AppSession(
+                model: rig.model, player: rig.player, media: FakeMediaCenter(),
+                sleep: SleepGuard(), defaults: defaults)
+        }
+        let album = try #require(rig.albums("One").first)
+        let first = session()
+        #expect(first.browser.section == .home)
+        first.browser.section = .artists
+        first.browser.selectedGroup[.artists] = "Eva"
+        first.browser.open(.artist("Jan"))
+        first.browser.open(.album(album.id))
+        first.browser.isNowPlaying = true
+        first.appearance = .dark
+        let place = first.browser.place
+        func saved() -> Browser.Place? {
+            defaults.data(forKey: "browserPlace").flatMap {
+                try? JSONDecoder().decode(Browser.Place.self, from: $0)
+            }
+        }
+        #expect(await eventually { saved() == place })
+        let second = session()
+        #expect(second.browser.place == place)
+        #expect(!second.browser.isNowPlaying)
+        #expect(second.appearance == .dark)
+
+        second.browser.closeMissing(rig.model.albums.filter { $0.id != album.id })
+        #expect(second.browser.path.isEmpty)  // Jan had only that album
+    }
+
+    @Test("UI-032: the newest albums come first, and a later track does not make an album new")
+    func recentlyAdded() async throws {
+        let (rig, _, _) = try await setup()
+        try rig.level("Three/1.aiff", 0.1, tags("Three", 1))
+        try rig.level("Three/2.aiff", 0.1, tags("Three", 2))
+        rig.model.rescan()
+        #expect(await eventually { rig.model.albums.count == 3 })
+        try rig.level("One/4.aiff", 0.1, tags("One", 4))
+        rig.model.rescan()
+        #expect(await eventually { rig.albums("One").first?.trackCount == 4 })
+        #expect(rig.model.albums.recentlyAdded.first?.title == "Three")
     }
 }

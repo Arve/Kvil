@@ -3,6 +3,26 @@ import MusicaLibrary
 import MusicaPlayback
 import Observation
 
+/// UI-031
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+
+    var title: String {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+    var native: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 /// Everything that lives as long as the app: library, player, media keys and window state.
 @MainActor
 @Observable
@@ -18,23 +38,36 @@ public final class AppSession {
     private(set) var isFullScreen = false
     /// AUD-012. On by default, and kept between launches.
     var keepsDisplayAwake: Bool {
-        didSet { defaults.set(!keepsDisplayAwake, forKey: Self.letsDisplaySleep) }
+        didSet { defaults?.set(!keepsDisplayAwake, forKey: Key.letsDisplaySleep) }
     }
-    @ObservationIgnored private let defaults: UserDefaults
-    private static let letsDisplaySleep = "letsDisplaySleep"
+    var appearance: Appearance {
+        didSet {
+            defaults?.set(appearance.rawValue, forKey: Key.appearance)
+            applyAppearance()
+        }
+    }
+    @ObservationIgnored private let defaults: UserDefaults?
+    private enum Key {
+        static let letsDisplaySleep = "letsDisplaySleep"
+        static let appearance = "appearance"
+        static let place = "browserPlace"
+    }
 
     public convenience init() {
         self.init(
             model: LibraryModel(), player: Player(), media: SystemMediaCenter(),
-            sleep: SleepGuard())
+            sleep: SleepGuard(), defaults: .standard)
     }
 
+    /// Without `defaults`, nothing is kept between launches.
     init(
         model: LibraryModel, player: Player, media: any MediaCenter, sleep: SleepGuard,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults? = nil
     ) {
         self.defaults = defaults
-        keepsDisplayAwake = !defaults.bool(forKey: Self.letsDisplaySleep)
+        keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
+        appearance =
+            defaults?.string(forKey: Key.appearance).flatMap(Appearance.init) ?? .system
         self.model = model
         self.player = player
         self.media = media
@@ -44,7 +77,36 @@ public final class AppSession {
         media.connectSeeking { [weak player] in player?.seek(to: $0) }
         followPlayer()
         followFullScreen()
+        restorePlace()
     }
+
+    // MARK: - Between launches
+
+    private func restorePlace() {
+        guard let defaults else { return }
+        if let data = defaults.data(forKey: Key.place),
+            let place = try? JSONDecoder().decode(Browser.Place.self, from: data)
+        {
+            browser.place = place
+        }
+        // Saved at every change, so that nothing depends on how the app quits.
+        let places = Observations { [browser] in browser.place }
+        Task {
+            for await place in places {
+                defaults.set(try? JSONEncoder().encode(place), forKey: Key.place)
+            }
+        }
+        let loaded = Observations { [model] in model.isLoaded }
+        Task { [weak self] in
+            for await isLoaded in loaded where isLoaded {
+                guard let self else { return }
+                browser.closeMissing(model.albums)
+                return
+            }
+        }
+    }
+
+    private func applyAppearance() { NSApp?.appearance = appearance.native }
 
     // MARK: - Playing
 
@@ -114,6 +176,7 @@ public final class AppSession {
     func attach(_ window: NSWindow?) {
         guard let window, window !== self.window else { return }
         self.window = window
+        applyAppearance()
         isFullScreen = window.styleMask.contains(.fullScreen)
         for (name, value) in [
             (NSWindow.didEnterFullScreenNotification, true),

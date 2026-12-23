@@ -189,7 +189,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** UI-021 to UI-024
 
 ## D-042 — One browsing window
-- **Status:** Proposed (2026-12-23)
+- **Status:** Accepted (2026-12-23)
 - **Decision:** The New Window command is removed. There is one player and one place in the library, so a second window would only mirror the first.
 - **Requirements:** UI-025
 
@@ -210,6 +210,5 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-046 — Details of the Now Playing, album and Home design
 - **Status:** Accepted (2026-12-23)
-- **Decision:** Cmd-Left and Cmd-Right skip tracks, because seeking from the keyboard is not important. Volume changes need Cmd, so they are always deliberate. No repeat. The album page, bottom bar and Home follow Apple Music's content area; the sidebar follows this specification. Turning seeking off removes the position display too.
-- **Assumed:** Home has only the rows the specification defines, so no "Recently Added". Musica still opens on Albums.
-- **Requirements:** KEY-002, KEY-005, PLAY-001, PLAY-007, UI-026 to UI-030
+- **Decision:** Cmd-Left and Cmd-Right skip tracks, because seeking from the keyboard is not important. Volume changes need Cmd, so they are always deliberate. No repeat. The album page, bottom bar and Home follow Apple Music's content area; the sidebar follows this specification. With seeking off, the position is shown but cannot be changed. Home includes recently added albums, and Musica reopens where it was left.
+- **Requirements:** KEY-002, KEY-005, PLAY-001, PLAY-007, UI-026 to UI-033

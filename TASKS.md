@@ -83,20 +83,22 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Not covered:** KEY-001 in the file browser comes in part B.
 - **Files:** `Sources/MusicaUI/`, `Sources/MusicaLibrary/`, `Sources/MusicaPlayback/Player.swift`, `Tests/`
 - **Tests:** `Scripts/test.sh`.
-- **Decisions:** D-041 to D-043. D-042 needs the user's confirmation.
+- **Decisions:** D-041 to D-043. D-046.
 - **Manual checks** (need macOS itself or human judgement):
   1. The look of the album grid, album view, sidebar and Now Playing. Result (2026-12-23): needs discussion. See the follow-up below.
   2. Media keys work with Musica's window closed, and Control Center shows the track without a position slider. Result (2026-12-23): pass, before seeking was requested.
   3. Now Playing in full screen for longer than the display sleep time. The display stays on. Result (2026-12-23): pass.
 - **Redesign (2026-12-23), built:** AUD-012 (setting), KEY-002, KEY-005, KEY-006, PLAY-001, PLAY-007, UI-026 to UI-030 (D-046). Recommendations in Home come in P7.
-- **Redesign tests:** 140 pass, in `Scripts/test.sh`. Seeking is checked sample by sample in WAV, FLAC and ALAC, and within codec error in AAC.
+- **Redesign tests:** 142 pass, in `Scripts/test.sh`. Seeking is checked sample by sample in WAV, FLAC and ALAC, and within codec error in AAC.
 - **Fixed on the way:** a finished scan could briefly be shown without its albums.
-- **Tests changed with approval:** `volumeKeys` and `keys` now check that plain arrows leave the volume alone.
+- **Tests changed with approval:** `volumeKeys` and `keys` check that plain arrows leave the volume alone. `controlCenterSeeking` checks that the position stays visible with seeking off.
 - **Manual checks of the redesign** (human judgement or macOS itself):
-  4. The look of Home, an album page, Now Playing and the floating bar, in light and dark. Result: not verified.
-  5. Drag the position slider in Now Playing and in the bar while listening. The music continues from there without noise. Result: not verified.
-  6. Control Center shows a position slider that works. With seeking off in Settings, it is gone everywhere. Result: not verified.
-  7. Ctrl-Cmd-F enters and leaves full screen. Result: not verified.
+  4. The look of Home, an album page, Now Playing and the bar, in light and dark. Result (2026-12-23): pass, except that the bar disappeared on album pages. Fixed; seen in window captures of every kind of page, user check pending.
+  5. Drag the position slider while listening. The music continues without noise. Result (2026-12-23): pass.
+  6. With seeking off in Settings, Control Center shows a position slider that does not react. Result: not verified (changed after the first check).
+  7. Ctrl-Cmd-F enters and leaves full screen. Result (2026-12-23): pass.
+  8. Settings can force light or dark. Quitting on an album page and opening Musica again returns to it. Result: not verified.
+- **Added after the checks:** UI-031 to UI-033, and Recently Added in Home.
 - **Done after the checks:** Cmd-P removed, Cmd-Up and Cmd-Down change the volume, and Cmd with an arrow works in the search field again.
 
 ## Task reporting template

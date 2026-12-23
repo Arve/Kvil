@@ -4,9 +4,6 @@ import SwiftUI
 
 /// Floats over the content, which scrolls underneath (UI-028).
 struct PlaybackBar: View {
-    /// The height pages keep free at the bottom.
-    static let room: CGFloat = 80
-
     let session: AppSession
     private var player: Player { session.player }
 
@@ -91,9 +88,11 @@ struct LargeControls: View {
         VStack(alignment: .leading, spacing: 18) {
             PositionSlider(player: player, isLarge: true)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 28) {
+                // The volume ends where the position slider ends.
+                HStack(spacing: 0) {
                     transport
-                    volume
+                    Spacer(minLength: 28)
+                    volume.frame(minWidth: 130, maxWidth: 200)
                 }
                 VStack(alignment: .leading, spacing: 14) {
                     transport
@@ -107,7 +106,7 @@ struct LargeControls: View {
         TransportButtons(player: player, spacing: 26).font(.system(size: 30)).buttonStyle(.plain)
     }
     private var volume: some View {
-        VolumeSlider(player: player).frame(minWidth: 130, maxWidth: 200)
+        VolumeSlider(player: player)
     }
 }
 
@@ -136,7 +135,7 @@ struct TransportButtons: View {
     }
 }
 
-/// Shows and changes the position in the track. Absent when seeking is off (PLAY-007).
+/// Shows and changes the position in the track. Only shows it when seeking is off (PLAY-007).
 struct PositionSlider: View {
     let player: Player
     /// With a knob and times, or else a thin line.
@@ -149,7 +148,7 @@ struct PositionSlider: View {
     }
 
     var body: some View {
-        if player.canSeek, let duration = player.queue.currentTrack?.duration {
+        if player.hasPosition, let duration = player.queue.currentTrack?.duration {
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 let seconds = min(duration, drag?.seconds ?? player.position)
                 if isLarge {
@@ -180,6 +179,7 @@ struct PositionSlider: View {
         }
         .labelsHidden()
         .accessibilityValue(PlaybackText.duration(seconds))
+        .disabled(!player.canSeek)
     }
 
     private func line(_ seconds: Double, _ duration: Double) -> some View {
@@ -201,6 +201,7 @@ struct PositionSlider: View {
                     .onEnded { _ in end() })
         }
         .frame(height: 10)
+        .allowsHitTesting(player.canSeek)
         .accessibilityRepresentation { slider(seconds, duration) }
     }
 

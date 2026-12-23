@@ -133,9 +133,12 @@ public final class Player {
         return queue.currentTrack?.duration.map { min($0, seconds) } ?? seconds
     }
 
-    public var canSeek: Bool {
-        allowsSeeking && state != .stopped && (queue.currentTrack?.duration ?? 0) > 0
+    /// There is a position to show.
+    public var hasPosition: Bool {
+        state != .stopped && (queue.currentTrack?.duration ?? 0) > 0
     }
+
+    public var canSeek: Bool { allowsSeeking && hasPosition }
 
     /// Moves within the current track (PLAY-001). Stays paused if paused.
     public func seek(to seconds: Double) {

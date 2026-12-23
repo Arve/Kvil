@@ -2,7 +2,7 @@ import Foundation
 import MusicaLibrary
 import Observation
 
-enum BrowserSection: String, Identifiable {
+enum BrowserSection: String, Identifiable, Codable {
     case home, recentlyPlayed, artists, albums, genres, favorites, folders
     var id: String { rawValue }
 
@@ -35,6 +35,10 @@ enum BrowserSection: String, Identifiable {
 }
 
 extension [LibraryAlbum] {
+    /// Newest first (UI-032).
+    var recentlyAdded: [LibraryAlbum] {
+        filter { $0.addedAt != nil }.sorted { $0.addedAt! > $1.addedAt! }
+    }
     /// Newest first (UI-003, UI-023).
     var recentlyPlayed: [LibraryAlbum] {
         filter { $0.lastPlayed != nil }.sorted { $0.lastPlayed! > $1.lastPlayed! }
@@ -42,7 +46,7 @@ extension [LibraryAlbum] {
     var favorites: [LibraryAlbum] { filter(\.isFavorite) }
 }
 
-enum Route: Hashable {
+enum Route: Hashable, Codable {
     /// Optionally with a track to point out.
     case album(Int64, track: Int64? = nil)
     case artist(String)
@@ -94,7 +98,7 @@ struct AlbumGroup: Identifiable, Equatable {
 @MainActor
 @Observable
 final class Browser {
-    var section: BrowserSection? = .albums { didSet { if section != oldValue { path = [] } } }
+    var section: BrowserSection? = .home { didSet { if section != oldValue { path = [] } } }
     var path: [Route] = []
     var searchText = ""
     var isSearching = false
@@ -106,6 +110,33 @@ final class Browser {
 
     @ObservationIgnored private var typed = ""
     @ObservationIgnored private var lastTyped = Date.distantPast
+
+    /// What is kept between launches (UI-033). Now Playing is not, because the queue is not (QUE-003).
+    struct Place: Codable, Equatable {
+        var section: BrowserSection?
+        var path: [Route]
+        var selectedGroup: [BrowserSection: String]
+    }
+    var place: Place {
+        get { Place(section: section, path: path, selectedGroup: selectedGroup) }
+        set {
+            section = newValue.section ?? .home
+            path = newValue.path
+            selectedGroup = newValue.selectedGroup
+        }
+    }
+
+    /// Leaves pages whose album or artist is gone.
+    func closeMissing(_ albums: [LibraryAlbum]) {
+        let valid = path.prefix { route in
+            switch route {
+            case .album(let id, _): albums.contains { $0.id == id }
+            case .artist(let name):
+                AlbumGroup.artists(albums).contains { $0.name.lowercased() == name.lowercased() }
+            }
+        }
+        if valid.count < path.count { path = Array(valid) }
+    }
 
     func open(_ route: Route) {
         isNowPlaying = false

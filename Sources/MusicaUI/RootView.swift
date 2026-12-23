@@ -63,13 +63,12 @@ private struct BrowserView: View {
         } detail: {
             NavigationStack(path: $browser.path) {
                 root
-                    .roomForPlaybackBar()
+                    .playbackBar(session)
                     .navigationTitle(browser.searchText.isEmpty ? browser.section?.title ?? "" : "Search")
                     .navigationDestination(for: Route.self) { route in
-                        destination(route).roomForPlaybackBar()
+                        destination(route).playbackBar(session)
                     }
             }
-            .overlay(alignment: .bottom) { PlaybackBar(session: session) }
         }
         .searchable(
             text: $browser.searchText, isPresented: $browser.isSearching, placement: .toolbar,
@@ -133,10 +132,10 @@ private struct BrowserView: View {
 }
 
 extension View {
-    /// Lets the page scroll clear of the floating bar. An inset around the whole navigation stack
-    /// does not reach lists on opened pages.
-    fileprivate func roomForPlaybackBar() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: PlaybackBar.room) }
+    /// Every page has its own bar. macOS draws opened pages on top of anything that floats over the
+    /// whole navigation stack, which would hide a shared one.
+    fileprivate func playbackBar(_ session: AppSession) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { PlaybackBar(session: session) }
     }
 }
 

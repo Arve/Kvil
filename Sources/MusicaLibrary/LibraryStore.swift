@@ -558,7 +558,7 @@ actor LibraryStore {
             """
             SELECT a.id, a.title, a.artist, a.is_compilation, a.is_inferred, a.is_single,
                 a.has_number_clash, count(*), min(t.date),
-                EXISTS (SELECT 1 FROM favorites f WHERE f.album_id = a.id)
+                EXISTS (SELECT 1 FROM favorites f WHERE f.album_id = a.id), min(t.added_at)
             FROM albums a JOIN tracks t ON t.album_id = a.id
             WHERE \(Self.visible) AND (NOT ?1 OR t.is_lossless) AND (NOT ?2 OR NOT a.is_single)
             GROUP BY a.id
@@ -570,7 +570,8 @@ actor LibraryStore {
                 isCompilation: $0.bool(3), isInferred: $0.bool(4), isSingle: $0.bool(5),
                 hasNumberClash: $0.bool(6), trackCount: $0.int(7),
                 genres: (genres[$0.int64(0)] ?? []).sorted(), date: $0.optionalString(8),
-                isFavorite: $0.bool(9), lastPlayed: played[$0.int64(0)])
+                isFavorite: $0.bool(9), lastPlayed: played[$0.int64(0)],
+                addedAt: Date(timeIntervalSince1970: $0.double(10)))
         }
     }
 

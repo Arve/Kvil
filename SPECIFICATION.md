@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.9.0  
+**Version:** 0.10.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -496,7 +496,10 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-027 | Now Playing and the album view MUST have large playback controls to the right of the cover, as in `Mockups/p4a-now-playing.png`. The mockup's "Cover Art" and repeat controls are not part of the design. On an album page these controls appear only while that album is playing; otherwise there is a Play button. |
 | UI-028 | The playback controls at the bottom of the window MUST use Liquid Glass and show the album cover. |
 | UI-029 | The content area SHOULD resemble `Mockups/p4a-apple-music.png`. The sidebar MUST offer what this specification defines, not Apple Music's sections. |
-| UI-030 | A Home view MUST show rows of albums, as in `Mockups/p4a-apple-music-home-view.png`: recently played and favorite albums, and recommendations once they exist (UI-005). |
+| UI-030 | A Home view MUST show rows of albums, as in `Mockups/p4a-apple-music-home-view.png`: recently played, recently added and favorite albums, and recommendations once they exist (UI-005). |
+| UI-031 | Preferences MUST offer light and dark appearance regardless of the system setting. The system setting is the default. Now Playing is always dark (UI-026). |
+| UI-032 | An album counts as added when its first track entered the library. |
+| UI-033 | The application MUST open at the section and page it was left at, and on Home the first time. The queue and Now Playing are not restored (QUE-003). |
 | UI-019 | Favorites apply to albums only and MUST be available from the media browser. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
@@ -530,5 +533,5 @@ A requirement change MUST be reflected here before the corresponding implementat
 | PLAY-004 | Double-clicking a track MUST start its album from that track, with the rest of the album following. No tracks are queued individually. |
 | PLAY-005 | Album tracks MUST play in disc, track number and file name order. Copies of a track in one album (same disc, number and title) MUST play once, using the copy chosen by LIB-013 unless the user picked another. |
 | PLAY-006 | Singles MAY be played but not queued (QUE-001). Previous-track on the first track MUST restart the album. |
-| PLAY-007 | Preferences MUST offer an option to disable seeking. It then disappears everywhere, including Control Center. Seeking is available by default. |
+| PLAY-007 | Preferences MUST offer an option to disable seeking. The position slider then stays visible but does not react to input, in Musica and in Control Center. Seeking is available by default. |
 | NORM-018 | If a track fails to scan, album gain MUST be calculated from the remaining tracks and the album flagged. |
