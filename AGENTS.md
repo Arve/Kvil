@@ -1,0 +1,46 @@
+# AGENTS.md
+
+## Project instructions
+
+You are working on a local-first macOS music player.
+
+### Before starting work
+1. Read `SPECIFICATION.md`.
+2. Read `TASKS.md`.
+3. Read the relevant subsystem specification under `Specs/`.
+4. Read relevant architectural decisions from `DECISIONS.md`.
+5. Inspect the existing implementation before changing it.
+
+### Mandatory rules
+- The product specification is authoritative.
+- Do not invent behaviour for unresolved requirements.
+- Do not silently change requirements.
+- Do not modify original audio files.
+- Do not introduce external dependencies without approval.
+- Do not introduce cloud services, telemetry or external AI.
+- Preserve module boundaries.
+- Add tests for implemented requirements.
+- Do not change, delete or disable existing tests without approval.
+- Update `TASKS.md` when work is completed.
+- Update documentation when implementation changes affect documented behaviour.
+
+### Implementation workflow
+For each task:
+1. Identify relevant requirement IDs.
+2. Identify affected modules.
+3. State the intended implementation and the files to change, then wait for approval before editing.
+4. Implement only the requested scope.
+5. Run relevant tests.
+6. Report completed requirement IDs.
+7. Report unresolved issues and deviations.
+8. Update task status.
+
+### Context management
+Do not assume previous conversation history is available.
+Treat repository documentation and source code as the persistent project context.
+Do not load every subsystem specification unless the task requires it.
+If documentation conflicts, stop and report the conflict rather than choosing an interpretation silently.
+
+### Session-start prompt
+A fresh agent session can begin with:
+> Read AGENTS.md, SPECIFICATION.md and TASKS.md. Inspect the repository and identify the next incomplete implementation task. Do not code yet. Report your understanding, relevant requirement IDs, dependencies and unresolved decisions.

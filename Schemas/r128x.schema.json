@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lmp:r128x:1",
+  "title": "R128X scan sidecar",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "r128x"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "scan_timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "album": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "artist": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scan_has_errors": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "title",
+        "artist"
+      ],
+      "additionalProperties": false
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file_fingerprint": {
+            "type": "string",
+            "minLength": 1
+          },
+          "r128": {
+            "type": "object",
+            "properties": {
+              "integrated_loudness_lufs": {
+                "type": "number"
+              },
+              "loudness_range_lu": {
+                "type": "number",
+                "minimum": 0
+              },
+              "maximum_true_peak_dbtp": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "integrated_loudness_lufs",
+              "loudness_range_lu",
+              "maximum_true_peak_dbtp"
+            ],
+            "additionalProperties": false
+          },
+          "replaygain": {
+            "type": "object",
+            "properties": {
+              "track_gain_db": {
+                "type": "number"
+              },
+              "track_peak": {
+                "type": "number",
+                "minimum": 0
+              },
+              "album_gain_db": {
+                "type": "number"
+              },
+              "album_peak": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "track_gain_db",
+              "track_peak",
+              "album_gain_db",
+              "album_peak"
+            ],
+            "additionalProperties": false
+          },
+          "error": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scan_has_errors": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "filename",
+          "scan_has_errors"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "scan_has_errors": {
+                  "const": false
+                }
+              },
+              "required": [
+                "scan_has_errors"
+              ]
+            },
+            "then": {
+              "required": [
+                "file_fingerprint",
+                "r128",
+                "replaygain"
+              ],
+              "properties": {
+                "error": false
+              }
+            },
+            "else": {
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "r128": false,
+                "replaygain": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "schema_version",
+    "tracks"
+  ],
+  "additionalProperties": false
+}

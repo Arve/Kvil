@@ -1,0 +1,124 @@
+# Decisions
+
+Record settled product and technical decisions here. Each decision should have an ID, date, status, rationale and affected requirement IDs.
+
+## D-001 — Local-first operation
+- **Status:** Accepted
+- **Decision:** Library, listening history and recommendations remain local. No cloud, external AI, telemetry or analytics.
+- **Requirements:** PROD-004–PROD-008, SEC-001–SEC-003
+
+## D-002 — Original audio files are immutable
+- **Status:** Accepted
+- **Decision:** Do not modify original audio files. Store corrections and scan results separately. `cover.jpg` may be written only when the user explicitly enables it during scan confirmation.
+- **Requirements:** PROD-006, LIB-004–LIB-005, META-009–META-010
+
+## D-003 — R128 is authoritative for player normalization
+- **Status:** Accepted
+- **Decision:** EBU R128 is the player’s primary measurement system. ReplayGain is calculated and stored primarily for compatibility with third-party software.
+- **Requirements:** NORM-020–NORM-024
+
+## D-004 — Album normalization preserves track relationships
+- **Status:** Accepted
+- **Decision:** Album normalization uses one shared gain based on the loudest track's IL or highest MaxTP, depending on mode.
+- **Requirements:** NORM-010–NORM-014
+
+## D-005 — WiiM receives no application-applied normalization gain
+- **Status:** Accepted
+- **Decision:** Disable player-applied normalization gain for WiiM output. Retain measurements and gain metadata for possible future renderer support.
+- **Requirements:** WIIM-020–WIIM-023
+
+## D-006 — Normalization is off by default
+- **Status:** Accepted
+- **Decision:** Normalization is optional and disabled by default. When enabled, album normalization is the default context.
+- **Requirements:** Normalization section 8
+
+## D-007 — libebur128 is approved for loudness measurement
+- **Status:** Accepted (2026-12-21)
+- **Decision:** Vendor libebur128 source in `ThirdParty/libebur128/`, pinned to upstream commit 1f3fc73c9526c462405613e4fedca5d0f9fad9fc from https://github.com/jiixyj/libebur128. Approved exception to the external-dependency rule. Do not edit or update the vendored files without approval.
+- **Rationale:** Established EBU R128 implementation (MIT licence), avoiding a custom implementation.
+- **Requirements:** TECH-005, NORM-022
+- **Build:** compile `ebur128.c` and `ebur128/once.pthread.c` only (not the other `once.*.c` files), with the vendored directory on the include path. `queue/sys/queue.h` carries its own BSD licence header.
+
+## D-008 — Default loudness target is -16 LUFS, with Spotify and YouTube presets
+- **Status:** Accepted (2026-12-21)
+- **Requirements:** NORM-012
+
+## D-009 — Gain is never positive; inter-sample over protection is a separate preference applying whenever normalization is on; queues use the loudness target
+- **Status:** Accepted (2026-12-21)
+- **Requirements:** NORM-016, NORM-017, NORM-031
+
+## D-010 — Sidecar schema 1.0; complete scans carry all R128 and ReplayGain values
+- **Status:** Accepted (2026-12-21)
+- **Requirements:** NORM-020, NORM-023
+
+## D-011 — Reconciliation: database if it matches the file, else sidecar, else ask
+- **Status:** Accepted (2026-12-21)
+- **Requirements:** Section 9.2
+
+## D-012 — Record flipping is visual; optional press-next side change
+- **Status:** Accepted (2026-12-21)
+- **Requirements:** Section 10
+
+## D-013 — Minimum macOS is 27.2.1
+- **Status:** Accepted (2026-12-21)
+- **Requirements:** TECH-001
+
+## D-014 — Database unencrypted by default, with a warning before enabling
+- **Status:** Accepted (2026-12-21)
+- **Requirements:** SEC-006
+
+## D-015 — ReplayGain 2.0 is always calculated on import and library update
+- **Status:** Accepted (2026-12-21)
+- **Requirements:** NORM-020, NORM-026
+
+## D-016 — File fingerprint is SHA-256 of encoded audio data
+- **Status:** Accepted (2026-12-21)
+- **Requirements:** Section 9.2
+
+## D-017 — .r128x.log values are temporary until a full scan writes .r128x.json
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** Section 9.4
+
+## D-018 — Sidecar uses scan_has_errors instead of a status value
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** Section 9.2
+
+## D-019 — Compilations group across disc folders; Apple silicon only; measure at native sample rate
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** META-011, TECH-001, NORM-025
+
+## D-020 — Multi-disc grouping applies to all albums, with suggested merges when tags are incomplete
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** META-011, META-012
+
+## D-021 — Embedded tags win over folder and file names on conflict
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** META-001, META-002, META-013
+
+## D-022 — Album Artist is optional; "Various Artists" in it marks a compilation without a flag
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** META-006, META-011, META-012
+
+## D-023 — Grouping mistakes are accepted for now and corrected later from a folder view
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** UI-011 to UI-014, META-002
+
+## D-024 — File browser is in scope, supports multiple roots; Show in Finder is separate
+- **Status:** Accepted (2026-12-22); supersedes the "later" timing in D-023
+- **Requirements:** UI-011 to UI-018
+
+## D-025 — Library, queue, output, keyboard, scale and server behaviour (section 18)
+- **Status:** Accepted (2026-12-22); NORM-030 reading and SRV-001 default are proposed
+- **Requirements:** Section 18, LIB-010, META-005, NORM-030, NORM-031
+
+## D-026 — Output loss stops playback; strict queue; search with memory
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** AUD-014, QUE-003, SRV-001, PERF-001, LIB-008, SRCH-001 to SRCH-003
+
+## D-027 — Track skip without seeking; album-level Play; built-in regular expressions
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** PLAY-001 to PLAY-003, SRCH-003, SRCH-004
+
+## D-028 — Double-click starts an album at that track; partial album gain is flagged; agents wait for approval
+- **Status:** Accepted (2026-12-22)
+- **Requirements:** PLAY-004, NORM-018, AGENTS.md

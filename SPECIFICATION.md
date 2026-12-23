@@ -1,0 +1,484 @@
+# Local Music Player — Product and Technical Specification
+
+**Specification ID:** LMP-SPEC  
+**Version:** 0.3.0  
+**Status:** Draft — requirements baseline  
+**Platform:** macOS  
+**Primary implementation language:** Swift
+
+## 1. Purpose
+
+Build a local-first macOS music player designed primarily for focused, uninterrupted listening. The product should favour deliberate album listening over playlists, random queues and algorithmically generated continuous playback. These features are not necessarily prohibited, but must not dominate the interface.
+
+The application must work without cloud services, external AI, telemetry or an account.
+
+This document is the authoritative requirements baseline. Implementations must not silently invent behaviour where requirements are unresolved.
+
+## 2. Normative language
+
+- **MUST / MUST NOT:** Mandatory requirement or prohibition.
+- **SHOULD:** Strong recommendation; deviations require justification.
+- **MAY:** Optional functionality.
+- **TBD:** A decision has not yet been made.
+
+Requirements have stable identifiers. Preserve them when implementing or discussing requirements.
+
+## 3. Product principles
+
+| ID | Requirement |
+|---|---|
+| PROD-001 | The application MUST primarily support focused, intentional listening. |
+| PROD-002 | Album listening MUST be a first-class interaction. |
+| PROD-003 | Playlists and random queues MUST NOT be promoted as the default listening experience. |
+| PROD-004 | The application MUST remain usable without an internet connection. |
+| PROD-005 | Library information, listening history and recommendations MUST remain local. |
+| PROD-006 | Original audio files MUST NOT be modified. |
+| PROD-007 | The application MUST NOT use external AI, telemetry or analytics. |
+| PROD-008 | External metadata lookup MUST require explicit user consent. |
+
+## 4. Platform and implementation
+
+| ID | Requirement |
+|---|---|
+| TECH-001 | Initial release MUST target macOS only, minimum version 27.2.1, Apple silicon only. |
+| TECH-002 | Swift MUST be the primary implementation language. |
+| TECH-003 | The project MUST be buildable from VSCode and shell using Xcode command-line tools. |
+| TECH-004 | The Xcode GUI MUST NOT be required for normal development or builds. |
+| TECH-005 | External library dependencies SHOULD be avoided. |
+| TECH-006 | Build scripts MUST support debug and production configurations. |
+| TECH-007 | A shell script MUST build and sign the application. |
+| TECH-008 | Ad-hoc signing MUST be supported for local development. |
+| TECH-009 | Modules SHOULD separate library, playback, outputs, networking, recommendations, UI and rendering. |
+
+## 5. Library management
+
+### 5.1 Sources
+
+| ID | Requirement |
+|---|---|
+| LIB-001 | The user MUST be able to select one or more local music folders. |
+| LIB-002 | Selected folders MUST be monitored for changes. |
+| LIB-003 | The user MUST be able to initiate a full rescan. |
+| LIB-004 | Original audio files MUST NOT be modified. |
+| LIB-005 | Metadata corrections MUST be stored separately from original files. |
+
+### 5.2 Metadata
+
+| ID | Requirement |
+|---|---|
+| META-001 | Embedded metadata MUST be read and trusted as the initial metadata source. |
+| META-002 | User corrections MUST take precedence over inferred metadata. |
+| META-003 | Folder and filename inference MAY be used when metadata is missing. |
+| META-004 | Unknown values MUST be represented explicitly rather than fabricated. |
+| META-005 | Album identification SHOULD use album artist, album title and folder. Separate folders stay separate albums unless merged under 5.2.1 or by user override. |
+| META-006 | Compilation albums MUST be supported when album artist is missing. |
+| META-007 | External metadata lookup MUST require explicit user consent. |
+| META-008 | Artwork lookup MUST occur only following an explicit user request. |
+| META-009 | The scan confirmation interface MAY offer to write `cover.jpg` into an album folder. |
+| META-010 | Artwork operations MUST NOT modify original audio files. |
+| META-011 | A track is a compilation track if it carries the compilation flag, or its album artist is "Various Artists", "Various" or "VA" (ignoring case). Either is enough. Compilation tracks with the same album title form one "Various Artists" album across discs, as defined in 5.2.1. |
+| META-012 | Discs that are reasonably suspected to be one album MUST be merged or offered for merging, as defined in 5.2.1. |
+| META-013 | Where embedded tags conflict with folder or file names, the tags MUST win. Differing album title or album artist tags keep albums separate. User corrections still take precedence (META-002). |
+
+#### 5.2.1 Multi-disc grouping
+
+These rules apply to all albums (META-012). Compare album titles ignoring case, extra spaces and disc markers. Album artist may be absent. A compilation track (META-011) with none counts as "Various Artists". Otherwise, if the album artist is absent:
+- where all tracks of that title in the folder share one track artist, use it;
+- where track artists differ, suggest a compilation at scan confirmation.
+
+**Merge automatically** when titles and album artists agree and the tracks are:
+1. in the same folder; or
+2. in sibling folders whose names differ only by disc marker, or in marker-named subfolders of one parent; or
+3. in sibling folders with distinct disc-number tags.
+
+**Suggest a merge at scan confirmation** when there is reasonable suspicion but the tags do not fully support it, for example:
+- sibling folders differ only by disc marker, but album title or album artist tags are missing;
+- titles and album artists agree and disc tags complement each other, but the folders are not siblings.
+
+Show the reason and let the user accept or reject. Store the answer in the database, keep it across rescans, and never write it to the audio files. Clashing disc and track numbers MUST be shown, not merged silently. User corrections take precedence.
+
+A merged set is one album for album gain, across all its discs. Disc number comes from the tag, then from the folder marker.
+
+A disc marker is `disc`, `disk` or `CD` (any case) followed by a number. It MAY have zero padding; a space, `.`, `_`, `-`, `:` or `#` before the number; and parentheses or brackets around it. It MAY follow a title and precede a subtitle set off by `-`, `:`, parentheses or brackets. It MUST NOT be part of a longer word. Compare the text before the marker ignoring case and trailing separators.
+
+Test cases (folder, title part, disc):
+
+| Folder | Title | Disc |
+|---|---|---|
+| `Disc 1` | `` | 1 |
+| `Disc01` | `` | 1 |
+| `CD01` | `` | 1 |
+| `CD 1` | `` | 1 |
+| `CD 01` | `` | 1 |
+| `CD:1` | `` | 1 |
+| `disk_2` | `` | 2 |
+| `Rites - CD1` | `rites` | 1 |
+| `Rites (Disc 2)` | `rites` | 2 |
+| `Rites [CD 03]` | `rites` | 3 |
+| `Rites-CD:4` | `rites` | 4 |
+| `Rites CD5 - Live` | `rites` | 5 |
+| `Rites - Disc 6 (Bonus)` | `rites` | 6 |
+
+These MUST NOT match: `Rites`, `Discovery 1`, `ABCD1`, `Disco 2000`, `CD Baby Hits`, `1999`.
+
+### 5.3 Filtering
+
+| ID | Requirement |
+|---|---|
+| LIB-010 | The user MUST be able to hide all lossy-encoded music (MP3, AAC and others). Hidden tracks MAY stay in the database. |
+| LIB-011 | The user MUST be able to disable singles. |
+| LIB-012 | A single is a track without an album tag, or the only track of its album after compilation grouping (META-011). User corrections take precedence (META-002). |
+
+## 6. Audio formats and playback
+
+| ID | Requirement |
+|---|---|
+| AUD-001 | The player MUST support formats natively supported by macOS where practical. |
+| AUD-002 | FLAC, ALAC, WAV, AIFF, MP3 and AAC MUST be supported. |
+| AUD-003 | The application MUST provide gapless playback. |
+| AUD-004 | Gapless playback SHOULD use metadata and file characteristics where available. |
+| AUD-005 | The playback engine MUST be independent of the UI. |
+| AUD-006 | Local playback MUST support independently selected audio outputs. |
+| AUD-007 | The application MUST NOT change system-wide volume. |
+| AUD-008 | Application volume MUST be managed independently for each output. |
+| AUD-009 | Automatic sample-rate switching MUST be optional and disabled by default. |
+| AUD-010 | The application MUST support macOS media controls. |
+| AUD-011 | Native macOS fullscreen behaviour MUST be supported. |
+| AUD-012 | Fullscreen Now Playing MUST prevent sleep/screensaver activation while active. |
+| AUD-013 | Windowed playback need not prevent sleep/screensaver activation. |
+
+### 6.1 Output architecture
+
+Output sinks MUST be modular. Initial sinks:
+- CoreAudio local output.
+- WiiM UPnP/DLNA output.
+
+Future sinks MAY include AirPlay, Bluetooth and additional network renderers.
+
+A sink MUST declare its capabilities. The playback engine MUST NOT assume all sinks support the same formats, gain processing, sample rates or controls.
+
+## 7. WiiM integration
+
+Initial explicit targets: WiiM Ultra and WiiM Amp Ultra.
+
+| ID | Requirement |
+|---|---|
+| WIIM-001 | The application MUST implement a UPnP Media Server. |
+| WIIM-002 | The application MUST implement a UPnP Control Point. |
+| WIIM-003 | WiiM discovery MUST use Bonjour. |
+| WIIM-004 | Discovery of third-party UPnP Media Servers is not required. |
+| WIIM-005 | The user MUST be able to select a WiiM renderer. |
+| WIIM-006 | Simultaneous renderer playback and grouping are out of scope initially. |
+| WIIM-007 | Playback state MUST remain synchronised between application and renderer. |
+| WIIM-008 | The renderer MUST NOT require application-side transcoding. |
+| WIIM-009 | Source format MUST be preserved when supported by the renderer. |
+| WIIM-010 | Unsupported formats MUST NOT be silently transcoded. |
+| WIIM-011 | The application MUST read renderer volume when switching to or from WiiM. |
+| WIIM-012 | Renderer volume MUST be polled during playback to detect external changes. |
+| WIIM-013 | Per-device maximum volume limits MUST be configurable. |
+| WIIM-014 | WiiM control MUST NOT change system-wide volume. |
+| WIIM-020 | The application MUST NOT apply its own normalization gain to audio sent to WiiM. |
+| WIIM-021 | R128 and ReplayGain information SHOULD be retained for possible future renderer support. |
+| WIIM-022 | The application MUST NOT assume WiiM currently supports custom R128 or ReplayGain metadata. |
+| WIIM-023 | Future renderer-side normalization support MUST be capability-based. |
+
+The original audio stream is sent without application-applied normalization gain. Renderer volume control is separate from digital stream normalization.
+
+## 8. Volume normalization
+
+### 8.1 Principles
+
+Normalization is optional and disabled by default. Album normalization is the default context when normalization is enabled.
+
+The primary objective is to preserve album mastering and track-to-track loudness differences, not to make every track equally loud.
+
+EBU R128 is the authoritative measurement system for this player. ReplayGain is calculated and stored primarily as compatibility data for third-party applications.
+
+### 8.2 Modes
+
+| Mode | Behaviour |
+|---|---|
+| Off | Apply no normalization gain. |
+| Prevent DAC clipping | Apply one shared gain to the album based on its highest MaxTP. |
+| Integrated loudness | Apply one shared album gain based on the loudest track's IL. |
+
+ReplayGain MUST be calculated and stored, but MUST NOT be the primary normalization method.
+
+### 8.3 Prevent DAC clipping
+
+Initial defaults:
+
+```yaml
+normalization:
+  enabled: false
+  mode: prevent_dac_clipping
+  target_lufs: -16.0
+  intersample_over_protection_db: 0   # choices: 0, 3, 6, 12
+```
+
+| ID | Requirement |
+|---|---|
+| NORM-016 | Applied gain MUST NOT be positive, in any mode or context. |
+| NORM-017 | "Inter-sample over protection" MUST be a separate preference. It is unavailable when normalization is Off and applies in every other mode. |
+
+`effective_ceiling_dbtp = 0 - intersample_over_protection_db`
+
+`album_gain_db = min(0, effective_ceiling_dbtp - maximum_album_track_maxtp_dbtp)`
+
+The same gain MUST be applied to every track in the album.
+
+This is a soft precaution against DAC-induced clipping, not a guarantee against every possible downstream clipping condition.
+
+### 8.4 Integrated Loudness
+
+| ID | Requirement |
+|---|---|
+| NORM-010 | Album normalization MUST use one shared gain. |
+| NORM-011 | The album reference MUST be based on the loudest track's Integrated Loudness. |
+| NORM-012 | The target loudness MUST be configurable. |
+| NORM-013 | Album normalization MUST preserve relative track loudness differences. |
+| NORM-014 | LRA MUST NOT be used to apply dynamic-range compression. |
+| NORM-015 | The implementation MAY be Apple-inspired but MUST NOT claim to reproduce Apple's proprietary Sound Check algorithm. |
+
+The default target is −16 LUFS (Apple-like, not an Apple-published specification). Preferences MUST also offer Spotify and YouTube targets (−14 LUFS). Album gain is `min(0, target - loudest track IL, effective_ceiling_dbtp - highest album MaxTP)`.
+
+### 8.5 ReplayGain
+
+| ID | Requirement |
+|---|---|
+| NORM-020 | ReplayGain measurements MUST be calculated and stored. |
+| NORM-021 | ReplayGain MUST be available as compatibility data. |
+| NORM-022 | The player MUST prefer EBU R128 results for its own normalization. |
+| NORM-023 | Missing ReplayGain data MUST be computed during scanning. |
+| NORM-024 | ReplayGain MUST NOT silently replace valid R128 data. |
+| NORM-026 | ReplayGain 2.0 (reference -18 LUFS) MUST be calculated on every import and library update for any track lacking current values, whether or not it is used. Peak is the true peak as a linear value. Album gain uses the combined loudness of the album. Stored gains MAY be positive; NORM-016 limits applied gain only. |
+
+### 8.6 Album queues and Mixtapes
+
+| ID | Requirement |
+|---|---|
+| NORM-030 | Each queued EP or LP MUST get its own album gain. |
+| NORM-031 | (Later, mixtapes) With normalization on, each track MUST be normalized to the loudness target: `min(0, target - IL, effective_ceiling_dbtp - MaxTP)`. |
+| NORM-032 | Queued albums MUST NOT be normalized as one combined album. |
+| NORM-033 | The playlist feature is called Mixtapes (QUE-004). |
+
+### 8.7 Peak protection
+
+When a requested loudness gain would exceed the configured true-peak ceiling, gain MUST be capped.
+
+The application MUST NOT silently apply a limiter. It MUST accept that the loudness target might not be reached when peak protection limits available gain.
+
+### 8.8 WiiM exception
+
+Normalization gain MUST be disabled for WiiM output, regardless of selected normalization mode. Stored measurements and gain metadata MAY be exposed to the renderer where supported, but renderer support MUST NOT be assumed.
+
+## 9. Measurements and scan results
+
+### 9.1 Required measurements
+
+| ID | Requirement |
+|---|---|
+| NORM-025 | Loudness and true peak MUST be measured correctly at the source's own sample rate, without resampling the file first. True-peak oversampling follows that rate. |
+
+Every successfully scanned audio track MUST have, in both the database and the JSON sidecar:
+- EBU R128 Integrated Loudness (IL).
+- EBU R128 Loudness Range (LRA).
+- EBU R128 Maximum True Peak (MaxTP).
+- ReplayGain results.
+
+Missing measurements MUST be calculated rather than treated as zero or replaced with defaults.
+
+If a file cannot be decoded or measured, it MUST be marked as a scan failure. It MUST NOT be marked successfully scanned with fabricated measurements.
+
+### 9.2 Persistence
+
+Scan results MUST be persisted in:
+1. The application database.
+2. A machine-readable log file in the relevant storage folder.
+
+The database is the authoritative library index. Folder-side logs allow inspection and reuse outside the database.
+
+Changed audio files MUST invalidate stale measurements.
+
+A file that cannot be decoded, or whose sidecar cannot be written, MUST be flagged as having scan errors (`scan_has_errors`), with the reason shown.
+
+**Reconciliation**, when database and sidecar disagree:
+1. If the database record matches the audio file, the database wins.
+2. Otherwise, if the sidecar record matches the audio file, the sidecar wins.
+3. If neither matches, ask the user. Stale measurements MUST NOT be used silently.
+
+"Matches" means the file fingerprint agrees.
+
+**Fingerprint:** SHA-256 of the encoded audio packets, excluding tags and artwork, computed without a separate decode. Recheck it when file size or modification time changes. A tag-only change rereads metadata and keeps measurements.
+
+### 9.3 Sidecar format
+
+The extension is `.r128x.json`.
+
+The contract is `Schemas/r128x.schema.json`, version 1.x. Minor versions add optional fields; incompatible changes need a new major version. ReplayGain values follow NORM-026.
+
+### 9.4 Existing `.r128x.log` files
+
+The application SHOULD import these as temporary values.
+- Format: a header `FILE, IL (LUFS), LRA (LU), MAXTP (dBTP)`, then one row per track, separated by mixed tabs and spaces. Read the three numbers from the right; filenames may contain spaces and commas.
+- Match rows to files in the same folder by exact filename. Report unmatched rows and files.
+- Keep imported values in the database only, marked temporary with their source. Playback MAY use them.
+- A full in-app scan MUST follow. It replaces the temporary values and only then writes `.r128x.json`. Report differences over 0.5 LU or dB.
+- Never modify the log.
+
+## 10. Vinyl visualisation
+
+| ID | Requirement |
+|---|---|
+| VIN-001 | Vinyl rendering MUST use Metal. |
+| VIN-002 | The camera MUST be directly overhead. |
+| VIN-003 | Grooves MUST be procedurally rendered. |
+| VIN-004 | Lighting MUST include a spotlight and ambient illumination. |
+| VIN-005 | Grooves MUST remain visible outside the main specular reflection. |
+| VIN-006 | The runout groove MUST be visibly wider than the lead-in groove. |
+| VIN-007 | The runout groove SHOULD be approximately thumb-width in appearance. |
+| VIN-008 | Rendering SHOULD approximate physical material and lighting behaviour. |
+| VIN-009 | Excessive skeuomorphic UI MUST be avoided. |
+| VIN-010 | Vinyl playback speed and album classification MUST follow the rules below. |
+
+Only 12-inch record representations are permitted.
+- Up to 25 minutes: EP, 45 RPM.
+- Over 25 minutes: LP, 33⅓ RPM.
+
+Albums exceeding approximately 50 minutes MUST be represented by multiple virtual discs, with tracks divided into approximately even sides. Tracks MUST NOT be split between sides.
+
+Manual flipping MUST be optional and disabled by default. The user MUST be able to flip by clicking the record. Flipping is visual and does not change playback order.
+
+An opt-in setting MAY require the user to press next to turn the record at the end of each side (up to about 25 minutes). Playback waits at the end of the side; order is unchanged.
+
+Any loudness-dependent groove modulation is an artistic approximation, not an actual reconstruction of physical groove geometry.
+
+## 11. Interface
+
+| ID | Requirement |
+|---|---|
+| UI-001 | Browsing SHOULD resemble Apple Music in its album-oriented organisation. |
+| UI-002 | Album artwork MUST be supported. |
+| UI-003 | Recently played content MUST be available. |
+| UI-004 | Genre-based browsing MUST be available. |
+| UI-005 | Recommendations MUST learn from local listening behaviour. |
+| UI-006 | Recommendation calculations and listening profiles MUST remain local. |
+| UI-007 | Listening time-of-day MAY be used as a recommendation feature. |
+| UI-008 | Now Playing MUST be able to fill the application window. |
+| UI-009 | Native macOS fullscreen MUST be supported. |
+| UI-010 | Virtual vinyl display MUST be optional. |
+| UI-011 | The application MUST offer a file browser showing the folders selected for scanning (LIB-001). |
+| UI-012 | In the file browser, a context menu MUST let the user mark one or more folders, including folders from different roots, to override album grouping (same album, separate albums or compilation). |
+| UI-013 | A track context menu MUST offer "Reveal track folder in browser", opening its folder in the file browser. |
+| UI-014 | Folder overrides are user corrections: stored in the database, kept across rescans, never written to audio files (META-002, LIB-005). |
+| UI-015 | A separate "Show in Finder" command MUST reveal the track or folder in Finder. |
+| UI-016 | Each root MUST be its own top-level entry. Roots with the same name MUST be distinguishable by path. |
+| UI-017 | Overlapping or nested roots MUST NOT index a file twice. |
+| UI-018 | An unavailable root (for example, an unmounted share) MUST be shown as offline, keeping its library data and overrides. |
+
+## 12. Recommendations
+
+Recommendations MUST be computed locally. They MAY use genre, artist and album relationships, listening history, recently played tracks, user behaviour and time-of-day listening patterns.
+
+External AI services MUST NOT be used. The recommendation system SHOULD be explainable and sufficiently deterministic to debug.
+
+## 13. Security and privacy
+
+| ID | Requirement |
+|---|---|
+| SEC-001 | Listening history and library data MUST NOT be uploaded. |
+| SEC-002 | Telemetry and analytics MUST NOT be used. |
+| SEC-003 | External lookups MUST require explicit user consent. |
+| SEC-004 | An optional application lock MAY be provided. |
+| SEC-005 | If database encryption is offered, it MUST provide actual encryption at rest, not merely a password prompt. |
+| SEC-006 | The database MUST be unencrypted by default. Enabling encryption MUST first show a dialog explaining the disadvantages. |
+
+A password/PIN prompt alone does not encrypt a database. Encryption and key management require a separate technical specification.
+
+## 14. Testing
+
+- The project MUST be buildable from shell.
+- Build scripts MUST support debug and production configurations.
+- The application MUST be testable without WiiM hardware.
+- Audio measurement logic MUST have deterministic test fixtures.
+- Album gain, queue gain and true-peak ceiling calculations MUST have unit tests.
+- UPnP discovery, renderer state and volume handling MUST be independently testable.
+- Original audio files MUST be verified unchanged by integration tests.
+
+## 15. Open decisions
+
+These are deliberately unresolved and MUST NOT be guessed.
+
+| ID | Question |
+|---|---|
+| TBD-001 | Confirm default Integrated Loudness target. **Resolved (D-008).** |
+| TBD-002 | Confirm whether Integrated Loudness normalization is subject to the same 0 dBTP ceiling by default. **Resolved: ceiling applies in all modes (D-009).** |
+| TBD-003 | Confirm whether peak ceiling and padding are configurable independently in all normalization modes. **Resolved (D-009).** |
+| TBD-004 | Define exact ReplayGain version and measurement implementation. **Resolved: ReplayGain 2.0 (D-015).** |
+| TBD-005 | Define import rules for existing `.r128x.log` files. **Resolved: see 9.4 (D-017).** |
+| TBD-006 | Finalise JSON schema and versioning policy. **Resolved: schema 1.0 (D-010).** |
+| TBD-007 | Define reconciliation when sidecar and database disagree. **Resolved (D-011).** |
+| TBD-008 | Establish supported codec/container combinations and WiiM renderer compatibility. **Assumed: all AVFoundation formats (WiiM Ultra specs list AIFF); verify on hardware, including sample-rate limits and gapless.** |
+| TBD-009 | Define threat model and implementation for optional database encryption. **Policy resolved (SEC-006); method and any dependency open.** |
+| TBD-010 | Confirm whether manual vinyl flipping affects playback order or only visual presentation. **Resolved (D-012).** |
+| TBD-011 | How is a file fingerprint computed (content hash, or size and modification time)? **Resolved: audio-data SHA-256 (D-016).** |
+
+## 16. Agent implementation rules
+
+1. Read this specification before implementing a feature.
+2. Do not silently change a MUST requirement.
+3. Do not invent answers to TBD items.
+4. If a TBD decision blocks implementation, ask for clarification or implement independent portions only.
+5. Preserve requirement IDs in implementation notes and test names where practical.
+6. Update this specification when a requirement changes.
+7. Add tests for behavioural requirements.
+8. Do not introduce external dependencies without explicit approval.
+9. Do not modify original audio files.
+10. Do not add cloud services, telemetry or external AI.
+
+## 17. Change control
+
+- Patch version: clarifications and corrections that do not change behaviour.
+- Minor version: new requirements or compatible feature additions.
+- Major version: incompatible behavioural or architectural changes.
+
+A requirement change MUST be reflected here before the corresponding implementation is considered complete.
+
+## 18. Further requirements
+
+| ID | Requirement |
+|---|---|
+| LIB-006 | Moved or renamed files, including moves between roots, MUST be detected by fingerprint and keep their history, favorites and overrides. A copy that leaves the original in place is not a move. |
+| LIB-007 | Moves found by a full rescan are logged, optionally with a notification. They MUST NOT block interaction or present dialogs. |
+| LIB-013 | Duplicates stay visible and separate. Where the app must pick one, prefer lossless, then higher bitrate. |
+| META-014 | Editions in different folders (for example, a box set copy) MUST NOT be merged just because tags match. A future duplicate search MAY relate them. |
+| UI-019 | Favorites apply to albums only and MUST be available from the media browser. There are no ratings. |
+| QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
+| QUE-002 | There MUST be no reorder, shuffle or repeat. |
+| QUE-003 | Queued items MUST NOT be removable, the queue MUST NOT be clearable, and it MUST NOT survive an app restart. The one concession: the user MAY restart the current album or mixtape. |
+| QUE-004 | (Later) Mixtapes are a separate browser feature with deliberate user friction. |
+| AUD-014 | If the selected output becomes unavailable, playback MUST stop, the system default output MUST become selected without resuming, and an in-app notification MUST be shown. Modal or system-wide dialogs MUST NOT be used. |
+| KEY-001 | In the file browser and artist views, typing MUST focus the closest match. |
+| KEY-002 | In Now Playing and vinyl views, up/down arrows MUST change application or renderer volume, within WIIM-013 limits. |
+| KEY-003 | Media playback keys MUST work while the app runs, even with no window. |
+| KEY-004 | macOS volume keys MUST NOT change WiiM volume. |
+| WIIM-015 | The WiiM volume control MUST be unavailable until the volume has been read from the device. |
+| WIIM-016 | When a WiiM is the selected output, the app MUST show what it is playing. |
+| SRV-001 | An option, off by default, MUST let the UPnP Media Server keep running after the last window closes, discoverable by compatible streamers. Devices going offline is acceptable. |
+| PERF-001 | MUST handle 8 TB with equal track counts of 24/192 ALAC and 128 kbps MP3 (roughly 100,000 tracks). |
+| PERF-002 | Scanning and library size MUST NOT block or lag the UI, or delay playback at startup. Scans run in the background and resume after interruption. |
+| PERF-003 | SSD writes MUST be limited: no decoded-audio cache on disk, batched database writes, no rewriting unchanged files. |
+
+**Out of scope now:** import from Apple Music or other apps. A future Apple Music network source MUST stay separate from local albums, neither merged nor de-duplicated.
+
+**Future:** database export/import (Time Machine covers backup); DSD and CUE sheets. Designs SHOULD NOT rule them out, but AVFoundation takes priority.
+| LIB-008 | After the initial scan of a network share, tracks and folders MAY be checked as they are accessed from the database, with cheap change checks until a rescan is needed. |
+| SRCH-001 | Text search MUST be provided. |
+| SRCH-002 | Ranking MUST remember chosen results and favour them over stricter matches. This history stays local. |
+| SRCH-003 | Regular expression search, using Apple's built-in syntax, MUST be available only when enabled in preferences. |
+| SRCH-004 | Choosing a track result opens its album. Search MUST NOT queue single tracks. |
+| PLAY-001 | Previous-track and next-track controls MUST exist. In-track seeking, scrubbing and cueing MUST NOT be provided. |
+| PLAY-002 | Pressing Play on another album MUST play it immediately. Queued albums remain queued (QUE-003). |
+| PLAY-003 | Play buttons MUST switch to the album view. Individual tracks MUST NOT have play buttons. |
+| PLAY-004 | Double-clicking a track MUST start its album from that track, with the rest of the album following. No tracks are queued individually. |
+| NORM-018 | If a track fails to scan, album gain MUST be calculated from the remaining tracks and the album flagged. |
