@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.4.0  
+**Version:** 0.5.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -32,7 +32,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | PROD-003 | Playlists and random queues MUST NOT be promoted as the default listening experience. |
 | PROD-004 | The application MUST remain usable without an internet connection. |
 | PROD-005 | Library information, listening history and recommendations MUST remain local. |
-| PROD-006 | Original audio files MUST NOT be modified. |
+| PROD-006 | Original audio files MUST NOT be modified, by the application, its tools or development agents. |
 | PROD-007 | The application MUST NOT use external AI, telemetry or analytics. |
 | PROD-008 | External metadata lookup MUST require explicit user consent. |
 
@@ -82,6 +82,9 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-012 | Discs that are reasonably suspected to be one album MUST be merged or offered for merging, as defined in 5.2.1. |
 | META-013 | Where embedded tags conflict with folder or file names, the tags MUST win. Differing album title or album artist tags keep albums separate. User corrections still take precedence (META-002). |
 
+| META-015 | Tracks without an album tag MUST be grouped into an inferred album when their folder indicates one, as defined in 5.2.2. |
+| META-016 | The database MUST record the tagging fidelity of each track (`tagged`, `inferred` or `low`) with the reason. |
+
 #### 5.2.1 Multi-disc grouping
 
 These rules apply to all albums (META-012). Compare album titles ignoring case, extra spaces and disc markers. Album artist may be absent. A compilation track (META-011) with none counts as "Various Artists". Otherwise, if the album artist is absent:
@@ -123,13 +126,28 @@ Test cases (folder, title part, disc):
 
 These MUST NOT match: `Rites`, `Discovery 1`, `ABCD1`, `Disco 2000`, `CD Baby Hits`, `1999`.
 
+#### 5.2.2 Inferred albums
+
+Applies to every format. Tracks without an album tag form one inferred album when their folder:
+1. holds at least two such tracks and no tracks with an album tag;
+2. is not itself a selected root; and
+3. has at least one of these markers:
+   - track numbers, from tags or filenames, that form an unbroken sequence;
+   - the same artist or album artist on all the tracks;
+   - a parent folder named after the artist;
+   - a disc-marker folder name (5.2.1).
+
+Otherwise each track is a single. If the folder also holds tracks of one tagged album, suggest adding the untagged tracks to it. Do not merge silently.
+
+An inferred album is named after its folder without the disc marker, or after the parent folder if the name is only a disc marker. Inferred values MUST be identifiable as inferred (META-004). Inferred albums in different folders are only suggested for merging, never merged automatically.
+
 ### 5.3 Filtering
 
 | ID | Requirement |
 |---|---|
 | LIB-010 | The user MUST be able to hide all lossy-encoded music (MP3, AAC and others). Hidden tracks MAY stay in the database. |
 | LIB-011 | The user MUST be able to disable singles. |
-| LIB-012 | A single is a track without an album tag, or the only track of its album after compilation grouping (META-011). User corrections take precedence (META-002). |
+| LIB-012 | A single is a track without an album tag that is not placed in an inferred album (META-015), or the only track of its album after compilation grouping (META-011). User corrections take precedence (META-002). |
 
 ## 6. Audio formats and playback
 
@@ -312,7 +330,13 @@ A file that cannot be decoded, or whose sidecar cannot be written, MUST be flagg
 
 "Matches" means the file fingerprint agrees.
 
-**Fingerprint:** SHA-256 of the encoded audio packets, excluding tags and artwork, computed without a separate decode. Recheck it when file size or modification time changes. A tag-only change rereads metadata and keeps measurements.
+**Full fingerprint:** SHA-256 of the encoded audio packets, excluding tags and artwork, computed without a separate decode. It is authoritative for measurements and sidecars, and is computed in the same read as the measurements.
+
+**Quick fingerprint:** a SHA-256 of the encoded audio's format, length and three short samples (start, middle, end), excluding tags and artwork. It is used to detect moves and likely audio changes without reading whole files. It MUST NOT be written to sidecars or treated as proof that the audio is unchanged.
+
+Recheck fingerprints when file size or modification time changes. A tag-only change rereads metadata and keeps measurements only if the full fingerprint still matches.
+
+**Groove data:** the full pass MUST also store a compact left/right level curve for each track in the database, for vinyl rendering (VIN-011). It is a summary, not decoded audio (PERF-003). Its resolution is settled in P5.
 
 ### 9.3 Sidecar format
 
@@ -343,6 +367,7 @@ The application SHOULD import these as temporary values.
 | VIN-008 | Rendering SHOULD approximate physical material and lighting behaviour. |
 | VIN-009 | Excessive skeuomorphic UI MUST be avoided. |
 | VIN-010 | Vinyl playback speed and album classification MUST follow the rules below. |
+| VIN-011 | Groove rendering SHOULD use a depth map or similar derived from the stored groove data (section 9.2). |
 
 Only 12-inch record representations are permitted.
 - Up to 25 minutes: EP, 45 RPM.
@@ -453,7 +478,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 
 | ID | Requirement |
 |---|---|
-| LIB-006 | Moved or renamed files, including moves between roots, MUST be detected by fingerprint and keep their history, favorites and overrides. A copy that leaves the original in place is not a move. |
+| LIB-006 | Moved or renamed files, including moves between roots, MUST be detected by quick fingerprint (section 9.2) and keep their history, favorites and overrides. A copy that leaves the original in place is not a move. |
 | LIB-007 | Moves found by a full rescan are logged, optionally with a notification. They MUST NOT block interaction or present dialogs. |
 | LIB-013 | Duplicates stay visible and separate. Where the app must pick one, prefer lossless, then higher bitrate. |
 | META-014 | Editions in different folders (for example, a box set copy) MUST NOT be merged just because tags match. A future duplicate search MAY relate them. |

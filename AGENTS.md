@@ -15,7 +15,7 @@ You are working on Musica, a local-first macOS music player.
 - The product specification is authoritative.
 - Do not invent behaviour for unresolved requirements.
 - Do not silently change requirements.
-- Do not modify original audio files.
+- Never alter audio files directly: not from the app, scripts, tests or agent commands. Tests use synthetic files in temporary folders.
 - Do not introduce external dependencies without approval.
 - Do not introduce cloud services, telemetry or external AI.
 - Preserve module boundaries.

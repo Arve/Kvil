@@ -72,7 +72,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** NORM-020, NORM-026
 
 ## D-016 — File fingerprint is SHA-256 of encoded audio data
-- **Status:** Accepted (2026-12-21)
+- **Status:** Accepted (2026-12-21); extended by D-037
 - **Requirements:** Section 9.2
 
 ## D-017 — .r128x.log values are temporary until a full scan writes .r128x.json
@@ -151,3 +151,19 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-23)
 - **Rationale:** Changing it later can reset preferences and permissions.
 - **Requirements:** TECH-007
+
+## D-035 — The library database is SQLite from the macOS SDK
+- **Status:** Accepted (2026-12-23)
+- **Decision:** Use the system SQLite through a small wrapper, stored in `~/Library/Application Support/Musica/`. Not SwiftData.
+- **Rationale:** Direct control over batching and indexes at 100,000 tracks, built-in full-text search, no external dependency.
+- **Requirements:** PERF-001 to PERF-003, TECH-005, SEC-006
+
+## D-036 — Untagged tracks form inferred albums when their folder indicates one
+- **Status:** Accepted (2026-12-23)
+- **Requirements:** META-015, META-016, LIB-012, section 5.2.2
+
+## D-037 — Quick fingerprint while scanning; full fingerprint, measurements and groove data in one later pass
+- **Status:** Accepted (2026-12-23)
+- **Rationale:** Reading up to 8 TB once instead of twice. Sampled hashes were verified to survive tag edits in FLAC, ALAC, AAC, MP3, WAV and AIFF.
+- **Decision:** P2 computes quick fingerprints. P5 reads each file once for the full SHA-256, measurements and groove data. Until then tracks are "not measured", never successfully scanned.
+- **Requirements:** LIB-006, section 9.2, VIN-011
