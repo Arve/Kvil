@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.12.0  
+**Version:** 0.13.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -332,7 +332,7 @@ A file that cannot be decoded, or whose sidecar cannot be written, MUST be flagg
 2. Otherwise, if the sidecar record matches the audio file, the sidecar wins.
 3. If neither matches, measure the file again. Stale measurements MUST NOT be used.
 
-"Matches" means the file fingerprint agrees.
+"Matches" means the file fingerprint agrees. Until a track's fingerprint has been compared, playback MAY use the sidecar's values, as with logs (section 9.4), unless the audio is known to have changed.
 
 **Full fingerprint:** SHA-256 of the encoded audio packets, excluding tags and artwork, computed without a separate decode. It is authoritative for measurements and sidecars, and is computed in the same read as the measurements.
 
@@ -344,7 +344,7 @@ Recheck fingerprints when file size or modification time changes. A tag-only cha
 
 ### 9.3 Sidecar format
 
-The extension is `.r128x.json`.
+The extension is `.r128x.json`. Album title and artist are those that Musica shows, including corrections. They are left out if the folder holds several albums. The time is that of the newest measurement.
 
 The contract is `Schemas/r128x.schema.json`, version 1.x. Minor versions add optional fields; incompatible changes need a new major version. ReplayGain values follow NORM-026.
 
@@ -543,3 +543,6 @@ A requirement change MUST be reflected here before the corresponding implementat
 | NORM-034 | A track that is completely silent, or too short for a loudness value, MUST be treated as a scan failure with that reason. It still plays. |
 | NORM-035 | An album without any loudness values MUST play at its normal level, with an in-app notice, and be measured next. |
 | NORM-036 | The full pass MUST run in the background, resume after an interruption, give way to playback, and be possible to pause. |
+| NORM-037 | Each folder that holds tracks MUST get one sidecar (section 9.3), named after the folder. It is written when every track of the folder and of its albums is measured or has failed, and again only when its contents change. It replaces the old file in one step. |
+| NORM-038 | A file with the sidecar's name that is not understood, is a link, or was made by a newer version MUST be left alone and reported. |
+| NORM-039 | A sidecar that cannot be written MUST be reported with its full path and the reason, and tried again later. Playback is not affected. |

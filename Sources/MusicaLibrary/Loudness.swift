@@ -39,6 +39,9 @@ public struct LoudnessStatus: Equatable, Sendable {
     public var failures: [ScanIssue] = []
     public var differenceCount = 0
     public var differences: [LoudnessDifference] = []
+    /// Results that could not be saved beside the music, with the reason.
+    public var sidecarProblemCount = 0
+    public var sidecarProblems: [ScanIssue] = []
     /// Rows and files that did not match, by log.
     public var unmatchedCount = 0
     public var unmatched: [ScanIssue] = []
@@ -147,6 +150,7 @@ extension Library {
         await attempt {
             try await store.save(batch)
             try await store.updateAlbumGains()
+            updateSidecars(try await store.folders(sharingAlbumsWith: batch.map(\.0.id)))
         }
         await publishProgress()
     }
@@ -188,7 +192,7 @@ extension Library {
     }
 
     @concurrent
-    private static func contents(_ path: String) async -> Data? {
+    static func contents(_ path: String) async -> Data? {
         FileManager.default.contents(atPath: path)
     }
 }
@@ -255,7 +259,17 @@ extension LibraryStore {
                     try db.run(
                         "UPDATE tracks SET measurement_state = 'failed', measurement_error = ? WHERE id = ?",
                         reason, track.id)
-                case .success(let new):
+                case .success(var new):
+                    // Values beside the music win if they are for exactly this audio (9.2).
+                    if let (loudness, range, peak) = try db.query(
+                        """
+                        SELECT loudness, loudness_range, true_peak FROM log_values
+                        WHERE track_id = ? AND fingerprint = ?
+                        """, track.id, new.fingerprint,
+                        row: { ($0.double(0), $0.double(1), $0.double(2)) }).first
+                    {
+                        (new.loudness, new.range, new.truePeak) = (loudness, range, peak)
+                    }
                     try db.run(
                         """
                         UPDATE tracks SET measurement_state = 'measured', measurement_error = NULL,
@@ -380,8 +394,12 @@ extension LibraryStore {
             for entry in log?.entries ?? [] where earlier?.rows.contains(entry.name) ?? true {
                 guard let id = tracks[entry.name] else { continue }
                 try db.run(
-                    "INSERT OR REPLACE INTO log_values VALUES (?, ?, ?, ?, ?)", id, path,
-                    entry.loudness, entry.range, entry.truePeak)
+                    """
+                    INSERT INTO log_values VALUES (?, ?, ?, ?, ?, NULL)
+                    ON CONFLICT DO UPDATE SET log = excluded.log, loudness = excluded.loudness,
+                        loudness_range = excluded.loudness_range, true_peak = excluded.true_peak
+                        WHERE fingerprint IS NULL
+                    """, id, path, entry.loudness, entry.range, entry.truePeak)
             }
             try db.run(
                 "INSERT OR REPLACE INTO loudness_logs VALUES (?, ?, ?, ?)", path, stamp.size,
@@ -431,6 +449,14 @@ extension LibraryStore {
                 logged: .init(loudness: $0.double(1), range: $0.double(2), truePeak: $0.double(3)),
                 measured: .init(loudness: $0.double(4), range: $0.double(5), truePeak: $0.double(6)))
         }
+        let problems = """
+            FROM sidecars s WHERE s.error IS NOT NULL AND EXISTS
+                (SELECT 1 FROM tracks t WHERE t.folder = s.folder AND t.missing_since IS NULL)
+            """
+        status.sidecarProblemCount = try db.query("SELECT count(*) \(problems)") { $0.int(0) }.first ?? 0
+        status.sidecarProblems = try db.query(
+            "SELECT s.folder, s.error \(problems) ORDER BY s.folder LIMIT 200"
+        ) { ScanIssue(path: Sidecar.path(in: $0.string(0)), reason: $0.string(1)) }
         for (path, json) in try db.query(
             "SELECT path, unmatched FROM loudness_logs ORDER BY path",
             row: { ($0.string(0), $0.data(1)) })

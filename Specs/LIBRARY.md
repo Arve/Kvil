@@ -31,5 +31,8 @@ Key invariants:
 - A file that decodes to at least half a second less than it declares is a scan failure, because some decoders stop at damaged data without an error.
 - Any change of size or date discards a measurement, because only the full fingerprint proves that the audio is the same.
 - Logs match files by exact name. Unmatched rows are tried again when files in the folder change; known rows are not, because the audio may have changed since.
+- Sidecars (`Sidecar.swift`) are only written with `Library(writesSidecars:)`. The same results always give the same bytes, and the database keeps the digest of each file, so unchanged files are not written again. All folders are checked at launch and after scans, regrouping and corrections; during the pass, only the folders of the albums just measured.
+- Values read from a sidecar are kept in `log_values` with their fingerprint. When the pass finds the same fingerprint, those values are used.
+- When a folder is renamed, the sidecar with the old name stays. Musica never deletes files beside the music.
 - `Library(measuresLoudness:)` is off by default so that other tests do not wait for it.
 - Favorites and chosen covers follow an album when it is merged into another.

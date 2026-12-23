@@ -33,6 +33,11 @@ public actor Library {
     var isPlaying = false
     /// Albums the user played before they were measured. The newest is measured first.
     var wantedAlbums: [Int64] = []
+    /// Off unless the app asks for it, because it writes beside the user's music.
+    let writesSidecars: Bool
+    var sidecarTask: Task<Void, Never>?
+    var staleSidecars: Set<String> = []
+    var checksAllSidecars = false
     private var monitor: FolderMonitor?
     private var progress: ScanProgress?
     /// Dropped whenever the library may have changed.
@@ -48,7 +53,7 @@ public actor Library {
     public init(
         databaseURL: URL, monitorsFolders: Bool = true, batchSize: Int = 40,
         monitorLatency: Double = 2, coverCacheURL: URL? = nil,
-        measuresLoudness: Bool = false
+        measuresLoudness: Bool = false, writesSidecars: Bool = false
     ) throws {
         try FileManager.default.createDirectory(
             at: databaseURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -58,6 +63,7 @@ public actor Library {
             cache: coverCacheURL ?? databaseURL.deletingLastPathComponent().appending(path: "CoverCache"))
         self.monitorsFolders = monitorsFolders
         self.measuresLoudness = measuresLoudness
+        self.writesSidecars = writesSidecars
         self.batchSize = batchSize
         self.monitorLatency = monitorLatency
     }
@@ -74,6 +80,7 @@ public actor Library {
         }
         await restartMonitor()
         measureLoudness()
+        updateSidecars()
     }
 
     public func addRoot(_ url: URL) async {
@@ -241,6 +248,7 @@ public actor Library {
         while let worker { await worker.value }
         await grouping?.value
         while let measuring { await measuring.value }
+        while let sidecarTask { await sidecarTask.value }
     }
 
     /// Cancels the running scan. Finished batches are kept, and `start` resumes the rest.
@@ -274,6 +282,7 @@ public actor Library {
         worker = nil
         await publish()
         measureLoudness()
+        updateSidecars()
     }
 
     private func scan(_ request: ScanRequest) async throws {
@@ -351,6 +360,8 @@ public actor Library {
         }
         await importLogs(
             walk.logs, under: request.folder, changed: Set(changed.map { parentFolder($0.key) }))
+        await importSidecars(
+            walk, under: request.folder, changed: Set(changed.map { parentFolder($0.key) }))
         if !(changed.isEmpty && returned.isEmpty && missing.isEmpty) { await regroup() }
         for root in covered where root.isOnline { try await store.setScanPending(root.id, false) }
     }
@@ -451,6 +462,7 @@ public actor Library {
         grouping = task
         await task.value
         await publish()
+        updateSidecars()
     }
 
     @concurrent

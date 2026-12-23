@@ -6,6 +6,10 @@ struct FolderWalk: Sendable {
     private(set) var files: [String: FileStamp] = [:]
     /// Loudness logs from another program (section 9.4).
     private(set) var logs: [String: FileStamp] = [:]
+    /// Musica's own results, by the folder they belong to (section 9.3).
+    private(set) var sidecars: [String: FileStamp] = [:]
+    /// Folders whose contents are known.
+    private(set) var listed: Set<String> = []
     /// Folders that could not be listed. Nothing below them may be treated as missing.
     private(set) var unreadable: [String] = []
     /// Subfolders of a shallow walk that already have known tracks, and so were not entered.
@@ -45,6 +49,8 @@ struct FolderWalk: Sendable {
             for listing in listings {
                 files.merge(listing.files) { first, _ in first }
                 logs.merge(listing.logs) { first, _ in first }
+                sidecars[listing.folder] = listing.sidecar
+                if !listing.unreadable.contains(listing.folder) { listed.insert(listing.folder) }
                 unreadable += listing.unreadable
                 for path in listing.folders {
                     if knownFolders?.contains(path) == true {
@@ -61,10 +67,13 @@ struct FolderWalk: Sendable {
     private struct Listing: Sendable {
         var files: [String: FileStamp] = [:]
         var logs: [String: FileStamp] = [:]
+        let folder: String
+        var sidecar: FileStamp?
         var folders: [String] = []
         var unreadable: [String] = []
 
         init(_ folder: String) {
+            self.folder = folder
             let items: [URL]
             do {
                 items = try FileManager.default.contentsOfDirectory(
@@ -90,6 +99,8 @@ struct FolderWalk: Sendable {
                         files[path] = stamp
                     } else if path.lowercased().hasSuffix(LoudnessLog.suffix) {
                         logs[path] = stamp
+                    } else if path == Sidecar.path(in: folder) {
+                        sidecar = stamp
                     }
                 }
             }
