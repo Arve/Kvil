@@ -2,7 +2,16 @@
 
 Musica is a local-first macOS music player for focused, album-oriented listening. It works without cloud services, telemetry or an account, and never modifies your original audio files.
 
-**Status:** planning. The repository holds the specification and agent workflow; there is no application code yet.
+**Status:** early development. The app opens an empty window; it does not play music yet.
+
+## Build and test
+Requires an Apple silicon Mac with macOS 27.2.1 or later and Xcode Command Line Tools.
+
+```sh
+Scripts/build.sh debug        # or: production
+open build/debug/Musica.app
+Scripts/test.sh
+```
 
 ## Start here
 1. Read `AGENTS.md`.
@@ -20,6 +29,7 @@ The specification is a draft. Items marked `TBD` must not be guessed by an imple
 - `TASKS.md`: current implementation status.
 - `Specs/`: subsystem details.
 - `Schemas/`: machine-readable data contracts.
-- `Scripts/`: build and signing scripts (planned), and toolchain setup.
+- `Sources/`, `Resources/`: application code and bundle metadata.
+- `Scripts/`: build, signing and test scripts, and toolchain setup.
 - `Tests/`: test fixtures and testing rules.
 - `ThirdParty/`: approved vendored source.

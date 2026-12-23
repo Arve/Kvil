@@ -140,3 +140,14 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-23). The choice of API source, and how it divides work with UPnP, is open until P6.
 - **Decision:** Use community-provided WiiM APIs. UPnP requirements WIIM-001 and WIIM-002 still stand. Libraries need separate approval.
 - **Requirements:** WIIM-017
+
+## D-033 — Build with Swift Package Manager; test with Swift Testing
+- **Status:** Accepted (2026-12-23)
+- **Decision:** No Xcode project. Shell scripts bundle and sign the app.
+- **Rationale:** Both work with Command Line Tools alone; XCTest does not.
+- **Requirements:** TECH-003, TECH-004, TECH-006 to TECH-008
+
+## D-034 — Bundle identifier is local.musica.app
+- **Status:** Accepted (2026-12-23)
+- **Rationale:** Changing it later can reset preferences and permissions.
+- **Requirements:** TECH-007

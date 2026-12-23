@@ -1,6 +1,13 @@
 # Architecture
 
-**Status:** Initial placeholder. Do not treat proposed module names as approved implementation decisions.
+**Status:** The app shell exists. Do not treat the suggested subsystem boundaries below as approved module names.
+
+## Current modules
+Swift package, defined in `Package.swift`:
+- `MusicaApp`: executable entry point and scenes only.
+- `MusicaUI`: views and app lifecycle.
+
+Add other modules when their phase begins.
 
 ## Architectural constraints
 - Keep playback independent of UI.

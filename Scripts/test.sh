@@ -1,0 +1,81 @@
+#!/bin/bash
+# Runs the unit tests and checks both app bundles, in parallel.
+# Never launches the app or uses real hardware (TEST-001).
+set -uo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+logs="$root/.build/logs"
+mkdir -p "$logs"
+
+# Three builds run at once; share the cores between them.
+jobs=$(( $(sysctl -n hw.ncpu) / 3 ))
+[ "$jobs" -ge 1 ] || jobs=1
+export MUSICA_BUILD_JOBS=$jobs
+
+expect() { # requirement, description, expected, actual
+    if [ "$3" = "$4" ]; then
+        echo "ok    $1: $2"
+    else
+        echo "FAIL  $1: $2 (expected '$3', got '$4')"
+        failed=1
+    fi
+}
+
+unit_tests() {
+    swift test --package-path "$root" --scratch-path "$root/.build/test" --jobs "$jobs"
+}
+
+check_bundle() { # configuration
+    local app="$root/build/$1/Musica.app" failed=0
+    local binary="$app/Contents/MacOS/Musica" plist="$app/Contents/Info.plist"
+    local entitlements sandbox=off
+
+    "$root/Scripts/build.sh" "$1" || return 1
+
+    expect TECH-001 "$1 is Apple silicon only" arm64 "$(lipo -archs "$binary" | xargs)"
+    expect TECH-001 "$1 binary minimum macOS" 27.2.1 \
+        "$(vtool -show-build "$binary" | awk '$1 == "minos" {print $2}')"
+    expect TECH-001 "$1 Info.plist minimum macOS" 27.2.1 \
+        "$(plutil -extract LSMinimumSystemVersion raw "$plist")"
+    expect TECH-010 "$1 bundle name" Musica "$(plutil -extract CFBundleName raw "$plist")"
+    expect TECH-007 "$1 bundle identifier" local.musica.app \
+        "$(codesign -dv "$app" 2>&1 | sed -n 's/^Identifier=//p')"
+    codesign --verify --strict "$app"
+    expect TECH-007 "$1 signature is valid" 0 $?
+    if entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null); then
+        case "$entitlements" in *com.apple.security.app-sandbox*) sandbox=present ;; esac
+    else
+        sandbox=unreadable
+    fi
+    expect TECH-011 "$1 has no sandbox entitlement" off "$sandbox"
+    return $failed
+}
+
+check_usage() {
+    local failed=0 status
+    "$root/Scripts/build.sh" nonsense 2>/dev/null
+    status=$?
+    expect TECH-006 "build.sh rejects unknown configurations" 2 $status
+    return $failed
+}
+
+unit_tests >"$logs/unit.log" 2>&1 & unit=$!
+check_bundle debug >"$logs/debug.log" 2>&1 & debug=$!
+check_bundle production >"$logs/production.log" 2>&1 & production=$!
+
+result=0
+check_usage || result=1
+report() { # name, pid
+    if wait "$2"; then
+        echo "PASS  $1"
+        grep -E '^ok |Test run with' "$logs/$1.log"
+    else
+        echo "FAIL  $1 (full log: $logs/$1.log)"
+        cat "$logs/$1.log"
+        result=1
+    fi
+}
+report unit $unit
+report debug $debug
+report production $production
+exit $result

@@ -1,6 +1,8 @@
 # Tests
 
-Add tests linked to stable requirement IDs.
+Run everything with `Scripts/test.sh`. Unit tests use Swift Testing, because Command Line Tools do not include XCTest.
+
+Add tests linked to stable requirement IDs, and put the ID in the test name.
 
 Important initial test areas:
 - Album peak-gain calculation.
