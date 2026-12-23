@@ -112,12 +112,12 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   - An album that is playing or queued keeps its old names until it is played again.
   - Joining folders with the same disc number mixes their tracks until the disc numbers are corrected.
   - The compilation flag is changed by marking folders, not in Edit Info.
-- **Open question:** the test "A library from P3 is upgraded, and rereads only files that may hold an older genre tag" still passes, but its name no longer describes the whole upgrade.
+- **Test renamed with approval:** the P3 upgrade test, because the upgrade now rereads every file. Its checks are unchanged.
 - **Manual checks:** `/Volumes/Music/Musica-tests/README.txt`, section 9.
-  1. The folder browser, and typing to find a folder. Result:
-  2. Correcting an album, and resetting it. Result:
-  3. Joining folders, and returning to automatic grouping. Result:
-  4. Clearing fields: which results are unexpected or unwanted (META-018)? Result:
+  1. The folder browser, and typing to find a folder. Result (2026-12-23): pass.
+  2. Correcting an album, and resetting it. Result (2026-12-23): pass.
+  3. Joining folders, and returning to automatic grouping. Result (2026-12-23): pass.
+  4. Clearing fields: which results are unexpected or unwanted (META-018)? Result (2026-12-23): as expected.
   5. Show in Finder opens the right place, for a track, an album and a folder. Result:
 
 ## Task reporting template
