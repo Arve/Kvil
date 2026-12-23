@@ -23,7 +23,7 @@ public enum TaggingFidelity: String, Sendable {
 }
 
 /// Which tracks of a set of folders a rule or suggestion covers.
-public enum RuleScope: Equatable, Hashable, Sendable {
+public enum RuleScope: Codable, Hashable, Sendable {
     case allTracks
     /// Tracks with this album title key, optionally with the tracks lacking an album tag.
     case title(String?, includingUntagged: Bool)
@@ -41,8 +41,8 @@ public struct FolderRule: Equatable, Sendable {
 }
 
 /// A grouping the tags do not fully support, for the user to accept or reject.
-public struct GroupingSuggestion: Equatable, Hashable, Sendable {
-    public enum Kind: String, Sendable { case merge, compilation }
+public struct GroupingSuggestion: Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Sendable { case merge, compilation }
     public var kind: Kind
     public var folders: [String]
     public var scope: RuleScope

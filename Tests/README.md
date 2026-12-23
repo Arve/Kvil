@@ -15,6 +15,9 @@ Important initial test areas:
 - Sidecar/database reconciliation.
 - Original audio-file immutability.
 
+## Test audio
+`Fixtures/Audio/` holds 0.2-second synthetic tones, one per format, made once with ffmpeg. Building and testing do not need ffmpeg. Other test files are generated in temporary folders. Never point a test at real music.
+
 ## Real hardware
 Automated tests MUST NOT use WiiM devices or physical audio outputs (TEST-001). Use fakes or recorded fixtures.
 

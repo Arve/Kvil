@@ -9,3 +9,12 @@ Key invariants:
 - Every successfully scanned track has complete R128 and ReplayGain results.
 - Measurement failures are explicit; never fabricate results.
 - Sidecar scan results and database records must be reconciled.
+
+## Implementation notes (P2)
+- Database: `~/Library/Application Support/Musica/Library.sqlite`. Schema changes are appended to `LibraryStore.migrations`; never edit an existing migration.
+- Scanned extensions: flac, m4a, mp3, aac, wav, wave, aif, aiff, aifc, caf.
+- WAV: AVFoundation exposes title, artist and genre, but not album, album artist or disc number. Such tracks rely on inferred albums (5.2.2) or corrections.
+- At launch, local folders are checked for changes. Network folders are checked when accessed through `Library.checkFolder`, on rescan, or when they come back online (LIB-008).
+- Sibling folders with the same disc number, or clashing disc and track numbers, are suggested rather than merged.
+- An unmounted folder is recognised by its missing path or a different volume identifier.
+- Tracks stay "not measured" until P5.

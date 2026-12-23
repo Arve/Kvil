@@ -1,0 +1,591 @@
+import Foundation
+
+/// The library database. Every write is a transaction, so an interruption loses at most one batch.
+actor LibraryStore {
+    private let db: Database
+
+    init(path: String) throws {
+        db = try Database(path: path)
+        try Self.migrate(db)
+    }
+
+    // MARK: - Schema
+
+    static let migrations = [
+        """
+        CREATE TABLE roots (
+            id INTEGER PRIMARY KEY,
+            path TEXT NOT NULL UNIQUE,
+            volume_id TEXT,
+            is_local INTEGER NOT NULL,
+            is_online INTEGER NOT NULL DEFAULT 1,
+            scan_pending INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE albums (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT,
+            artist TEXT,
+            is_compilation INTEGER NOT NULL,
+            is_inferred INTEGER NOT NULL,
+            is_single INTEGER NOT NULL,
+            has_number_clash INTEGER NOT NULL
+        );
+        CREATE TABLE tracks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            path TEXT NOT NULL UNIQUE,
+            folder TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            modified REAL NOT NULL,
+            quick_fingerprint TEXT,
+            full_fingerprint TEXT,
+            measurement_state TEXT NOT NULL DEFAULT 'not_measured',
+            scan_error TEXT,
+            missing_since REAL,
+            added_at REAL NOT NULL,
+            format TEXT, is_lossless INTEGER, bit_rate INTEGER, sample_rate REAL,
+            bit_depth INTEGER, channels INTEGER, duration REAL,
+            title TEXT, artist TEXT, album TEXT, album_artist TEXT, genre TEXT, date TEXT,
+            track_number INTEGER, track_total INTEGER, disc_number INTEGER, disc_total INTEGER,
+            is_compilation INTEGER NOT NULL DEFAULT 0,
+            album_id INTEGER REFERENCES albums(id) ON DELETE SET NULL,
+            effective_disc INTEGER,
+            tagging_fidelity TEXT NOT NULL DEFAULT 'low',
+            fidelity_reason TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX tracks_album ON tracks(album_id);
+        CREATE INDEX tracks_folder ON tracks(folder);
+        CREATE INDEX tracks_quick_fingerprint ON tracks(quick_fingerprint);
+        CREATE INDEX tracks_errors ON tracks(path) WHERE scan_error IS NOT NULL;
+        CREATE TABLE track_corrections (
+            track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+            field TEXT NOT NULL,
+            value TEXT,
+            PRIMARY KEY (track_id, field)
+        ) WITHOUT ROWID;
+        CREATE TABLE folder_rules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL,
+            covers_all_tracks INTEGER NOT NULL,
+            title_key TEXT,
+            includes_untagged INTEGER NOT NULL
+        );
+        CREATE TABLE folder_rule_folders (
+            rule_id INTEGER NOT NULL REFERENCES folder_rules(id) ON DELETE CASCADE,
+            folder TEXT NOT NULL,
+            PRIMARY KEY (rule_id, folder)
+        ) WITHOUT ROWID;
+        CREATE TABLE suggestions (position INTEGER PRIMARY KEY, json TEXT NOT NULL);
+        CREATE TABLE moves (
+            id INTEGER PRIMARY KEY, old_path TEXT NOT NULL, new_path TEXT NOT NULL,
+            moved_at REAL NOT NULL
+        );
+        """
+    ]
+
+    private static func migrate(_ db: Database) throws {
+        let version = try db.query("PRAGMA user_version") { $0.int(0) }.first ?? 0
+        guard version <= migrations.count else {
+            throw DatabaseError(
+                description: "The library was created by a newer version of Musica.")
+        }
+        for (index, sql) in migrations.enumerated().dropFirst(version) {
+            try db.transaction {
+                try db.script(sql)
+                try db.script("PRAGMA user_version = \(index + 1)")
+            }
+        }
+    }
+
+    /// Rows changed since opening. Lets tests check that idle rescans write nothing (PERF-003).
+    var totalChanges: Int { db.totalChanges }
+
+    // MARK: - Roots
+
+    func addRoot(path: String, volumeID: String?, isLocal: Bool) throws {
+        try db.run(
+            "INSERT OR IGNORE INTO roots (path, volume_id, is_local) VALUES (?, ?, ?)",
+            path, volumeID, isLocal)
+    }
+
+    /// Keeps the tracks as missing, with their corrections, in case the folder is added again.
+    func removeRoot(_ id: Int64) throws {
+        try db.transaction {
+            guard let path = try db.query("SELECT path FROM roots WHERE id = ?", id, row: { $0.string(0) }).first
+            else { return }
+            try db.run("DELETE FROM roots WHERE id = ?", id)
+            let others = try db.query("SELECT path FROM roots") { $0.string(0) }
+            let orphans = try knownFiles(under: path)
+                .filter { file in !others.contains { isInside(file.key, $0) } }
+            try setMissing(orphans.values.map(\.id))
+        }
+    }
+
+    func setOnline(_ id: Int64, _ isOnline: Bool) throws {
+        try db.run(
+            "UPDATE roots SET is_online = ?1 WHERE id = ?2 AND is_online <> ?1", isOnline, id)
+    }
+
+    func setScanPending(_ id: Int64, _ isPending: Bool) throws {
+        try db.run(
+            "UPDATE roots SET scan_pending = ?1 WHERE id = ?2 AND scan_pending <> ?1", isPending,
+            id)
+    }
+
+    func roots() throws -> [LibraryRoot] {
+        let rows = try db.query(
+            "SELECT id, path, volume_id, is_local, is_online, scan_pending FROM roots ORDER BY path"
+        ) {
+            LibraryRoot(
+                id: $0.int64(0), path: $0.string(1), volumeID: $0.optionalString(2),
+                isLocal: $0.bool(3), isOnline: $0.bool(4), isScanPending: $0.bool(5),
+                trackCount: 0)
+        }
+        return try rows.map { root in
+            var root = root
+            let (low, high) = Self.range(under: root.path)
+            root.trackCount =
+                try db.query(
+                    "SELECT count(*) FROM tracks WHERE path >= ? AND path < ? AND missing_since IS NULL",
+                    low, high
+                ) { $0.int(0) }.first ?? 0
+            return root
+        }
+    }
+
+    // MARK: - Scanning
+
+    /// Index range of all paths below a folder. "0" is the character after "/".
+    private static func range(under folder: String) -> (String, String) {
+        folder == "/" ? ("/", "0") : (folder + "/", folder + "0")
+    }
+
+    func knownFiles(under folder: String) throws -> [String: KnownFile] {
+        let (low, high) = Self.range(under: folder)
+        let rows = try db.query(
+            """
+            SELECT path, id, size, modified, missing_since IS NOT NULL, scan_error IS NOT NULL
+            FROM tracks WHERE path >= ? AND path < ?
+            """, low, high
+        ) {
+            (
+                $0.string(0),
+                KnownFile(
+                    id: $0.int64(1), stamp: FileStamp(size: $0.int64(2), modified: $0.double(3)),
+                    isMissing: $0.bool(4), hasError: $0.bool(5))
+            )
+        }
+        return Dictionary(rows, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Saves one batch. A new path whose audio matches a track that is gone is a move (LIB-006).
+    func save(_ files: [ScannedFile], isGone: @Sendable (String) -> Bool) throws -> [FileMove] {
+        try db.transaction {
+            var moves: [FileMove] = []
+            for file in files {
+                if let id = try trackID(path: file.path) {
+                    try update(id, file)
+                } else if let (id, oldPath) = try movedTrack(file, isGone: isGone) {
+                    try update(id, file)
+                    try db.run(
+                        "INSERT INTO moves (old_path, new_path, moved_at) VALUES (?, ?, ?)",
+                        oldPath, file.path, Date().timeIntervalSince1970)
+                    moves.append(FileMove(from: oldPath, to: file.path))
+                } else {
+                    try db.run(
+                        "INSERT INTO tracks (path, folder, size, modified, added_at) VALUES (?, ?, 0, 0, ?)",
+                        file.path, parentFolder(file.path), Date().timeIntervalSince1970)
+                    try update(db.lastInsertID, file)
+                }
+            }
+            return moves
+        }
+    }
+
+    private func trackID(path: String) throws -> Int64? {
+        try db.query("SELECT id FROM tracks WHERE path = ?", path) { $0.int64(0) }.first
+    }
+
+    private func movedTrack(
+        _ file: ScannedFile, isGone: (String) -> Bool
+    ) throws -> (Int64, String)? {
+        guard case .success(let info) = file.result else { return nil }
+        let name = (file.path as NSString).lastPathComponent
+        let candidates = try db.query(
+            "SELECT id, path FROM tracks WHERE quick_fingerprint = ? ORDER BY id",
+            info.quickFingerprint
+        ) { ($0.int64(0), $0.string(1)) }.filter { isGone($0.1) }
+        return candidates.first { ($0.1 as NSString).lastPathComponent == name }
+            ?? candidates.first
+    }
+
+    private func update(_ id: Int64, _ file: ScannedFile) throws {
+        try db.run(
+            """
+            UPDATE tracks SET path = ?, folder = ?, size = ?, modified = ?, missing_since = NULL
+            WHERE id = ?
+            """, file.path, parentFolder(file.path), file.stamp.size, file.stamp.modified, id)
+        switch file.result {
+        case .failure(let error):
+            try db.run("UPDATE tracks SET scan_error = ? WHERE id = ?", error.description, id)
+        case .success(let info):
+            // Changed audio invalidates the full pass (section 9.2).
+            try db.run(
+                """
+                UPDATE tracks SET full_fingerprint = NULL, measurement_state = 'not_measured'
+                WHERE id = ? AND quick_fingerprint IS NOT ?
+                """, id, info.quickFingerprint)
+            let (tags, audio) = (info.tags, info.properties)
+            try db.run(
+                """
+                UPDATE tracks SET scan_error = NULL, quick_fingerprint = ?,
+                    format = ?, is_lossless = ?, bit_rate = ?, sample_rate = ?, bit_depth = ?,
+                    channels = ?, duration = ?, title = ?, artist = ?, album = ?,
+                    album_artist = ?, genre = ?, date = ?, track_number = ?, track_total = ?,
+                    disc_number = ?, disc_total = ?, is_compilation = ?
+                WHERE id = ?
+                """, info.quickFingerprint, audio.format, audio.isLossless, audio.bitRate,
+                audio.sampleRate, audio.bitDepth, audio.channels, audio.duration, tags.title,
+                tags.artist, tags.album, tags.albumArtist, tags.genre, tags.date,
+                tags.trackNumber, tags.trackTotal, tags.discNumber, tags.discTotal,
+                tags.isCompilation, id)
+        }
+    }
+
+    func markMissing(_ ids: [Int64]) throws {
+        guard !ids.isEmpty else { return }
+        try db.transaction { try setMissing(ids) }
+    }
+
+    private func setMissing(_ ids: [Int64]) throws {
+        let now = Date().timeIntervalSince1970
+        for id in ids {
+            try db.run(
+                "UPDATE tracks SET missing_since = ? WHERE id = ? AND missing_since IS NULL", now,
+                id)
+        }
+    }
+
+    /// Unmarks files that came back unchanged.
+    func markPresent(_ ids: [Int64]) throws {
+        guard !ids.isEmpty else { return }
+        try db.transaction {
+            for id in ids {
+                try db.run("UPDATE tracks SET missing_since = NULL WHERE id = ?", id)
+            }
+        }
+    }
+
+    /// Keeps folder rules when a whole folder has moved to one new place (LIB-006, UI-014).
+    func moveFolderRules(_ moves: [FileMove]) throws {
+        let targets = Dictionary(grouping: moves) { parentFolder($0.from) }
+            .mapValues { Set($0.map { parentFolder($0.to) }) }
+        try db.transaction {
+            for (old, new) in targets where new.count == 1 && new.first! != old {
+                let remaining = try db.query(
+                    "SELECT 1 FROM tracks WHERE folder = ? AND missing_since IS NULL LIMIT 1", old
+                ) { $0.int(0) }
+                guard remaining.isEmpty else { continue }
+                try db.run(
+                    "UPDATE OR REPLACE folder_rule_folders SET folder = ? WHERE folder = ?",
+                    new.first!, old)
+            }
+        }
+    }
+
+    // MARK: - Grouping
+
+    func groupingInput() throws -> ([GroupingTrack], Set<String>, [FolderRule]) {
+        let corrections = try self.corrections()
+        let tracks = try db.query(
+            """
+            SELECT id, folder, path, album, album_artist, artist, is_compilation, track_number,
+                disc_number
+            FROM tracks WHERE missing_since IS NULL AND scan_error IS NULL ORDER BY path
+            """
+        ) { row in
+            var track = GroupingTrack(
+                id: row.int64(0), folder: row.string(1),
+                filename: (row.string(2) as NSString).lastPathComponent,
+                album: row.optionalString(3), albumArtist: row.optionalString(4),
+                artist: row.optionalString(5), isCompilation: row.bool(6),
+                trackNumber: row.optionalInt(7), discNumber: row.optionalInt(8))
+            for (field, value) in corrections[track.id] ?? [:] {
+                switch field {
+                case .album: track.album = value
+                case .albumArtist: track.albumArtist = value
+                case .artist: track.artist = value
+                case .trackNumber: track.trackNumber = value.flatMap { Int($0) }
+                case .discNumber: track.discNumber = value.flatMap { Int($0) }
+                case .title, .genre: break
+                }
+            }
+            return track
+        }
+        let roots = try db.query("SELECT path FROM roots") { $0.string(0) }
+        return (tracks, Set(roots), try rules())
+    }
+
+    /// Writes only what changed. An album keeps its ID as long as most of its tracks stay.
+    func apply(_ result: GroupingResult) throws {
+        struct Existing: Equatable {
+            var album: Int64?
+            var placement: TrackPlacement
+        }
+        struct Details: Equatable {
+            var title: String?, artist: String?
+            var flags: [Bool]
+        }
+        try db.transaction {
+            let tracks = Dictionary(
+                uniqueKeysWithValues: try db.query(
+                    "SELECT id, album_id, effective_disc, tagging_fidelity, fidelity_reason FROM tracks"
+                ) {
+                    (
+                        $0.int64(0),
+                        Existing(
+                            album: $0.optionalInt64(1),
+                            placement: TrackPlacement(
+                                disc: $0.optionalInt(2),
+                                fidelity: TaggingFidelity(rawValue: $0.string(3)) ?? .low,
+                                reason: $0.string(4)))
+                    )
+                })
+            let albums = Dictionary(
+                uniqueKeysWithValues: try db.query(
+                    "SELECT id, title, artist, is_compilation, is_inferred, is_single, has_number_clash FROM albums"
+                ) {
+                    (
+                        $0.int64(0),
+                        Details(
+                            title: $0.optionalString(1), artist: $0.optionalString(2),
+                            flags: [$0.bool(3), $0.bool(4), $0.bool(5), $0.bool(6)])
+                    )
+                })
+
+            var claimed: Set<Int64> = []
+            for album in result.albums.sorted(by: { $0.trackIDs.count > $1.trackIDs.count }) {
+                var votes: [Int64: Int] = [:]
+                for id in album.trackIDs {
+                    if let old = tracks[id]?.album { votes[old, default: 0] += 1 }
+                }
+                let kept = votes.filter { !claimed.contains($0.key) }
+                    .max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+                let details = Details(
+                    title: album.title, artist: album.artist,
+                    flags: [
+                        album.isCompilation, album.isInferred, album.isSingle,
+                        album.hasNumberClash,
+                    ])
+                let albumID: Int64
+                if let kept {
+                    albumID = kept
+                    if albums[kept] != details {
+                        try db.run(
+                            """
+                            UPDATE albums SET title = ?, artist = ?, is_compilation = ?,
+                                is_inferred = ?, is_single = ?, has_number_clash = ? WHERE id = ?
+                            """, details.title, details.artist, details.flags[0],
+                            details.flags[1], details.flags[2], details.flags[3], kept)
+                    }
+                } else {
+                    try db.run(
+                        """
+                        INSERT INTO albums (title, artist, is_compilation, is_inferred, is_single,
+                            has_number_clash) VALUES (?, ?, ?, ?, ?, ?)
+                        """, details.title, details.artist, details.flags[0], details.flags[1],
+                        details.flags[2], details.flags[3])
+                    albumID = db.lastInsertID
+                }
+                claimed.insert(albumID)
+                for id in album.trackIDs {
+                    guard let old = tracks[id], let placement = result.placements[id],
+                        old != Existing(album: albumID, placement: placement)
+                    else { continue }
+                    try db.run(
+                        """
+                        UPDATE tracks SET album_id = ?, effective_disc = ?, tagging_fidelity = ?,
+                            fidelity_reason = ? WHERE id = ?
+                        """, albumID, placement.disc, placement.fidelity.rawValue,
+                        placement.reason, id)
+                }
+            }
+            // Albums whose tracks are only missing are kept, so returning files find them.
+            let used = Set(
+                try db.query("SELECT DISTINCT album_id FROM tracks WHERE album_id IS NOT NULL") {
+                    $0.int64(0)
+                })
+            for id in Set(albums.keys).union(claimed).subtracting(used) {
+                try db.run("DELETE FROM albums WHERE id = ?", id)
+            }
+            if try suggestions() != result.suggestions {
+                try db.run("DELETE FROM suggestions")
+                for (index, suggestion) in result.suggestions.enumerated() {
+                    let json = String(decoding: try JSONEncoder().encode(suggestion), as: UTF8.self)
+                    try db.run("INSERT INTO suggestions VALUES (?, ?)", index, json)
+                }
+            }
+        }
+    }
+
+    func suggestions() throws -> [GroupingSuggestion] {
+        try db.query("SELECT json FROM suggestions ORDER BY position") {
+            try JSONDecoder().decode(GroupingSuggestion.self, from: Data($0.string(0).utf8))
+        }
+    }
+
+    // MARK: - User decisions
+
+    func addRule(_ rule: FolderRule) throws {
+        try db.transaction {
+            var key: String?
+            var includesUntagged = false
+            if case .title(let title, let untagged) = rule.scope {
+                (key, includesUntagged) = (title, untagged)
+            }
+            try db.run(
+                """
+                INSERT INTO folder_rules (kind, covers_all_tracks, title_key, includes_untagged)
+                VALUES (?, ?, ?, ?)
+                """, rule.kind.rawValue, rule.scope == .allTracks, key, includesUntagged)
+            let id = db.lastInsertID
+            for folder in rule.folders {
+                try db.run("INSERT INTO folder_rule_folders VALUES (?, ?)", id, folder)
+            }
+        }
+    }
+
+    func rules() throws -> [FolderRule] {
+        var folders: [Int64: Set<String>] = [:]
+        for (id, folder) in try db.query(
+            "SELECT rule_id, folder FROM folder_rule_folders", row: { ($0.int64(0), $0.string(1)) })
+        {
+            folders[id, default: []].insert(folder)
+        }
+        return try db.query(
+            "SELECT id, kind, covers_all_tracks, title_key, includes_untagged FROM folder_rules ORDER BY id"
+        ) { row -> FolderRule? in
+            guard let kind = FolderRule.Kind(rawValue: row.string(1)) else { return nil }
+            return FolderRule(
+                id: row.int64(0), kind: kind, folders: folders[row.int64(0)] ?? [],
+                scope: row.bool(2)
+                    ? .allTracks
+                    : .title(row.optionalString(3), includingUntagged: row.bool(4)))
+        }.compactMap { $0 }
+    }
+
+    /// Stores a correction beside the original value (LIB-005). A nil value means "unknown".
+    func setCorrection(_ track: Int64, _ field: CorrectableField, _ value: String?) throws {
+        try db.run(
+            """
+            INSERT INTO track_corrections VALUES (?, ?, ?)
+            ON CONFLICT DO UPDATE SET value = excluded.value
+            """, track, field.rawValue, value)
+    }
+
+    func removeCorrection(_ track: Int64, _ field: CorrectableField) throws {
+        try db.run(
+            "DELETE FROM track_corrections WHERE track_id = ? AND field = ?", track, field.rawValue)
+    }
+
+    private func corrections() throws -> [Int64: [CorrectableField: String?]] {
+        var result: [Int64: [CorrectableField: String?]] = [:]
+        for (id, field, value) in try db.query(
+            "SELECT track_id, field, value FROM track_corrections",
+            row: { ($0.int64(0), CorrectableField(rawValue: $0.string(1)), $0.optionalString(2)) })
+        {
+            if let field { result[id, default: [:]].updateValue(value, forKey: field) }
+        }
+        return result
+    }
+
+    // MARK: - Reading
+
+    private static let visible = "t.missing_since IS NULL AND t.scan_error IS NULL"
+
+    func albums(_ filter: LibraryFilter = LibraryFilter()) throws -> [LibraryAlbum] {
+        try db.query(
+            """
+            SELECT a.id, a.title, a.artist, a.is_compilation, a.is_inferred, a.is_single,
+                a.has_number_clash, count(*)
+            FROM albums a JOIN tracks t ON t.album_id = a.id
+            WHERE \(Self.visible) AND (NOT ?1 OR t.is_lossless) AND (NOT ?2 OR NOT a.is_single)
+            GROUP BY a.id
+            ORDER BY a.artist COLLATE NOCASE, a.title COLLATE NOCASE, a.id
+            """, filter.hidesLossy, filter.hidesSingles
+        ) {
+            LibraryAlbum(
+                id: $0.int64(0), title: $0.optionalString(1), artist: $0.optionalString(2),
+                isCompilation: $0.bool(3), isInferred: $0.bool(4), isSingle: $0.bool(5),
+                hasNumberClash: $0.bool(6), trackCount: $0.int(7))
+        }
+    }
+
+    func tracks(album: Int64? = nil, _ filter: LibraryFilter = LibraryFilter()) throws
+        -> [LibraryTrack]
+    {
+        let corrections = try self.corrections()
+        return try db.query(
+            """
+            SELECT t.id, t.path, t.title, t.artist, t.album, t.album_artist, t.genre,
+                t.track_number, t.effective_disc, t.format, t.is_lossless, t.bit_rate, t.duration,
+                t.album_id, t.tagging_fidelity, t.fidelity_reason, t.measurement_state
+            FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+            WHERE \(Self.visible) AND (?1 IS NULL OR t.album_id = ?1)
+                AND (NOT ?2 OR t.is_lossless) AND (NOT ?3 OR NOT a.is_single)
+            ORDER BY t.album_id, t.effective_disc, t.track_number, t.path
+            """, album, filter.hidesLossy, filter.hidesSingles
+        ) { row in
+            var track = LibraryTrack(
+                id: row.int64(0), path: row.string(1), title: row.optionalString(2),
+                artist: row.optionalString(3), album: row.optionalString(4),
+                albumArtist: row.optionalString(5), genre: row.optionalString(6),
+                trackNumber: row.optionalInt(7), disc: row.optionalInt(8),
+                format: row.optionalString(9), isLossless: row.bool(10),
+                bitRate: row.optionalInt(11), duration: row.optionalDouble(12),
+                albumID: row.optionalInt64(13),
+                taggingFidelity: TaggingFidelity(rawValue: row.string(14)) ?? .low,
+                fidelityReason: row.string(15), isMeasured: row.string(16) == "measured")
+            for (field, value) in corrections[track.id] ?? [:] {
+                switch field {
+                case .title: track.title = value
+                case .artist: track.artist = value
+                case .album: track.album = value
+                case .albumArtist: track.albumArtist = value
+                case .genre: track.genre = value
+                case .trackNumber: track.trackNumber = value.flatMap { Int($0) }
+                case .discNumber: break  // Already in effective_disc.
+                }
+            }
+            return track
+        }
+    }
+
+    func moves() throws -> [FileMove] {
+        try db.query("SELECT old_path, new_path FROM moves ORDER BY id") {
+            FileMove(from: $0.string(0), to: $0.string(1))
+        }
+    }
+
+    func snapshot() throws -> LibrarySnapshot {
+        var snapshot = LibrarySnapshot()
+        snapshot.roots = try roots()
+        func count(_ sql: String) throws -> Int { try db.query(sql) { $0.int(0) }.first ?? 0 }
+        snapshot.trackCount = try count("SELECT count(*) FROM tracks t WHERE \(Self.visible)")
+        for (isSingle, number) in try db.query(
+            """
+            SELECT is_single, count(*) FROM albums a WHERE EXISTS
+                (SELECT 1 FROM tracks t WHERE t.album_id = a.id AND \(Self.visible))
+            GROUP BY is_single
+            """, row: { ($0.bool(0), $0.int(1)) })
+        {
+            if isSingle { snapshot.singleCount = number } else { snapshot.albumCount = number }
+        }
+        let failed = "FROM tracks WHERE scan_error IS NOT NULL AND missing_since IS NULL"
+        snapshot.issueCount = try count("SELECT count(*) \(failed)")
+        snapshot.issues = try db.query(
+            "SELECT path, scan_error \(failed) ORDER BY path LIMIT 200"
+        ) { ScanIssue(path: $0.string(0), reason: $0.string(1)) }
+        snapshot.suggestions = try suggestions()
+        return snapshot
+    }
+}

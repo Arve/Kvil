@@ -15,6 +15,8 @@ Notarization is not covered yet (P9).
 
 With Command Line Tools, the linker may warn about missing search paths under `CommandLineTools/Developer`. These warnings are harmless.
 
+Command Line Tools lack the plugin for SwiftUI's `@State` macro. Use `@ViewState` instead (`Sources/MusicaUI/ViewState.swift`).
+
 ## Metal compiler setup
 Needed for compiling `.metal` files in P8, not for P1. Command Line Tools alone do not include the compiler. The Xcode GUI is not required (TECH-004), but Xcode must be installed.
 

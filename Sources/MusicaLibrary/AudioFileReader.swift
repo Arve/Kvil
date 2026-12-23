@@ -1,0 +1,225 @@
+import AVFoundation
+import AudioToolbox
+import CryptoKit
+import Foundation
+
+struct AudioTags: Equatable, Sendable {
+    var title: String?
+    var artist: String?
+    var album: String?
+    var albumArtist: String?
+    var genre: String?
+    var date: String?
+    var trackNumber: Int?
+    var trackTotal: Int?
+    var discNumber: Int?
+    var discTotal: Int?
+    var isCompilation = false
+}
+
+struct AudioProperties: Equatable, Sendable {
+    var format: String
+    var isLossless: Bool
+    var bitRate: Int?
+    var sampleRate: Double
+    var bitDepth: Int?
+    var channels: Int
+    var duration: Double?
+}
+
+struct AudioFileInfo: Equatable, Sendable {
+    var tags: AudioTags
+    var properties: AudioProperties
+    var quickFingerprint: String
+}
+
+struct AudioFileError: Error, CustomStringConvertible {
+    let description: String
+}
+
+/// Reads tags, audio properties and the quick fingerprint. Opens files read-only (LIB-004).
+enum AudioFileReader {
+    static let fileExtensions: Set<String> = [
+        "flac", "m4a", "mp3", "aac", "wav", "wave", "aif", "aiff", "aifc", "caf",
+    ]
+
+    static func read(_ path: String) async throws -> AudioFileInfo {
+        let (properties, fingerprint) = try readAudio(path)
+        return AudioFileInfo(
+            tags: try await readTags(path), properties: properties, quickFingerprint: fingerprint)
+    }
+
+    // MARK: - Audio data
+
+    private static func readAudio(_ path: String) throws -> (AudioProperties, String) {
+        var opened: AudioFileID?
+        let status = AudioFileOpenURL(
+            URL(fileURLWithPath: path) as CFURL, .readPermission, 0, &opened)
+        guard status == noErr, let file = opened else {
+            throw AudioFileError(description: "The file cannot be opened as audio (\(code(status))).")
+        }
+        defer { AudioFileClose(file) }
+
+        func property<T: BitwiseCopyable>(_ id: AudioFilePropertyID, _ initial: T) -> T? {
+            var value = initial
+            var size = UInt32(MemoryLayout<T>.size)
+            return AudioFileGetProperty(file, id, &size, &value) == noErr ? value : nil
+        }
+        guard
+            let format = property(kAudioFilePropertyDataFormat, AudioStreamBasicDescription()),
+            let byteCount = property(kAudioFilePropertyAudioDataByteCount, UInt64(0)),
+            byteCount > 0
+        else { throw AudioFileError(description: "The file contains no readable audio.") }
+
+        let depth = property(kAudioFilePropertySourceBitDepth, Int32(0)).map { abs(Int($0)) }
+        let properties = AudioProperties(
+            format: formatName(format.mFormatID),
+            isLossless: [kAudioFormatLinearPCM, kAudioFormatAppleLossless, kAudioFormatFLAC]
+                .contains(format.mFormatID),
+            bitRate: property(kAudioFilePropertyBitRate, UInt32(0)).map(Int.init),
+            sampleRate: format.mSampleRate,
+            bitDepth: depth == 0 ? nil : depth,
+            channels: Int(format.mChannelsPerFrame),
+            duration: property(kAudioFilePropertyEstimatedDuration, Double(0)))
+
+        // Section 9.2: format, length and samples from the start, middle and end.
+        var hash = SHA256()
+        let header =
+            "quick1|\(format.mFormatID)|\(format.mSampleRate)|\(format.mChannelsPerFrame)|\(byteCount)|"
+        hash.update(data: Data(header.utf8))
+        let sample = min(UInt64(16_384), byteCount)
+        var buffer = [UInt8](repeating: 0, count: Int(sample))
+        for start in [0, (byteCount - sample) / 2, byteCount - sample] {
+            var count = UInt32(sample)
+            let status = AudioFileReadBytes(file, false, Int64(start), &count, &buffer)
+            guard status == noErr || status == kAudioFileEndOfFileError else {
+                throw AudioFileError(
+                    description: "The audio data cannot be read (\(code(status))).")
+            }
+            hash.update(data: buffer.prefix(Int(count)))
+        }
+        let digest = hash.finalize().map { String(format: "%02x", $0) }.joined()
+        return (properties, digest)
+    }
+
+    private static func formatName(_ id: AudioFormatID) -> String {
+        switch id {
+        case kAudioFormatLinearPCM: "PCM"
+        case kAudioFormatAppleLossless: "ALAC"
+        case kAudioFormatFLAC: "FLAC"
+        case kAudioFormatMPEGLayer3: "MP3"
+        case kAudioFormatMPEG4AAC, kAudioFormatMPEG4AAC_HE, kAudioFormatMPEG4AAC_HE_V2: "AAC"
+        default: code(OSStatus(bitPattern: id))
+        }
+    }
+
+    private static func code(_ status: OSStatus) -> String {
+        let bytes = withUnsafeBytes(of: status.bigEndian, Array.init)
+        return bytes.allSatisfy { (32...126).contains($0) }
+            ? String(decoding: bytes, as: UTF8.self) : String(status)
+    }
+
+    // MARK: - Tags
+
+    private static func readTags(_ path: String) async throws -> AudioTags {
+        let items = try await AVURLAsset(url: URL(fileURLWithPath: path)).load(.metadata)
+        var tags = AudioTags()
+        for item in items {
+            guard let identifier = item.identifier?.rawValue,
+                let slash = identifier.firstIndex(of: "/")
+            else { continue }
+            let space = identifier[..<slash]
+            var key = String(identifier[identifier.index(after: slash)...])
+            key = (key.removingPercentEncoding ?? key).uppercased()
+            if space == "itsk", key.hasPrefix("%A9") { key = "©" + key.dropFirst(3) }
+            if space == "id3", key == "TXXX" {
+                let extra = try? await item.load(.extraAttributes)
+                key = "TXXX:" + ((extra?[.info] as? String)?.uppercased() ?? "")
+            }
+            guard let field = fields[key], let value = try? await item.load(.value) else {
+                continue
+            }
+            tags.set(field, value)
+        }
+        return tags
+    }
+
+    fileprivate enum Field {
+        case title, artist, album, albumArtist, genre, date
+        case track, trackTotal, disc, discTotal, compilation
+    }
+
+    private static let fields: [String: Field] = [
+        // Vorbis comments (FLAC) and RIFF info (WAV)
+        "TITLE": .title, "ARTIST": .artist, "ALBUM": .album, "GENRE": .genre, "DATE": .date,
+        "ALBUMARTIST": .albumArtist, "ALBUM ARTIST": .albumArtist, "TRACKNUMBER": .track,
+        "TRACKTOTAL": .trackTotal, "TOTALTRACKS": .trackTotal, "DISCNUMBER": .disc,
+        "DISCTOTAL": .discTotal, "TOTALDISCS": .discTotal, "COMPILATION": .compilation,
+        "INFO-TITLE": .title, "INFO-ARTIST": .artist, "INFO-ALBUM": .album,
+        "INFO-GENRE": .genre, "INFO-YEAR": .date, "INFO-RECORDED DATE": .date,
+        "INFO-TRACK NUMBER": .track,
+        // iTunes (M4A)
+        "©NAM": .title, "©ART": .artist, "©ALB": .album, "AART": .albumArtist, "©GEN": .genre,
+        "©DAY": .date, "TRKN": .track, "DISK": .disc, "CPIL": .compilation,
+        // ID3 (MP3, AIFF)
+        "TIT2": .title, "TPE1": .artist, "TALB": .album, "TPE2": .albumArtist, "TCON": .genre,
+        "TDRC": .date, "TYER": .date, "TRCK": .track, "TPOS": .disc, "TCMP": .compilation,
+        // AVFoundation reports the iTunes TCMP frame as a TXXX frame.
+        "TXXX:TCMP": .compilation, "TXXX:COMPILATION": .compilation, "TXXX:ALBUMARTIST": .albumArtist,
+        "TXXX:ALBUM ARTIST": .albumArtist, "TT2": .title, "TP1": .artist, "TAL": .album,
+        "TP2": .albumArtist, "TCO": .genre, "TYE": .date, "TRK": .track, "TPA": .disc,
+        "TCP": .compilation,
+    ]
+}
+
+extension AudioTags {
+    fileprivate mutating func set(
+        _ field: AudioFileReader.Field, _ value: any NSCopying & NSObjectProtocol
+    ) {
+        switch field {
+        case .title: title = title ?? text(value)
+        case .artist: artist = artist ?? text(value)
+        case .album: album = album ?? text(value)
+        case .albumArtist: albumArtist = albumArtist ?? text(value)
+        case .genre: genre = genre ?? text(value)
+        case .date: date = date ?? text(value)
+        case .track:
+            let pair = numbers(value)
+            trackNumber = trackNumber ?? pair.0
+            trackTotal = trackTotal ?? pair.1
+        case .disc:
+            let pair = numbers(value)
+            discNumber = discNumber ?? pair.0
+            discTotal = discTotal ?? pair.1
+        case .trackTotal: trackTotal = trackTotal ?? numbers(value).0
+        case .discTotal: discTotal = discTotal ?? numbers(value).0
+        case .compilation:
+            isCompilation = isCompilation || ["1", "true", "yes"].contains(text(value)?.lowercased())
+        }
+    }
+
+    /// Empty tags are unknown (META-004).
+    private func text(_ value: Any) -> String? {
+        let string = (value as? String) ?? (value as? NSNumber)?.stringValue
+        let trimmed = string?.trimmingCharacters(
+            in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\0")))
+        return trimmed?.isEmpty == false ? trimmed : nil
+    }
+
+    /// "3", "3/7", or the iTunes binary form. Zero means unknown.
+    private func numbers(_ value: Any) -> (Int?, Int?) {
+        let parts: [Int?]
+        if let data = value as? Data {
+            let bytes = [UInt8](data)
+            guard bytes.count >= 6 else { return (nil, nil) }
+            parts = [Int(bytes[2]) << 8 | Int(bytes[3]), Int(bytes[4]) << 8 | Int(bytes[5])]
+        } else {
+            parts = (text(value) ?? "").split(separator: "/", maxSplits: 1)
+                .map { Int($0.trimmingCharacters(in: .whitespaces)) }
+        }
+        func known(_ i: Int) -> Int? {
+            parts.indices.contains(i) ? parts[i].flatMap { $0 > 0 ? $0 : nil } : nil
+        }
+        return (known(0), known(1))
+    }
+}
