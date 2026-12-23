@@ -10,6 +10,7 @@ struct AudioTags: Equatable, Sendable {
     var albumArtist: String?
     var genre: String?
     var date: String?
+    var originalDate: String?
     var trackNumber: Int?
     var trackTotal: Int?
     var discNumber: Int?
@@ -39,6 +40,9 @@ struct AudioFileError: Error, CustomStringConvertible {
 
 /// Reads tags, audio properties and the quick fingerprint. Opens files read-only (LIB-004).
 enum AudioFileReader {
+    /// Raise this when more tags are read, so that the next scan reads known files again.
+    static let version = 2
+
     static let fileExtensions: Set<String> = [
         "flac", "m4a", "mp3", "aac", "wav", "wave", "aif", "aiff", "aifc", "caf",
     ]
@@ -145,7 +149,7 @@ enum AudioFileReader {
     }
 
     fileprivate enum Field {
-        case title, artist, album, albumArtist, genre, date
+        case title, artist, album, albumArtist, genre, date, originalDate, originalYear
         case numberedGenre, track, trackTotal, disc, discTotal, compilation
     }
 
@@ -170,6 +174,11 @@ enum AudioFileReader {
         "TXXX:ALBUM ARTIST": .albumArtist, "TT2": .title, "TP1": .artist, "TAL": .album,
         "TP2": .albumArtist, "TCO": .genre, "TYE": .date, "TRK": .track, "TPA": .disc,
         "TCP": .compilation,
+        // When the music first came out (META-017)
+        "ORIGINALDATE": .originalDate, "ORIGINALYEAR": .originalYear, "TDOR": .originalDate,
+        "TORY": .originalYear, "TOR": .originalYear, "TXXX:ORIGINALDATE": .originalDate,
+        "TXXX:ORIGINALYEAR": .originalYear, "COM.APPLE.ITUNES.ORIGINALDATE": .originalDate,
+        "COM.APPLE.ITUNES.ORIGINALYEAR": .originalYear,
     ]
 }
 
@@ -185,6 +194,8 @@ extension AudioTags {
         case .genre: genre = genre ?? text(value)
         case .numberedGenre: genre = genre ?? numberedGenre(value)
         case .date: date = date ?? text(value)
+        case .originalDate: originalDate = text(value) ?? originalDate
+        case .originalYear: originalDate = originalDate ?? text(value)
         case .track:
             let pair = numbers(value)
             trackNumber = trackNumber ?? pair.0

@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1, P2, P3 and P4 part A complete. One hardware check is left for later. P4 part B (file browser, album fixing, corrections) is being planned.
+**Status:** P1, P2, P3 and P4 part A complete. P4 part B (file browser, album fixing, corrections) is built and waits for manual checks. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -100,6 +100,25 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   8. Settings can force light or dark. Quitting on an album page and opening Musica again returns to it. Result (2026-12-23): pass.
 - **Added after the checks:** UI-031 to UI-033, and Recently Added in Home.
 - **Done after the checks:** Cmd-P removed, Cmd-Up and Cmd-Down change the volume, and Cmd with an arrow works in the search field again.
+
+### P4 part B — File browser, fixing albums and corrections
+- **Status:** built (2026-12-23), waiting for manual checks
+- **Requirements:** UI-011 to UI-018, UI-034 to UI-036, KEY-001 (file browser), META-002, META-017, META-018, LIB-005.
+- **Files:** `Sources/MusicaLibrary/`, `Sources/MusicaUI/`, `Tests/`
+- **Tests:** `Scripts/test.sh`, 167 pass (25 new). No existing test was changed.
+- **Decisions:** D-047 to D-049.
+- **Deviation from the plan:** a database migration and one reread of all known files were needed for the original year.
+- **Known limits:**
+  - An album that is playing or queued keeps its old names until it is played again.
+  - Joining folders with the same disc number mixes their tracks until the disc numbers are corrected.
+  - The compilation flag is changed by marking folders, not in Edit Info.
+- **Open question:** the test "A library from P3 is upgraded, and rereads only files that may hold an older genre tag" still passes, but its name no longer describes the whole upgrade.
+- **Manual checks:** `/Volumes/Music/Musica-tests/README.txt`, section 9.
+  1. The folder browser, and typing to find a folder. Result:
+  2. Correcting an album, and resetting it. Result:
+  3. Joining folders, and returning to automatic grouping. Result:
+  4. Clearing fields: which results are unexpected or unwanted (META-018)? Result:
+  5. Show in Finder opens the right place, for a track, an album and a folder. Result:
 
 ## Task reporting template
 For each task, record:

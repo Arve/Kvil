@@ -30,10 +30,12 @@ public struct LibraryAlbum: Identifiable, Equatable, Sendable {
     public var lastPlayed: Date?
     /// When the first of its tracks entered the library, so later retagging does not make it new.
     public var addedAt: Date? = nil
+    /// When the music first came out, if known apart from this release (META-017).
+    public var originalDate: String? = nil
 
-    public var year: String? {
-        date.flatMap { $0.prefix(4).count == 4 && Int($0.prefix(4)) != nil ? String($0.prefix(4)) : nil }
-    }
+    /// The year of this release, as tagged.
+    public var year: String? { date.flatMap(yearPart) }
+    public var originalYear: String? { originalDate.flatMap(yearPart) }
 }
 
 public struct LibraryTrack: Identifiable, Equatable, Sendable {
@@ -137,7 +139,83 @@ public struct LibrarySnapshot: Equatable, Sendable {
 }
 
 public enum CorrectableField: String, CaseIterable, Sendable {
-    case title, artist, album, albumArtist, genre, trackNumber, discNumber
+    case title, artist, album, albumArtist, genre, releaseYear, originalYear, trackNumber, discNumber
+
+    /// Whether the field can hold this text. Empty text means unknown and is always allowed.
+    public func accepts(_ text: String) -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return true }
+        let isNumber = text.allSatisfy { $0.isASCII && $0.isNumber }
+        return switch self {
+        case .releaseYear, .originalYear: isNumber && text.count == 4
+        case .trackNumber, .discNumber: isNumber && text.count <= 4 && Int(text)! > 0
+        default: true
+        }
+    }
+}
+
+/// A change to one field of a track (META-002, META-018).
+public enum Correction: Equatable, Sendable {
+    case value(String)
+    /// Hides the tag without putting anything in its place.
+    case unknown
+    /// Back to the tag.
+    case original
+}
+
+/// What the tags of a track say, and the user's corrections beside them (LIB-005).
+public struct TrackDetails: Identifiable, Equatable, Sendable {
+    public var id: Int64
+    public var path: String
+    public var tags: [CorrectableField: String]
+    /// A nil value marks the field as unknown.
+    public var corrections: [CorrectableField: String?]
+
+    public init(
+        id: Int64, path: String, tags: [CorrectableField: String],
+        corrections: [CorrectableField: String?] = [:]
+    ) {
+        self.id = id
+        self.path = path
+        self.tags = tags
+        self.corrections = corrections
+    }
+
+    public func value(_ field: CorrectableField) -> String? { corrections[field] ?? tags[field] }
+}
+
+/// A folder that directly holds tracks (UI-011).
+public struct LibraryFolder: Equatable, Sendable {
+    public var path: String
+    public var trackCount: Int
+    /// Titles of the albums its tracks belong to.
+    public var albums: [String]
+    public var mark: FolderMark?
+
+    public init(path: String, trackCount: Int, albums: [String] = [], mark: FolderMark? = nil) {
+        self.path = path
+        self.trackCount = trackCount
+        self.albums = albums
+        self.mark = mark
+    }
+}
+
+/// How the user decided a folder is grouped (UI-012).
+public struct FolderMark: Equatable, Sendable {
+    public var kind: FolderRule.Kind
+    /// Every folder the same decision covers.
+    public var folders: Set<String>
+
+    public init(kind: FolderRule.Kind, folders: Set<String>) {
+        self.kind = kind
+        self.folders = folders
+    }
+}
+
+/// The year at the start of a date such as "1997-05-01".
+func yearPart(_ date: String) -> String? {
+    let year = date.prefix(4)
+    return year.count == 4 && year.allSatisfy { $0.isASCII && $0.isNumber } ? String(year) : nil
 }
 
 struct FileStamp: Equatable, Sendable {
@@ -150,6 +228,8 @@ struct KnownFile: Sendable {
     var stamp: FileStamp
     var isMissing: Bool
     var hasError: Bool
+    /// Read by a version of Musica that knew fewer tags.
+    var isOutdated = false
 }
 
 struct ScannedFile: Sendable {

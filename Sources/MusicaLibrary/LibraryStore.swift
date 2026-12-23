@@ -104,6 +104,12 @@ actor LibraryStore {
             (SELECT 1 FROM tracks WHERE genre IS NULL AND format IN ('ALAC', 'AAC'));
         UPDATE tracks SET modified = 0 WHERE genre IS NULL AND format IN ('ALAC', 'AAC');
         """,
+        // P4 part B. One scan rereads files that an older version of the tag reader has read.
+        """
+        ALTER TABLE tracks ADD COLUMN original_date TEXT;
+        ALTER TABLE tracks ADD COLUMN tag_reader INTEGER NOT NULL DEFAULT 1;
+        UPDATE roots SET scan_pending = 1;
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -187,7 +193,8 @@ actor LibraryStore {
         let (low, high) = Self.range(under: folder)
         let rows = try db.query(
             """
-            SELECT path, id, size, modified, missing_since IS NOT NULL, scan_error IS NOT NULL
+            SELECT path, id, size, modified, missing_since IS NOT NULL, scan_error IS NOT NULL,
+                tag_reader < \(AudioFileReader.version)
             FROM tracks WHERE path >= ? AND path < ?
             """, low, high
         ) {
@@ -195,7 +202,7 @@ actor LibraryStore {
                 $0.string(0),
                 KnownFile(
                     id: $0.int64(1), stamp: FileStamp(size: $0.int64(2), modified: $0.double(3)),
-                    isMissing: $0.bool(4), hasError: $0.bool(5))
+                    isMissing: $0.bool(4), hasError: $0.bool(5), isOutdated: $0.bool(6))
             )
         }
         return Dictionary(rows, uniquingKeysWith: { first, _ in first })
@@ -265,13 +272,14 @@ actor LibraryStore {
                     format = ?, is_lossless = ?, bit_rate = ?, sample_rate = ?, bit_depth = ?,
                     channels = ?, duration = ?, title = ?, artist = ?, album = ?,
                     album_artist = ?, genre = ?, date = ?, track_number = ?, track_total = ?,
-                    disc_number = ?, disc_total = ?, is_compilation = ?
+                    disc_number = ?, disc_total = ?, is_compilation = ?, original_date = ?,
+                    tag_reader = \(AudioFileReader.version)
                 WHERE id = ?
                 """, info.quickFingerprint, audio.format, audio.isLossless, audio.bitRate,
                 audio.sampleRate, audio.bitDepth, audio.channels, audio.duration, tags.title,
                 tags.artist, tags.album, tags.albumArtist, tags.genre, tags.date,
                 tags.trackNumber, tags.trackTotal, tags.discNumber, tags.discTotal,
-                tags.isCompilation, id)
+                tags.isCompilation, tags.originalDate, id)
         }
     }
 
@@ -340,7 +348,7 @@ actor LibraryStore {
                 case .artist: track.artist = value
                 case .trackNumber: track.trackNumber = value.flatMap { Int($0) }
                 case .discNumber: track.discNumber = value.flatMap { Int($0) }
-                case .title, .genre: break
+                case .title, .genre, .releaseYear, .originalYear: break
                 }
             }
             return track
@@ -506,18 +514,82 @@ actor LibraryStore {
         }.compactMap { $0 }
     }
 
-    /// Stores a correction beside the original value (LIB-005). A nil value means "unknown".
-    func setCorrection(_ track: Int64, _ field: CorrectableField, _ value: String?) throws {
-        try db.run(
-            """
-            INSERT INTO track_corrections VALUES (?, ?, ?)
-            ON CONFLICT DO UPDATE SET value = excluded.value
-            """, track, field.rawValue, value)
+    /// Forgets every decision about these folders, so that the tags decide again. The other folders
+    /// of a shared decision keep it. Rejected suggestions may be asked again.
+    func removeRules(of folders: Set<String>) throws {
+        try db.transaction {
+            for rule in try rules() where !rule.folders.isDisjoint(with: folders) {
+                let isRejection = rule.kind == .rejectedMerge || rule.kind == .rejectedCompilation
+                if isRejection || rule.folders.isSubset(of: folders) {
+                    try db.run("DELETE FROM folder_rules WHERE id = ?", rule.id)
+                    continue
+                }
+                for folder in rule.folders.intersection(folders) {
+                    try db.run(
+                        "DELETE FROM folder_rule_folders WHERE rule_id = ? AND folder = ?", rule.id,
+                        folder)
+                }
+            }
+        }
     }
 
-    func removeCorrection(_ track: Int64, _ field: CorrectableField) throws {
-        try db.run(
-            "DELETE FROM track_corrections WHERE track_id = ? AND field = ?", track, field.rawValue)
+    /// Stores corrections beside the original values (LIB-005), all or none.
+    func correct(_ tracks: [Int64], _ changes: [CorrectableField: Correction]) throws {
+        try db.transaction {
+            for track in try details(tracks) {
+                for (field, change) in changes {
+                    let value: String?
+                    switch change {
+                    case .value(let text):
+                        guard field.accepts(text) else {
+                            throw DatabaseError(description: "“\(text)” cannot be used here.")
+                        }
+                        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        value = text.isEmpty ? nil : text
+                    case .unknown: value = nil
+                    case .original: value = track.tags[field]
+                    }
+                    // What the tag already says is not a correction.
+                    if value == track.tags[field] {
+                        try db.run(
+                            "DELETE FROM track_corrections WHERE track_id = ? AND field = ?",
+                            track.id, field.rawValue)
+                    } else {
+                        try db.run(
+                            """
+                            INSERT INTO track_corrections VALUES (?, ?, ?)
+                            ON CONFLICT DO UPDATE SET value = excluded.value
+                            """, track.id, field.rawValue, value)
+                    }
+                }
+            }
+        }
+    }
+
+    func details(_ tracks: [Int64]) throws -> [TrackDetails] {
+        let corrections = try self.corrections()
+        return try tracks.compactMap { id in
+            try db.query(
+                """
+                SELECT path, title, artist, album, album_artist, genre, date, original_date,
+                    track_number, disc_number
+                FROM tracks WHERE id = ?
+                """, id
+            ) { row in
+                var tags: [CorrectableField: String] = [:]
+                tags[.title] = row.optionalString(1)
+                tags[.artist] = row.optionalString(2)
+                tags[.album] = row.optionalString(3)
+                tags[.albumArtist] = row.optionalString(4)
+                tags[.genre] = row.optionalString(5)
+                tags[.releaseYear] = row.optionalString(6).flatMap(yearPart)
+                tags[.originalYear] = row.optionalString(7).flatMap(yearPart)
+                tags[.trackNumber] = row.optionalInt(8).map(String.init)
+                tags[.discNumber] = row.optionalInt(9).map(String.init)
+                return TrackDetails(
+                    id: id, path: row.string(0), tags: tags, corrections: corrections[id] ?? [:])
+            }.first
+        }
     }
 
     private func corrections() throws -> [Int64: [CorrectableField: String?]] {
@@ -557,9 +629,13 @@ actor LibraryStore {
         return try db.query(
             """
             SELECT a.id, a.title, a.artist, a.is_compilation, a.is_inferred, a.is_single,
-                a.has_number_clash, count(*), min(t.date),
-                EXISTS (SELECT 1 FROM favorites f WHERE f.album_id = a.id), min(t.added_at)
+                a.has_number_clash, count(*),
+                min(CASE WHEN r.track_id IS NULL THEN t.date ELSE r.value END),
+                EXISTS (SELECT 1 FROM favorites f WHERE f.album_id = a.id), min(t.added_at),
+                min(CASE WHEN o.track_id IS NULL THEN t.original_date ELSE o.value END)
             FROM albums a JOIN tracks t ON t.album_id = a.id
+                LEFT JOIN track_corrections r ON r.track_id = t.id AND r.field = 'releaseYear'
+                LEFT JOIN track_corrections o ON o.track_id = t.id AND o.field = 'originalYear'
             WHERE \(Self.visible) AND (NOT ?1 OR t.is_lossless) AND (NOT ?2 OR NOT a.is_single)
             GROUP BY a.id
             ORDER BY a.artist COLLATE NOCASE, a.title COLLATE NOCASE, a.id
@@ -571,24 +647,61 @@ actor LibraryStore {
                 hasNumberClash: $0.bool(6), trackCount: $0.int(7),
                 genres: (genres[$0.int64(0)] ?? []).sorted(), date: $0.optionalString(8),
                 isFavorite: $0.bool(9), lastPlayed: played[$0.int64(0)],
-                addedAt: Date(timeIntervalSince1970: $0.double(10)))
+                addedAt: Date(timeIntervalSince1970: $0.double(10)),
+                originalDate: $0.optionalString(11))
         }
     }
 
-    func tracks(album: Int64? = nil, _ filter: LibraryFilter = LibraryFilter()) throws
-        -> [LibraryTrack]
-    {
+    /// Folders that directly hold tracks, by path.
+    func folders() throws -> [LibraryFolder] {
+        var folders: [LibraryFolder] = []
+        for (path, title, count) in try db.query(
+            """
+            SELECT t.folder, a.title, count(*) FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+            WHERE \(Self.visible) GROUP BY t.folder, t.album_id ORDER BY t.folder, a.title
+            """, row: { ($0.string(0), $0.optionalString(1), $0.int(2)) })
+        {
+            if folders.last?.path != path {
+                folders.append(LibraryFolder(path: path, trackCount: 0))
+            }
+            folders[folders.count - 1].trackCount += count
+            if let title { folders[folders.count - 1].albums.append(title) }
+        }
+        // The newest decision about a folder counts, as in `AlbumGrouper`.
+        var decisions: [String: FolderRule] = [:]
+        for rule in try rules() {
+            guard [.sameAlbum, .separate, .compilation].contains(rule.kind) else { continue }
+            for folder in rule.folders { decisions[folder] = rule }
+        }
+        for index in folders.indices {
+            guard let rule = decisions[folders[index].path] else { continue }
+            folders[index].mark = FolderMark(
+                kind: rule.kind, folders: rule.folders.filter { decisions[$0]?.id == rule.id })
+        }
+        return folders
+    }
+
+    func tracks(
+        album: Int64? = nil, folders: Set<String>? = nil, _ filter: LibraryFilter = LibraryFilter()
+    ) throws -> [LibraryTrack] {
         let corrections = try self.corrections()
+        let folders = try folders.map {
+            String(decoding: try JSONEncoder().encode($0.sorted()), as: UTF8.self)
+        }
         return try db.query(
             """
             SELECT t.id, t.path, t.title, t.artist, t.album, t.album_artist, t.genre,
                 t.track_number, t.effective_disc, t.format, t.is_lossless, t.bit_rate, t.duration,
                 t.album_id, t.tagging_fidelity, t.fidelity_reason, t.measurement_state
             FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+                LEFT JOIN track_corrections n ON n.track_id = t.id AND n.field = 'trackNumber'
             WHERE \(Self.visible) AND (?1 IS NULL OR t.album_id = ?1)
                 AND (NOT ?2 OR t.is_lossless) AND (NOT ?3 OR NOT a.is_single)
-            ORDER BY t.album_id, t.effective_disc, t.track_number, t.path
-            """, album, filter.hidesLossy, filter.hidesSingles
+                AND (?4 IS NULL OR t.folder IN (SELECT value FROM json_each(?4)))
+            ORDER BY t.album_id, t.effective_disc,
+                CASE WHEN n.track_id IS NULL THEN t.track_number ELSE CAST(n.value AS INTEGER) END,
+                t.path
+            """, album, filter.hidesLossy, filter.hidesSingles, folders
         ) { row in
             var track = LibraryTrack(
                 id: row.int64(0), path: row.string(1), title: row.optionalString(2),
@@ -609,6 +722,7 @@ actor LibraryStore {
                 case .genre: track.genre = value
                 case .trackNumber: track.trackNumber = value.flatMap { Int($0) }
                 case .discNumber: break  // Already in effective_disc.
+                case .releaseYear, .originalYear: break  // Shown for the album.
                 }
             }
             return track

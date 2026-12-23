@@ -36,6 +36,8 @@ public final class AppSession {
     @ObservationIgnored private weak var window: NSWindow?
     @ObservationIgnored private var keyMonitor: Any?
     private(set) var isFullScreen = false
+    /// The open Edit Info sheet.
+    var editor: InfoEditor?
     /// AUD-012. On by default, and kept between launches.
     var keepsDisplayAwake: Bool {
         didSet { defaults?.set(!keepsDisplayAwake, forKey: Key.letsDisplaySleep) }
@@ -112,7 +114,12 @@ public final class AppSession {
 
     /// PLAY-003: playing from anywhere switches to the album.
     func play(_ album: LibraryAlbum, from track: Int64? = nil, opensAlbum: Bool = true) async {
-        let playable = PlaybackText.playable(album, await model.tracks(album), picked: track)
+        var tracks = await model.tracks(album)
+        // The file browser also shows tracks that the filters hide.
+        if let track, !tracks.contains(where: { $0.id == track }) {
+            tracks = await model.allTracks(album.id)
+        }
+        let playable = PlaybackText.playable(album, tracks, picked: track)
         guard !playable.tracks.isEmpty else { return }
         player.play(playable, at: playable.tracks.firstIndex { $0.id == track } ?? 0)
         if opensAlbum { browser.showAlbum(album.id) }
@@ -120,6 +127,41 @@ public final class AppSession {
 
     func addToQueue(_ album: LibraryAlbum) async {
         player.addToQueue(PlaybackText.playable(album, await model.tracks(album)))
+    }
+
+    // MARK: - Organising
+
+    func editInfo(_ tracks: [Int64]) async {
+        editor = InfoEditor(await model.details(tracks))
+    }
+
+    func editInfo(_ album: LibraryAlbum) async {
+        await editInfo(await model.allTracks(album.id).map(\.id))
+    }
+
+    func saveEditor() {
+        guard let editor, editor.canSave else { return }
+        model.correct(editor.tracks, editor.changes)
+        self.editor = nil
+    }
+
+    /// Asks first if folders below the selected ones are included.
+    func group(_ folders: Set<String>, as kind: FolderRule.Kind?) {
+        guard let request = GroupingRequest(kind, folders, in: browser.tree) else { return }
+        if request.included.isEmpty {
+            model.group(request)
+        } else {
+            browser.groupingRequest = request
+        }
+    }
+
+    func showFolder(of tracks: [LibraryTrack]) {
+        browser.showFolders(Set(tracks.map { ($0.path as NSString).deletingLastPathComponent }))
+    }
+
+    /// UI-015
+    func showInFinder(_ paths: [String]) {
+        NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0) })
     }
 
     /// Opens what was found and remembers the choice (SRCH-002, SRCH-004).

@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.10.0  
+**Version:** 0.11.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -84,6 +84,8 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 
 | META-015 | Tracks without an album tag MUST be grouped into an inferred album when their folder indicates one, as defined in 5.2.2. |
 | META-016 | The database MUST record the tagging fidelity of each track (`tagged`, `inferred` or `low`) with the reason. |
+| META-017 | The original release year and the year of this release MUST be kept apart. Both are read from tags where present and can be corrected. If only one is known, it is shown as it is. A reissue shows both. |
+| META-018 | Clearing a field MUST mark it as unknown: the tag is hidden, and nothing is put in its place. Rules that work without a tag, such as inferred albums (5.2.2), then apply. Each field MUST show its original tag and be able to return to it. *On trial, see D-048.* |
 
 #### 5.2.1 Multi-disc grouping
 
@@ -500,6 +502,9 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-031 | Preferences MUST offer light and dark appearance regardless of the system setting. The system setting is the default. Now Playing is always dark (UI-026). |
 | UI-032 | An album counts as added when its first track entered the library. |
 | UI-033 | The application MUST open at the section and page it was left at, and on Home the first time. The queue and Now Playing are not restored (QUE-003). |
+| UI-034 | Overriding a folder's grouping MUST include the folders with music below it at that moment. The application MUST name these and ask before applying. |
+| UI-035 | Automatic grouping MUST undo the user's decisions about the chosen folders. Other folders of a shared decision keep it, and rejected suggestions may be asked again. |
+| UI-036 | Track and album menus MUST offer Edit Info, for one track, several tracks or a whole album. Album menus MUST lead to the album's folders in the file browser. |
 | UI-019 | Favorites apply to albums only and MUST be available from the media browser. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |

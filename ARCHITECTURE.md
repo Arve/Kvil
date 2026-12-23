@@ -53,6 +53,8 @@ Grouping always runs over the whole library, but only differences are written. A
 - `MediaCenter`: macOS media keys and Control Center, faked in tests. The position is sent only when it jumps; macOS moves the slider in between. When seeking is off, the position is still sent but the seek command is disabled.
 - `CoverBackdrop`: the playing album's cover, blurred once at a small size and scaled up, behind Now Playing.
 - `PlaybackBar`: one per page, as a bottom inset. A single bar over the navigation stack ends up behind opened pages.
+- `FolderTree`: the file browser's folders, built from the library and never from the disk.
+- `InfoEditor`: the state of the Edit Info sheet. Only fields the user changed are saved.
 - `Browser.Place`: the section and pages, saved at every change and restored at launch.
 
 ## Playback module

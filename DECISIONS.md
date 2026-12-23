@@ -212,3 +212,19 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-23)
 - **Decision:** Cmd-Left and Cmd-Right skip tracks, because seeking from the keyboard is not important. Volume changes need Cmd, so they are always deliberate. No repeat. The album page, bottom bar and Home follow Apple Music's content area; the sidebar follows this specification. With seeking off, the position is shown but cannot be changed. Home includes recently added albums, and Musica reopens where it was left.
 - **Requirements:** KEY-002, KEY-005, PLAY-001, PLAY-007, UI-026 to UI-033
+
+## D-047 — Original year and release year are separate
+- **Status:** Accepted (2026-12-23)
+- **Decision:** Both years come from tags (`ORIGINALDATE`, `ORIGINALYEAR` and their ID3 and iTunes forms) or from the user. No online lookup; a lookup such as Discogs needs consent and its own decision (META-007). Known files are read once more to find the original year.
+- **Rationale:** 24 of 267 folders sampled in the user's library already have it, from MusicBrainz tags.
+- **Requirements:** META-017
+
+## D-048 — A cleared field is unknown
+- **Status:** On trial (2026-12-23); the user wants to explore the consequences while testing
+- **Decision:** Clearing hides the tag instead of restoring it. Restoring is a separate command.
+- **Requirements:** META-018
+
+## D-049 — File browser choices
+- **Status:** Accepted (2026-12-23)
+- **Decision:** The browser shows folders with music known to the library, read from the database, so it works offline. The filters for lossy music and singles do not apply to its tracks. A nested root is shown only as its own top-level entry. Grouping decisions include subfolders after asking.
+- **Requirements:** UI-011, UI-016 to UI-018, UI-034 to UI-036

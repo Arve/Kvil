@@ -24,4 +24,7 @@ Key invariants:
 - Schema 2 makes one scan reread ALAC and AAC files without a genre, to pick up the older iTunes `gnre` tag.
 - Scaled covers are cached in `~/Library/Caches/Musica/Covers`; chosen covers are in `~/Library/Application Support/Musica/Covers`. "No cover" is remembered too, until the files change or the album is opened.
 - Opening an album on a network folder checks that folder for changes, at most every five minutes (LIB-008).
+- Schema 3 records which version of the tag reader last read each file. Raise `AudioFileReader.version` when more tags are read, and the next scan rereads older files once.
+- A correction equal to the tag is not stored. A batch of corrections is applied completely or not at all, with one regrouping.
+- Folder rules match exact folders. The UI adds the subfolders before making a rule, so folders added later are not covered.
 - Favorites and chosen covers follow an album when it is merged into another.

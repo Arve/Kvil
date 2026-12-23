@@ -19,6 +19,7 @@ public struct RootView: View {
             ) { result in
                 if case .success(let urls) = result { model.addFolders(urls) }
             }
+            .sheet(item: Bindable(session).editor) { InfoEditorView(editor: $0, session: session) }
             .task { await model.start() }
     }
 
@@ -97,7 +98,7 @@ private struct BrowserView: View {
                     empty: "Albums appear here once a track has played to its end")
             case .favorites:
                 grid(albums.favorites, empty: "Add an album to Favorites to see it here")
-            case .folders: LibraryStatusView(model: session.model, addFolders: addFolders)
+            case .folders: FolderBrowserView(session: session, addFolders: addFolders)
             case nil: ContentUnavailableView("Choose a section", systemImage: "opticaldisc")
             }
         }

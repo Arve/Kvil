@@ -11,6 +11,8 @@ public final class LibraryModel {
     public private(set) var openError: String?
     /// False until the first state arrives, so an empty library is not shown by mistake.
     public private(set) var isLoaded = false
+    /// Grows whenever the library may have changed, also when the counts stay the same.
+    private(set) var revision = 0
 
     /// LIB-010, LIB-011. Kept between launches.
     var filter: LibraryFilter {
@@ -61,6 +63,7 @@ public final class LibraryModel {
                     // Albums first, so a finished scan is never shown without its albums.
                     await self?.reloadAlbums()
                     self?.snapshot = snapshot
+                    self?.revision += 1
                     self?.isLoaded = true
                 }
             }
@@ -73,6 +76,63 @@ public final class LibraryModel {
 
     func tracks(_ album: LibraryAlbum) async -> [LibraryTrack] {
         (try? await library?.tracks(album: album.id, filter)) ?? []
+    }
+
+    /// Every track of the album, also those that the filters hide.
+    func allTracks(_ album: Int64) async -> [LibraryTrack] {
+        (try? await library?.tracks(album: album)) ?? []
+    }
+
+    /// Also finds albums that the filters hide.
+    func album(_ id: Int64) async -> LibraryAlbum? {
+        try? await library?.albums().first { $0.id == id }
+    }
+
+    // MARK: - Folders and corrections
+
+    /// False while the drive or share that holds the file is unavailable (UI-018).
+    func isAvailable(_ path: String) -> Bool {
+        !snapshot.roots.contains {
+            !$0.isOnline && (path == $0.path || path.hasPrefix($0.path + "/"))
+        }
+    }
+
+    /// Nil if the folders cannot be read now.
+    func folderTree() async -> FolderTree? {
+        guard let library, let folders = try? await library.folders() else { return nil }
+        return await Self.tree(snapshot.roots, folders)
+    }
+
+    @concurrent
+    private static func tree(_ roots: [LibraryRoot], _ folders: [LibraryFolder]) async -> FolderTree {
+        FolderTree(roots: roots, folders: folders)
+    }
+
+    /// Tracks directly in the folders with their albums. The filters do not apply here, because
+    /// the browser shows what is in a folder.
+    func contents(_ folders: Set<String>) async -> [FolderAlbum] {
+        guard let library, let tracks = try? await library.tracks(folders: folders),
+            let albums = try? await library.albums()
+        else { return [] }
+        return FolderAlbum.group(tracks, albums)
+    }
+
+    func details(_ tracks: [Int64]) async -> [TrackDetails] {
+        (try? await library?.details(tracks)) ?? []
+    }
+
+    func correct(_ tracks: [Int64], _ changes: [CorrectableField: Correction]) {
+        change { await $0.correct(tracks, changes) }
+    }
+
+    func group(_ request: GroupingRequest) {
+        change { library in
+            if let kind = request.kind {
+                await library.overrideGrouping(of: request.folders, as: kind)
+            } else {
+                await library.resetGrouping(of: request.folders)
+            }
+        }
     }
 
     private func reloadAlbums() async {
@@ -207,5 +267,35 @@ public final class LibraryModel {
                 }
             }
         }
+    }
+}
+
+/// The tracks of one album that are in the shown folders.
+struct FolderAlbum: Identifiable, Equatable, Sendable {
+    /// Nil for tracks that belong to no album.
+    var album: LibraryAlbum?
+    var tracks: [LibraryTrack]
+    var id: Int64 { album?.id ?? -1 }
+
+    static func group(_ tracks: [LibraryTrack], _ albums: [LibraryAlbum]) -> [FolderAlbum] {
+        let byID = Dictionary(albums.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var result: [FolderAlbum] = []
+        var loose: [LibraryTrack] = []
+        for track in tracks {
+            guard let album = track.albumID.flatMap({ byID[$0] }), album.title != nil else {
+                loose.append(track)
+                continue
+            }
+            if result.last?.album?.id != album.id {
+                result.append(FolderAlbum(album: album, tracks: []))
+            }
+            result[result.count - 1].tracks.append(track)
+        }
+        result.sort {
+            PlaybackText.title($0.album!).localizedStandardCompare(PlaybackText.title($1.album!))
+                == .orderedAscending
+        }
+        loose.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        return loose.isEmpty ? result : result + [FolderAlbum(album: nil, tracks: loose)]
     }
 }
