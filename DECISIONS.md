@@ -122,3 +122,21 @@ Record settled product and technical decisions here. Each decision should have a
 ## D-028 — Double-click starts an album at that track; partial album gain is flagged; agents wait for approval
 - **Status:** Accepted (2026-12-22)
 - **Requirements:** PLAY-004, NORM-018, AGENTS.md
+
+## D-029 — The application is named Musica
+- **Status:** Accepted (2026-12-23)
+- **Requirements:** TECH-010
+
+## D-030 — App Sandbox is off
+- **Status:** Accepted (2026-12-23)
+- **Rationale:** The app needs user-chosen music folders, sidecar writes beside audio files and a local network server.
+- **Requirements:** TECH-011, LIB-001, WIIM-001, section 9.2
+
+## D-031 — Real hardware is tested by a human, never by automated tests
+- **Status:** Accepted (2026-12-23)
+- **Requirements:** TEST-001, TEST-002
+
+## D-032 — WiiM integration uses community-provided APIs
+- **Status:** Accepted (2026-12-23). The choice of API source, and how it divides work with UPnP, is open until P6.
+- **Decision:** Use community-provided WiiM APIs. UPnP requirements WIIM-001 and WIIM-002 still stand. Libraries need separate approval.
+- **Requirements:** WIIM-017

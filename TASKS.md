@@ -4,7 +4,7 @@
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
-- [ ] P1 — macOS app shell, build/sign scripts and test harness.
+- [ ] P1 — macOS app shell, build/sign scripts and test harness. (Planned; awaiting approval to implement.)
 - [ ] P2 — Library scanning, metadata and database.
 - [ ] P3 — Audio decoding, local playback and gapless playback.
 - [ ] P4 — Browse UI, file browser (UI-011–UI-018), Now Playing and macOS media controls.

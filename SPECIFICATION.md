@@ -1,14 +1,14 @@
-# Local Music Player — Product and Technical Specification
+# Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.3.0  
+**Version:** 0.4.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
 
 ## 1. Purpose
 
-Build a local-first macOS music player designed primarily for focused, uninterrupted listening. The product should favour deliberate album listening over playlists, random queues and algorithmically generated continuous playback. These features are not necessarily prohibited, but must not dominate the interface.
+Build Musica, a local-first macOS music player designed primarily for focused, uninterrupted listening. The product should favour deliberate album listening over playlists, random queues and algorithmically generated continuous playback. These features are not necessarily prohibited, but must not dominate the interface.
 
 The application must work without cloud services, external AI, telemetry or an account.
 
@@ -49,6 +49,8 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | TECH-007 | A shell script MUST build and sign the application. |
 | TECH-008 | Ad-hoc signing MUST be supported for local development. |
 | TECH-009 | Modules SHOULD separate library, playback, outputs, networking, recommendations, UI and rendering. |
+| TECH-010 | The application MUST be named Musica. |
+| TECH-011 | App Sandbox MUST be disabled. |
 
 ## 5. Library management
 
@@ -177,6 +179,7 @@ Initial explicit targets: WiiM Ultra and WiiM Amp Ultra.
 | WIIM-012 | Renderer volume MUST be polled during playback to detect external changes. |
 | WIIM-013 | Per-device maximum volume limits MUST be configurable. |
 | WIIM-014 | WiiM control MUST NOT change system-wide volume. |
+| WIIM-017 | WiiM integration MUST use community-provided WiiM APIs. This does not remove WIIM-001 or WIIM-002, and any third-party library still needs approval (TECH-005). |
 | WIIM-020 | The application MUST NOT apply its own normalization gain to audio sent to WiiM. |
 | WIIM-021 | R128 and ReplayGain information SHOULD be retained for possible future renderer support. |
 | WIIM-022 | The application MUST NOT assume WiiM currently supports custom R128 or ReplayGain metadata. |
@@ -400,6 +403,8 @@ A password/PIN prompt alone does not encrypt a database. Encryption and key mana
 - The project MUST be buildable from shell.
 - Build scripts MUST support debug and production configurations.
 - The application MUST be testable without WiiM hardware.
+- TEST-001: Automated tests MUST NOT use real hardware, including WiiM devices and physical audio outputs. Use fakes or recorded fixtures.
+- TEST-002: Where real hardware must be checked, the agent MUST give a human written test steps and ask for the results. Results MUST NOT be assumed.
 - Audio measurement logic MUST have deterministic test fixtures.
 - Album gain, queue gain and true-peak ceiling calculations MUST have unit tests.
 - UPnP discovery, renderer state and volume handling MUST be independently testable.

@@ -1,6 +1,8 @@
-# MusicPlayer — Agent Starter
+# Musica
 
-This repository scaffold contains the initial product specification and agent workflow for a local-first macOS music player.
+Musica is a local-first macOS music player for focused, album-oriented listening. It works without cloud services, telemetry or an account, and never modifies your original audio files.
+
+**Status:** planning. The repository holds the specification and agent workflow; there is no application code yet.
 
 ## Start here
 1. Read `AGENTS.md`.
@@ -18,3 +20,6 @@ The specification is a draft. Items marked `TBD` must not be guessed by an imple
 - `TASKS.md`: current implementation status.
 - `Specs/`: subsystem details.
 - `Schemas/`: machine-readable data contracts.
+- `Scripts/`: build and signing scripts (planned), and toolchain setup.
+- `Tests/`: test fixtures and testing rules.
+- `ThirdParty/`: approved vendored source.

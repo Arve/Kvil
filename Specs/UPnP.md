@@ -12,3 +12,14 @@ Key invariants:
 - Read renderer volume on transitions and poll during playback.
 - Enforce configurable per-device maximum volume.
 - Do not assume custom R128 or ReplayGain metadata is supported by WiiM.
+
+## Community WiiM APIs (WIIM-017)
+Candidate sources, not yet evaluated or approved as dependencies:
+- [cvdlinden/wiim-httpapi](https://github.com/cvdlinden/wiim-httpapi): OpenAPI description of the HTTP API; marked work in progress.
+- [pywiim](https://pypi.org/project/pywiim/): Python library combining the device API and UPnP; reference only.
+- [wiim-cli](https://pkg.go.dev/github.com/zzwong/wiim-cli): Go tool with an API reference.
+
+Coverage of the WiiM Ultra and Amp Ultra is unconfirmed. Check it before relying on an endpoint.
+
+## Testing
+Automated tests use fakes or recorded responses only. A human runs checks on real WiiM devices and reports results (TEST-001, TEST-002).

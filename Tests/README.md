@@ -12,3 +12,14 @@ Important initial test areas:
 - Scan-result completeness and failure handling.
 - Sidecar/database reconciliation.
 - Original audio-file immutability.
+
+## Real hardware
+Automated tests MUST NOT use WiiM devices or physical audio outputs (TEST-001). Use fakes or recorded fixtures.
+
+For hardware checks, give the human (TEST-002):
+- the requirement IDs and the build to use;
+- the device, firmware and setup needed;
+- numbered steps with the expected result of each;
+- what to report back: pass or fail, what was observed, and any logs.
+
+Record the reported result in `TASKS.md`. Until then, mark the check as not verified.
