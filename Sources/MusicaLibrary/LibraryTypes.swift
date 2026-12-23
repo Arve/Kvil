@@ -133,6 +133,9 @@ public struct LibrarySnapshot: Equatable, Sendable {
     public var issues: [ScanIssue] = []
     public var suggestions: [GroupingSuggestion] = []
     public var scan: ScanProgress?
+    public var loudness = LoudnessStatus()
+    /// Grows when tracks, albums or folders may have changed, but not while measuring.
+    public var revision = 0
     /// A problem with the library itself, such as a full disk.
     public var failure: String?
     public init() {}

@@ -19,8 +19,20 @@ public actor Library {
     private let logger = Logger(subsystem: "local.musica.app", category: "library")
 
     private var queue: [ScanRequest] = []
+    var isScanning: Bool { worker != nil }
     private var worker: Task<Void, Never>?
     private var grouping: Task<Void, Never>?
+    let measuresLoudness: Bool
+    var measuring: Task<Void, Never>?
+    var isMeasuringPaused = false
+    /// Something to measure may have turned up while the pass was ending.
+    var measuresAgain = false
+    /// Since opening. Lets tests check that no file is read more often than needed.
+    var filesMeasured = 0
+    /// While music plays, the full pass leaves most of the disk or network to it.
+    var isPlaying = false
+    /// Albums the user played before they were measured. The newest is measured first.
+    var wantedAlbums: [Int64] = []
     private var monitor: FolderMonitor?
     private var progress: ScanProgress?
     /// Dropped whenever the library may have changed.
@@ -35,7 +47,8 @@ public actor Library {
 
     public init(
         databaseURL: URL, monitorsFolders: Bool = true, batchSize: Int = 40,
-        monitorLatency: Double = 2, coverCacheURL: URL? = nil
+        monitorLatency: Double = 2, coverCacheURL: URL? = nil,
+        measuresLoudness: Bool = false
     ) throws {
         try FileManager.default.createDirectory(
             at: databaseURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -44,6 +57,7 @@ public actor Library {
             store: store, chosen: databaseURL.deletingLastPathComponent().appending(path: "Covers"),
             cache: coverCacheURL ?? databaseURL.deletingLastPathComponent().appending(path: "CoverCache"))
         self.monitorsFolders = monitorsFolders
+        self.measuresLoudness = measuresLoudness
         self.batchSize = batchSize
         self.monitorLatency = monitorLatency
     }
@@ -59,6 +73,7 @@ public actor Library {
             }
         }
         await restartMonitor()
+        measureLoudness()
     }
 
     public func addRoot(_ url: URL) async {
@@ -113,6 +128,7 @@ public actor Library {
         }
         await restartMonitor()
         await publish()
+        measureLoudness()
     }
 
     public func answer(_ suggestion: GroupingSuggestion, accept: Bool) async {
@@ -224,6 +240,7 @@ public actor Library {
     public func waitUntilIdle() async {
         while let worker { await worker.value }
         await grouping?.value
+        while let measuring { await measuring.value }
     }
 
     /// Cancels the running scan. Finished batches are kept, and `start` resumes the rest.
@@ -256,6 +273,7 @@ public actor Library {
         progress = nil
         worker = nil
         await publish()
+        measureLoudness()
     }
 
     private func scan(_ request: ScanRequest) async throws {
@@ -331,6 +349,8 @@ public actor Library {
             logger.info("Found \(moves.count) moved files")  // LIB-007
             try await store.moveFolderRules(moves)
         }
+        await importLogs(
+            walk.logs, under: request.folder, changed: Set(changed.map { parentFolder($0.key) }))
         if !(changed.isEmpty && returned.isEmpty && missing.isEmpty) { await regroup() }
         for root in covered where root.isOnline { try await store.setScanPending(root.id, false) }
     }
@@ -378,7 +398,7 @@ public actor Library {
         }
     }
 
-    private func refreshOnlineState() async throws -> [LibraryRoot] {
+    func refreshOnlineState() async throws -> [LibraryRoot] {
         var roots = try await store.roots()
         for index in roots.indices {
             let isOnline = Volume.isOnline(roots[index])
@@ -423,6 +443,7 @@ public actor Library {
             do {
                 let (tracks, roots, rules) = try await store.groupingInput()
                 try await store.apply(await Self.group(tracks, roots, rules))
+                try await store.updateAlbumGains()
             } catch {
                 await self?.report(error)
             }
@@ -446,9 +467,17 @@ public actor Library {
     private func publish() async {
         searchIndex = nil
         revision += 1
+        await publishProgress()
+    }
+
+    /// For news that leaves tracks, albums and folders as they are.
+    func publishProgress() async {
         guard !observers.isEmpty, var snapshot = try? await store.snapshot() else { return }
         snapshot.scan = progress
         snapshot.failure = failure
+        snapshot.revision = revision
+        snapshot.loudness.isPaused = isMeasuringPaused
+        snapshot.loudness.isRunning = measuring != nil
         for observer in observers.values { observer.yield(snapshot) }
     }
 
@@ -458,7 +487,7 @@ public actor Library {
         logger.error("Library error: \(String(describing: error), privacy: .private)")
     }
 
-    private func attempt(_ body: () async throws -> Void) async {
+    func attempt(_ body: () async throws -> Void) async {
         do { try await body() } catch { report(error) }
     }
 }

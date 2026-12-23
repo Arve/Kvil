@@ -19,6 +19,7 @@ public final class Player {
     public private(set) var switchesSampleRate: Bool
     /// PLAY-007
     public private(set) var allowsSeeking: Bool
+    public private(set) var normalization: Normalization
     /// Changes when the position jumps, for whoever shows it without asking all the time.
     public private(set) var positionJumps = 0
     /// Something the user should know, shown inside the app (AUD-014).
@@ -35,6 +36,8 @@ public final class Player {
     /// Where the run began, shown until sound is ready.
     @ObservationIgnored private var startSeconds = 0.0
     private var outputName = "The output"
+    /// The queue entry whose missing loudness the user has been told about.
+    private var notedEntry: Int?
     /// The track the output reported last, until something interrupts it.
     @ObservationIgnored private var heard: PlaybackQueue.Position?
 
@@ -43,6 +46,9 @@ public final class Player {
         static let output = "selectedOutput"
         static let switchesSampleRate = "switchesSampleRate"
         static let disablesSeeking = "disablesSeeking"
+        static let normalization = "normalization"
+        static let loudnessTarget = "loudnessTarget"
+        static let peakProtection = "peakProtection"
     }
 
     public convenience init() {
@@ -60,6 +66,10 @@ public final class Player {
         self.settleTime = settleTime
         switchesSampleRate = defaults.bool(forKey: Key.switchesSampleRate)
         allowsSeeking = !defaults.bool(forKey: Key.disablesSeeking)
+        normalization = Normalization(
+            mode: defaults.string(forKey: Key.normalization).flatMap(Normalization.Mode.init) ?? .off,
+            target: defaults.object(forKey: Key.loudnessTarget) as? Double ?? -16,
+            protection: defaults.double(forKey: Key.peakProtection))
         outputs = devices.outputs()
         let saved = defaults.string(forKey: Key.output)
         selectedOutputID = outputs.contains { $0.id == saved } ? saved : nil
@@ -87,7 +97,7 @@ public final class Player {
     @discardableResult
     public func addToQueue(_ album: PlayableAlbum) -> Bool {
         guard queue.add(album), let entry = queue.upcoming.last else { return false }
-        if state != .stopped { sink.append(run: run, items: PlaybackQueue.items(entry)) }
+        if state != .stopped { sink.append(run: run, items: leveled(PlaybackQueue.items(entry))) }
         return true
     }
 
@@ -147,12 +157,50 @@ public final class Player {
         heard = nil
         startSeconds = min(duration, max(0, seconds))
         positionJumps += 1
-        sink.seek(run: run, items: queue.remaining, to: startSeconds, settings: settings)
+        sink.seek(run: run, items: leveled(queue.remaining), to: startSeconds, settings: settings)
     }
 
     public func setAllowsSeeking(_ value: Bool) {
         allowsSeeking = value
         defaults.set(!value, forKey: Key.disablesSeeking)
+    }
+
+    // MARK: - Normalization
+
+    /// Music that is playing continues from the same place at its new level.
+    public func setNormalization(_ value: Normalization) {
+        guard value != normalization else { return }
+        let before = leveled(queue.remaining)
+        normalization = value
+        defaults.set(value.mode.rawValue, forKey: Key.normalization)
+        defaults.set(value.target, forKey: Key.loudnessTarget)
+        defaults.set(value.protection, forKey: Key.peakProtection)
+        let items = leveled(queue.remaining)
+        guard state != .stopped, items != before else { return }
+        startSeconds = position
+        run += 1
+        heard = nil
+        sink.seek(run: run, items: items, to: startSeconds, settings: settings)
+    }
+
+    /// One gain for all tracks of an album, and none where the output does not allow it (WIIM-020).
+    private func leveled(_ items: [SinkItem]) -> [SinkItem] {
+        guard normalization.mode != .off, sink.capabilities.appliesGain else { return items }
+        return items.map { item in
+            var item = item
+            if let loudness = queue.album(item.position.entry)?.loudness {
+                item.gain = Float(pow(10, normalization.gain(loudness) / 20))
+            }
+            return item
+        }
+    }
+
+    private func noteMissingLoudness() {
+        guard normalization.mode != .off, sink.capabilities.appliesGain, let current = queue.current,
+            current.album.loudness == nil, notedEntry != current.id
+        else { return }
+        notedEntry = current.id
+        notice = "The loudness of “\(current.album.title)” is not known yet, so it plays at its normal level."
     }
 
     // MARK: - Output
@@ -208,7 +256,8 @@ public final class Player {
             return
         }
         state = .playing
-        sink.start(run: run, items: queue.remaining, settings: settings)
+        sink.start(run: run, items: leveled(queue.remaining), settings: settings)
+        noteMissingLoudness()
     }
 
     private func use(_ id: String?) {
@@ -223,6 +272,7 @@ public final class Player {
         case .started(let position):
             if let heard, heard != position { trackPlayed() }
             queue.move(to: position)
+            noteMissingLoudness()
             heard = position
             positionJumps += 1
         case .skipped(let title):

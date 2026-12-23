@@ -57,7 +57,7 @@ public final class AppSession {
 
     public convenience init() {
         self.init(
-            model: LibraryModel(), player: Player(), media: SystemMediaCenter(),
+            model: LibraryModel(measuresLoudness: true), player: Player(), media: SystemMediaCenter(),
             sleep: SleepGuard(), defaults: .standard)
     }
 
@@ -79,6 +79,8 @@ public final class AppSession {
         media.connectSeeking { [weak player] in player?.seek(to: $0) }
         followPlayer()
         followFullScreen()
+        let playing = Observations { [player] in player.state == .playing }
+        Task { [weak model] in for await value in playing { model?.setPlaying(value) } }
         restorePlace()
     }
 
@@ -119,14 +121,18 @@ public final class AppSession {
         if let track, !tracks.contains(where: { $0.id == track }) {
             tracks = await model.allTracks(album.id)
         }
-        let playable = PlaybackText.playable(album, tracks, picked: track)
+        let playable = PlaybackText.playable(
+            album, tracks, picked: track, loudness: await model.loudness(album.id, isWanted: true))
         guard !playable.tracks.isEmpty else { return }
         player.play(playable, at: playable.tracks.firstIndex { $0.id == track } ?? 0)
         if opensAlbum { browser.showAlbum(album.id) }
     }
 
     func addToQueue(_ album: LibraryAlbum) async {
-        player.addToQueue(PlaybackText.playable(album, await model.tracks(album)))
+        player.addToQueue(
+            PlaybackText.playable(
+                album, await model.tracks(album),
+                loudness: await model.loudness(album.id, isWanted: true)))
     }
 
     // MARK: - Organising

@@ -27,4 +27,8 @@ Key invariants:
 - Schema 3 records which version of the tag reader last read each file. Raise `AudioFileReader.version` when more tags are read, and the next scan rereads older files once.
 - A correction equal to the tag is not stored. A batch of corrections is applied completely or not at all, with one regrouping.
 - Folder rules match exact folders. The UI adds the subfolders before making a rule, so folders added later are not covered.
+- The full pass (`Loudness.swift`, `AudioMeasurer.swift`) reads each file into memory once, for fingerprint, loudness and groove data. It uses three files at a time, or one while music plays, and stops while a scan runs. Results are saved in batches of up to eight.
+- Any change of size or date discards a measurement, because only the full fingerprint proves that the audio is the same.
+- Logs match files by exact name. Unmatched rows are tried again when files in the folder change; known rows are not, because the audio may have changed since.
+- `Library(measuresLoudness:)` is off by default so that other tests do not wait for it.
 - Favorites and chosen covers follow an album when it is merged into another.

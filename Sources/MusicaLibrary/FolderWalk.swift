@@ -4,6 +4,8 @@ import Foundation
 /// file is never reached by two paths (UI-017).
 struct FolderWalk: Sendable {
     private(set) var files: [String: FileStamp] = [:]
+    /// Loudness logs from another program (section 9.4).
+    private(set) var logs: [String: FileStamp] = [:]
     /// Folders that could not be listed. Nothing below them may be treated as missing.
     private(set) var unreadable: [String] = []
     /// Subfolders of a shallow walk that already have known tracks, and so were not entered.
@@ -42,6 +44,7 @@ struct FolderWalk: Sendable {
             }
             for listing in listings {
                 files.merge(listing.files) { first, _ in first }
+                logs.merge(listing.logs) { first, _ in first }
                 unreadable += listing.unreadable
                 for path in listing.folders {
                     if knownFolders?.contains(path) == true {
@@ -57,6 +60,7 @@ struct FolderWalk: Sendable {
     /// The contents of a single folder.
     private struct Listing: Sendable {
         var files: [String: FileStamp] = [:]
+        var logs: [String: FileStamp] = [:]
         var folders: [String] = []
         var unreadable: [String] = []
 
@@ -78,12 +82,15 @@ struct FolderWalk: Sendable {
                 }
                 if values.isDirectory == true {
                     folders.append(path)
-                } else if values.isRegularFile == true,
-                    AudioFileReader.fileExtensions.contains(item.pathExtension.lowercased())
-                {
-                    files[path] = FileStamp(
+                } else if values.isRegularFile == true {
+                    let stamp = FileStamp(
                         size: Int64(values.fileSize ?? 0),
                         modified: values.contentModificationDate?.timeIntervalSince1970 ?? 0)
+                    if AudioFileReader.fileExtensions.contains(item.pathExtension.lowercased()) {
+                        files[path] = stamp
+                    } else if path.lowercased().hasSuffix(LoudnessLog.suffix) {
+                        logs[path] = stamp
+                    }
                 }
             }
         }

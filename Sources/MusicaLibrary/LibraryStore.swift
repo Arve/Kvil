@@ -2,7 +2,7 @@ import Foundation
 
 /// The library database. Every write is a transaction, so an interruption loses at most one batch.
 actor LibraryStore {
-    private let db: Database
+    let db: Database
 
     init(path: String) throws {
         db = try Database(path: path)
@@ -110,6 +110,34 @@ actor LibraryStore {
         ALTER TABLE tracks ADD COLUMN tag_reader INTEGER NOT NULL DEFAULT 1;
         UPDATE roots SET scan_pending = 1;
         """,
+        // P5. The update makes one scan look for loudness logs.
+        """
+        ALTER TABLE tracks ADD COLUMN measurement_error TEXT;
+        CREATE TABLE measurements (
+            track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+            loudness REAL NOT NULL, loudness_range REAL NOT NULL, true_peak REAL NOT NULL,
+            gain REAL NOT NULL, peak REAL NOT NULL, blocks BLOB NOT NULL, measured_at REAL NOT NULL
+        );
+        CREATE TABLE grooves (
+            track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+            points BLOB NOT NULL
+        );
+        CREATE TABLE album_gains (
+            album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+            gain REAL NOT NULL, peak REAL NOT NULL, basis TEXT NOT NULL
+        );
+        CREATE TABLE loudness_logs (
+            path TEXT PRIMARY KEY, size INTEGER NOT NULL, modified REAL NOT NULL,
+            unmatched TEXT NOT NULL
+        );
+        CREATE TABLE log_values (
+            track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+            log TEXT NOT NULL, loudness REAL NOT NULL, loudness_range REAL NOT NULL,
+            true_peak REAL NOT NULL
+        );
+        CREATE INDEX tracks_measurement ON tracks(measurement_state, path);
+        UPDATE roots SET scan_pending = 1;
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -185,7 +213,7 @@ actor LibraryStore {
     // MARK: - Scanning
 
     /// Index range of all paths below a folder. "0" is the character after "/".
-    private static func range(under folder: String) -> (String, String) {
+    static func range(under folder: String) -> (String, String) {
         folder == "/" ? ("/", "0") : (folder + "/", folder + "0")
     }
 
@@ -250,6 +278,11 @@ actor LibraryStore {
     }
 
     private func update(_ id: Int64, _ file: ScannedFile) throws {
+        // Only the full pass can tell whether a changed file still has the same audio (9.2).
+        let isUnchanged = try !db.query(
+            "SELECT 1 FROM tracks WHERE id = ? AND size = ? AND modified = ?", id, file.stamp.size,
+            file.stamp.modified) { $0.int(0) }.isEmpty
+        if !isUnchanged { try discardMeasurement(id) }
         try db.run(
             """
             UPDATE tracks SET path = ?, folder = ?, size = ?, modified = ?, missing_since = NULL
@@ -259,11 +292,11 @@ actor LibraryStore {
         case .failure(let error):
             try db.run("UPDATE tracks SET scan_error = ? WHERE id = ?", error.description, id)
         case .success(let info):
-            // Changed audio invalidates the full pass (section 9.2).
+            // Changed audio has nothing to do with what an earlier log says about it.
             try db.run(
                 """
-                UPDATE tracks SET full_fingerprint = NULL, measurement_state = 'not_measured'
-                WHERE id = ? AND quick_fingerprint IS NOT ?
+                DELETE FROM log_values WHERE track_id IN
+                    (SELECT id FROM tracks WHERE id = ? AND quick_fingerprint IS NOT ?)
                 """, id, info.quickFingerprint)
             let (tags, audio) = (info.tags, info.properties)
             try db.run(
@@ -605,7 +638,7 @@ actor LibraryStore {
 
     // MARK: - Reading
 
-    private static let visible = "t.missing_since IS NULL AND t.scan_error IS NULL"
+    static let visible = "t.missing_since IS NULL AND t.scan_error IS NULL"
 
     func albums(_ filter: LibraryFilter = LibraryFilter()) throws -> [LibraryAlbum] {
         var genres: [Int64: [String]] = [:]
@@ -816,6 +849,7 @@ actor LibraryStore {
             "SELECT path, scan_error \(failed) ORDER BY path LIMIT 200"
         ) { ScanIssue(path: $0.string(0), reason: $0.string(1)) }
         snapshot.suggestions = try suggestions()
+        snapshot.loudness = try loudnessStatus()
         return snapshot
     }
 }
