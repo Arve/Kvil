@@ -15,6 +15,7 @@ public actor Library {
     private let monitorsFolders: Bool
     private let batchSize: Int
     private let monitorLatency: Double
+    public nonisolated let covers: CoverStore
     private let logger = Logger(subsystem: "local.musica.app", category: "library")
 
     private var queue: [ScanRequest] = []
@@ -22,6 +23,9 @@ public actor Library {
     private var grouping: Task<Void, Never>?
     private var monitor: FolderMonitor?
     private var progress: ScanProgress?
+    /// Dropped whenever the library may have changed.
+    private var searchIndex: (filter: LibraryFilter, index: SearchIndex)?
+    private var revision = 0
     private var failure: String?
     private var observers: [UUID: AsyncStream<LibrarySnapshot>.Continuation] = [:]
 
@@ -31,11 +35,14 @@ public actor Library {
 
     public init(
         databaseURL: URL, monitorsFolders: Bool = true, batchSize: Int = 40,
-        monitorLatency: Double = 2
+        monitorLatency: Double = 2, coverCacheURL: URL? = nil
     ) throws {
         try FileManager.default.createDirectory(
             at: databaseURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         store = try LibraryStore(path: databaseURL.path)
+        covers = CoverStore(
+            store: store, chosen: databaseURL.deletingLastPathComponent().appending(path: "Covers"),
+            cache: coverCacheURL ?? databaseURL.deletingLastPathComponent().appending(path: "CoverCache"))
         self.monitorsFolders = monitorsFolders
         self.batchSize = batchSize
         self.monitorLatency = monitorLatency
@@ -136,6 +143,46 @@ public actor Library {
         album: Int64? = nil, _ filter: LibraryFilter = LibraryFilter()
     ) async throws -> [LibraryTrack] {
         try await store.tracks(album: album, filter)
+    }
+
+    // MARK: Listening
+
+    /// Records a track that played to its end (UI-023). Stays on this Mac.
+    public func recordPlay(_ track: Int64, at date: Date = .now) async {
+        await attempt { try await store.addPlay(track, at: date) }
+    }
+
+    /// UI-019
+    public func setFavorite(_ album: Int64, _ isFavorite: Bool) async {
+        await attempt { try await store.setFavorite(album, isFavorite) }
+        searchIndex = nil
+        revision += 1
+    }
+
+    // MARK: Search
+
+    /// SRCH-001 to SRCH-003. Throws `SearchError` for an invalid regular expression.
+    public func search(
+        _ text: String, usesRegex: Bool = false, _ filter: LibraryFilter = LibraryFilter()
+    ) async throws -> SearchResults {
+        let index: SearchIndex
+        if let searchIndex, searchIndex.filter == filter {
+            index = searchIndex.index
+        } else {
+            let revision = revision
+            index = await SearchIndex.build(
+                try await store.albums(filter), try await store.tracks(filter))
+            if revision == self.revision { searchIndex = (filter, index) }
+        }
+        return try await Search.run(
+            text, usesRegex: usesRegex, in: index, choices: try await store.searchChoices())
+    }
+
+    /// Remembers what the user picked for a search (SRCH-002).
+    public func rememberChoice(_ hit: SearchHit, for text: String) async {
+        let query = Search.fold(text)
+        guard !query.isEmpty else { return }
+        await attempt { try await store.addSearchChoice(query, hit.key) }
     }
 
     /// The current state, then every change. Slow readers only get the newest.
@@ -374,6 +421,8 @@ public actor Library {
     private func removeObserver(_ id: UUID) { observers[id] = nil }
 
     private func publish() async {
+        searchIndex = nil
+        revision += 1
         guard !observers.isEmpty, var snapshot = try? await store.snapshot() else { return }
         snapshot.scan = progress
         snapshot.failure = failure

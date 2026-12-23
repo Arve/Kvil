@@ -22,12 +22,17 @@ public final class Player {
     /// Something the user should know, shown inside the app (AUD-014).
     public private(set) var notice: String?
 
+    /// Called when a track has played to its end.
+    @ObservationIgnored public var onTrackPlayed: ((PlayableTrack) -> Void)?
+
     private let sink: any OutputSink
     private let devices: any AudioDeviceSource
     private let defaults: UserDefaults
     private let settleTime: Duration
     private var run = 0
     private var outputName = "The output"
+    /// The track the output reported last, until something interrupts it.
+    @ObservationIgnored private var heard: PlaybackQueue.Position?
 
     private enum Key {
         static let volumes = "outputVolumes"
@@ -147,8 +152,14 @@ public final class Player {
             switchesSampleRate: switchesSampleRate)
     }
 
+    private func trackPlayed() {
+        heard = nil
+        if let track = queue.currentTrack { onTrackPlayed?(track) }
+    }
+
     private func startCurrent() {
         run += 1
+        heard = nil
         notice = nil
         guard queue.current != nil else {
             state = .stopped
@@ -168,9 +179,16 @@ public final class Player {
     private func handle(_ event: SinkEvent) {
         guard event.run == run, state != .stopped else { return }
         switch event.kind {
-        case .started(let position): queue.move(to: position)
-        case .skipped(let title): notice = "“\(title)” could not be played and was skipped."
+        case .started(let position):
+            if let heard, heard != position { trackPlayed() }
+            queue.move(to: position)
+            heard = position
+        case .skipped(let title):
+            // It broke off partway, so it does not count as played.
+            if queue.currentTrack?.title == title { heard = nil }
+            notice = "“\(title)” could not be played and was skipped."
         case .finished:
+            if heard != nil { trackPlayed() }
             // An album may have been queued just as the last one ended.
             if let next = queue.upcoming.first {
                 queue.move(to: .init(entry: next.id, track: 0))
@@ -193,6 +211,7 @@ public final class Player {
 
     private func stop(_ reason: String) {
         run += 1
+        heard = nil
         state = .stopped
         sink.stop()
         notice = reason

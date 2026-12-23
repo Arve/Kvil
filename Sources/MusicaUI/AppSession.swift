@@ -1,0 +1,169 @@
+import AppKit
+import MusicaLibrary
+import MusicaPlayback
+import Observation
+
+/// Everything that lives as long as the app: library, player, media keys and window state.
+@MainActor
+@Observable
+public final class AppSession {
+    let model: LibraryModel
+    let player: Player
+    let browser = Browser()
+
+    @ObservationIgnored private let media: any MediaCenter
+    @ObservationIgnored private let sleep: SleepGuard
+    @ObservationIgnored private weak var window: NSWindow?
+    @ObservationIgnored private var keyMonitor: Any?
+    private(set) var isFullScreen = false
+
+    public convenience init() {
+        self.init(
+            model: LibraryModel(), player: Player(), media: SystemMediaCenter(),
+            sleep: SleepGuard())
+    }
+
+    init(model: LibraryModel, player: Player, media: any MediaCenter, sleep: SleepGuard) {
+        self.model = model
+        self.player = player
+        self.media = media
+        self.sleep = sleep
+        player.onTrackPlayed = { [weak model] track in model?.recordPlay(track.id) }
+        media.connect { [weak player] in player?.perform($0) }
+        followPlayer()
+        followFullScreen()
+    }
+
+    // MARK: - Playing
+
+    /// PLAY-003: playing from anywhere switches to the album.
+    func play(_ album: LibraryAlbum, from track: Int64? = nil, opensAlbum: Bool = true) async {
+        let playable = PlaybackText.playable(album, await model.tracks(album), picked: track)
+        guard !playable.tracks.isEmpty else { return }
+        player.play(playable, at: playable.tracks.firstIndex { $0.id == track } ?? 0)
+        if opensAlbum { browser.showAlbum(album.id) }
+    }
+
+    func addToQueue(_ album: LibraryAlbum) async {
+        player.addToQueue(PlaybackText.playable(album, await model.tracks(album)))
+    }
+
+    /// Opens what was found and remembers the choice (SRCH-002, SRCH-004).
+    func choose(_ hit: SearchHit) {
+        model.rememberChoice(hit, for: browser.searchText)
+        switch hit {
+        case .artist(let name): browser.open(.artist(name))
+        case .album(let album): browser.open(.album(album.id))
+        case .track(let track):
+            if let album = track.albumID { browser.open(.album(album, track: track.id)) }
+        }
+    }
+
+    // MARK: - Media keys
+
+    private func followPlayer() {
+        let changes = Observations { [player] in
+            Changes(info: player.mediaInfo, album: player.queue.current?.album.id)
+        }
+        Task { [weak self] in
+            var cover: (album: Int64, data: Data?)?
+            for await change in changes {
+                guard let self else { return }
+                guard var info = change.info, let album = change.album else {
+                    media.show(nil)
+                    continue
+                }
+                if cover?.album != album {
+                    media.show(info)  // The cover can take a moment.
+                    cover = (album, await model.coverData(album, .grid))
+                    if player.queue.current?.album.id != album { continue }
+                    info = player.mediaInfo ?? info
+                }
+                info.cover = cover?.data
+                media.show(info)
+            }
+        }
+    }
+
+    private struct Changes: Equatable, Sendable {
+        var info: MediaInfo?
+        var album: Int64?
+    }
+
+    // MARK: - Window
+
+    func attach(_ window: NSWindow?) {
+        guard let window, window !== self.window else { return }
+        self.window = window
+        isFullScreen = window.styleMask.contains(.fullScreen)
+        for (name, value) in [
+            (NSWindow.didEnterFullScreenNotification, true),
+            (NSWindow.didExitFullScreenNotification, false),
+            (NSWindow.willCloseNotification, false),
+        ] {
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) {
+                [weak self] _ in MainActor.assumeIsolated { self?.setFullScreen(value) }
+            }
+        }
+        if keyMonitor == nil {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                MainActor.assumeIsolated { self?.handle(event) == true } ? nil : event
+            }
+        }
+    }
+
+    func setFullScreen(_ value: Bool) { isFullScreen = value }
+
+    /// AUD-012
+    private func followFullScreen() {
+        let active = Observations { [weak self] in
+            guard let self else { return false }
+            return isFullScreen && browser.isNowPlaying
+        }
+        Task { [weak sleep] in for await value in active { sleep?.set(value) } }
+    }
+
+    // MARK: - Keys
+
+    private func handle(_ event: NSEvent) -> Bool {
+        guard let window, event.window === window, window.attachedSheet == nil,
+            event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
+            let characters = event.characters
+        else { return false }
+        return handle(characters, isEditing: window.firstResponder is NSText)
+    }
+
+    /// Returns true if the key was used.
+    func handle(_ characters: String, isEditing: Bool) -> Bool {
+        let context = KeyAction.Context(
+            isEditing: isEditing, isNowPlaying: browser.isNowPlaying,
+            acceptsTyping: browser.acceptsTyping, isTyping: browser.isTyping())
+        switch KeyAction.action(for: characters, in: context) {
+        case .togglePlay:
+            guard player.canPlay else { return false }
+            player.togglePlay()
+        case .changeVolume(let step): player.setVolume(player.volume + step)  // KEY-002
+        case .type(let text): browser.type(text)
+        case nil: return false
+        }
+        return true
+    }
+}
+
+/// Keeps the display awake while asked to.
+@MainActor
+final class SleepGuard {
+    private var activity: (any NSObjectProtocol)?
+    var isActive: Bool { activity != nil }
+
+    func set(_ isActive: Bool) {
+        if isActive, activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: [.idleDisplaySleepDisabled, .userInitiated],
+                reason: "Now Playing is shown in full screen")
+        } else if !isActive, let activity {
+            ProcessInfo.processInfo.endActivity(activity)
+            self.activity = nil
+        }
+    }
+}

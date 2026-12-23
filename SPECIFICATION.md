@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.6.0  
+**Version:** 0.7.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -485,6 +485,11 @@ A requirement change MUST be reflected here before the corresponding implementat
 | LIB-013 | Duplicates stay visible and separate. Where the app must pick one, prefer lossless, then higher bitrate. |
 | META-014 | Editions in different folders (for example, a box set copy) MUST NOT be merged just because tags match. A future duplicate search MAY relate them. |
 | UI-020 | Windows MUST NOT use tabs. |
+| UI-021 | The cover shown MUST be, in order: one the user chose, an image in the album's folder, the embedded one. Otherwise a plain cover with title and artist is shown. |
+| UI-022 | The user MUST be able to choose a cover image for an album. It is stored by the app, never in music folders. |
+| UI-023 | An album counts as recently played once one of its tracks has played to its end. |
+| UI-024 | Albums without a genre MUST be shown under "No genre". Genres MUST NOT be guessed. |
+| UI-025 | The application has one browsing window. |
 | UI-019 | Favorites apply to albums only and MUST be available from the media browser. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |

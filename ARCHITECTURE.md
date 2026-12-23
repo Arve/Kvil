@@ -41,7 +41,16 @@ Add other modules when their phase begins.
 
 A scan lists files, compares size and modification time with the database, reads only what differs, then regroups. Files that disappear are marked missing, not deleted, so corrections and album identity survive moves, removed folders and offline drives.
 
+- `Search`, `SearchIndex`: in-memory search and ranking.
+- `CoverStore` (actor): finds, scales and caches covers, two at a time so they never crowd out playback. Reads FLAC pictures itself, because AVFoundation does not report them.
+
 Grouping always runs over the whole library, but only differences are written. An album keeps its database ID while it keeps most of its tracks.
+
+## UI module
+- `AppSession`: owns the library model, player, browser state, media keys and window state. Lives as long as the app.
+- `Browser`: section, navigation path, search text and type-to-find.
+- `KeyAction`: decides what keys without a menu shortcut do. Space is not a menu shortcut, because that would block spaces in the search field.
+- `MediaCenter`: macOS media keys and Control Center, faked in tests. No duration is reported, so no position slider appears.
 
 ## Playback module
 - `Player` (main actor): the public interface. Owns the queue, output selection, volumes and notices.

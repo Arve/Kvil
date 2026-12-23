@@ -182,3 +182,19 @@ Record settled product and technical decisions here. Each decision should have a
 ## D-040 — Windows do not use tabs
 - **Status:** Accepted (2026-12-23)
 - **Requirements:** UI-020
+
+## D-041 — Browsing choices the specification left open
+- **Status:** Accepted (2026-12-23)
+- **Decision:** Cover order, user-chosen covers, the recently played rule and "No genre" as in UI-021 to UI-024. Online cover lookup (META-008) is planned separately, because it needs consent and a choice of service.
+- **Requirements:** UI-021 to UI-024
+
+## D-042 — One browsing window
+- **Status:** Proposed (2026-12-23)
+- **Decision:** The New Window command is removed. There is one player and one place in the library, so a second window would only mirror the first.
+- **Requirements:** UI-025
+
+## D-043 — Search runs in memory
+- **Status:** Accepted (2026-12-23)
+- **Decision:** An index of folded names is built from the database when first needed, and dropped when the library changes. Not SQLite full-text search.
+- **Rationale:** No extra writes (PERF-003), any part of a word can match, and regular expressions use the same data. 100,000 synthetic tracks take about 0.25 seconds in a debug build.
+- **Requirements:** SRCH-001 to SRCH-003, PERF-002

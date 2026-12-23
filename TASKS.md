@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1, P2 and P3 complete. One hardware check is left for later. No later phase is approved yet.
+**Status:** P1, P2 and P3 complete. One hardware check is left for later. **Status:** P1, P2 and P3 complete. One hardware check is left for later. P4 part A is implemented; part B (file browser, album fixing, corrections) is planned and not started.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -75,7 +75,19 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   6. Turn on Match Sample Rate to Music and play files with different rates. Audio MIDI Setup shows the device following. Skip this if the output has only one rate. Result (2026-12-23): pass.
   7. Play while a rescan runs. There are no dropouts. Result (2026-12-23): pass.
   8. The View and Window menus have no tab commands. Result (2026-12-23): pass.
-- **Open issues:** macOS logs "reentrant operation in its NSTableView delegate" once at launch when the album list is longer than the window. A minimal SwiftUI list does the same, and nothing visible breaks. macOS says it will become an assert, so check it again when P4 replaces the list.
+- **Resolved in P4:** macOS logged a "reentrant operation" table warning at launch. It no longer appears now that the cover grid has replaced the long list.
+
+### P4 part A — Browsing, search, Now Playing and media keys
+- **Status:** in progress (manual checks not verified)
+- **Requirements:** UI-001 to UI-004, UI-008, UI-019, UI-021 to UI-025, SRCH-001 to SRCH-004, KEY-001 (artists and genres), KEY-002 (local output), KEY-003, AUD-010, AUD-012, PLAY-003, LIB-008, LIB-010, LIB-011, META-001 (older genre tag).
+- **Not covered:** KEY-001 in the file browser comes in part B.
+- **Files:** `Sources/MusicaUI/`, `Sources/MusicaLibrary/`, `Sources/MusicaPlayback/Player.swift`, `Tests/`
+- **Tests:** `Scripts/test.sh`.
+- **Decisions:** D-041 to D-043. D-042 needs the user's confirmation.
+- **Manual checks** (need macOS itself or human judgement):
+  1. The look of the album grid, album view, sidebar and Now Playing. Result: not verified.
+  2. Media keys work with Musica's window closed, and Control Center shows the track without a position slider. Result: not verified.
+  3. Now Playing in full screen for longer than the display sleep time. The display stays on. Result: not verified.
 
 ## Task reporting template
 For each task, record:

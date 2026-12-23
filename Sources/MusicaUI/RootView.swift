@@ -1,21 +1,18 @@
+import AppKit
 import MusicaLibrary
-import MusicaPlayback
 import SwiftUI
 
 public struct RootView: View {
-    private let model: LibraryModel
-    private let player: Player
-    @ViewState private var selection: BrowserItem? = .library
+    private let session: AppSession
     @ViewState private var isChoosingFolders = false
+    private var model: LibraryModel { session.model }
 
-    public init(model: LibraryModel, player: Player) {
-        self.model = model
-        self.player = player
-    }
+    public init(session: AppSession) { self.session = session }
 
     public var body: some View {
         content
-            .frame(minWidth: 640, minHeight: 420)
+            .frame(minWidth: 760, minHeight: 480)
+            .background(WindowReader { session.attach($0) })
             .fileImporter(
                 isPresented: $isChoosingFolders, allowedContentTypes: [.folder],
                 allowsMultipleSelection: true
@@ -41,52 +38,102 @@ public struct RootView: View {
             } actions: {
                 Button("Add Music Folders…") { isChoosingFolders = true }
             }
+        } else if session.browser.isNowPlaying {
+            NowPlayingView(session: session)
         } else {
-            browser
-        }
-    }
-
-    private var browser: some View {
-        NavigationSplitView {
-            List(selection: $selection) {
-                Label("Library", systemImage: "music.note.house").tag(BrowserItem.library)
-                Section("Albums") {
-                    ForEach(model.albums) { album in
-                        VStack(alignment: .leading) {
-                            Text(PlaybackText.title(album)).lineLimit(1)
-                            Text(PlaybackText.artist(album)).font(.caption)
-                                .foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        .tag(BrowserItem.album(album.id))
-                    }
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 280)
-        } detail: {
-            detail
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            PlaybackBar(player: player) { selection = .album($0) }
-        }
-    }
-
-    @ViewBuilder private var detail: some View {
-        switch selection {
-        case .library:
-            LibraryStatusView(model: model) { isChoosingFolders = true }
-        case .album(let id):
-            if let album = model.albums.first(where: { $0.id == id }) {
-                AlbumView(album: album, model: model, player: player).id(id)
-            } else {
-                ContentUnavailableView("This album is no longer in the library", systemImage: "opticaldisc")
-            }
-        case nil:
-            ContentUnavailableView("Choose an album", systemImage: "opticaldisc")
+            BrowserView(session: session) { isChoosingFolders = true }
         }
     }
 }
 
-enum BrowserItem: Hashable {
-    case library
-    case album(Int64)
+private struct BrowserView: View {
+    let session: AppSession
+    let addFolders: () -> Void
+    private var albums: [LibraryAlbum] { session.model.albums }
+
+    var body: some View {
+        @Bindable var browser = session.browser
+        NavigationSplitView {
+            List(BrowserSection.allCases, selection: $browser.section) { section in
+                Label(section.title, systemImage: section.symbol).tag(section)
+            }
+            .navigationSplitViewColumnWidth(min: 160, ideal: 190)
+        } detail: {
+            NavigationStack(path: $browser.path) {
+                root
+                    .navigationTitle(browser.searchText.isEmpty ? browser.section?.title ?? "" : "Search")
+                    .navigationDestination(for: Route.self) { route in destination(route) }
+            }
+        }
+        .searchable(
+            text: $browser.searchText, isPresented: $browser.isSearching, placement: .toolbar,
+            prompt: session.model.usesRegexSearch ? "Regular expression" : "Search")
+        .onChange(of: browser.searchText) { browser.path = [] }
+        .safeAreaInset(edge: .bottom, spacing: 0) { PlaybackBar(session: session) }
+    }
+
+    @ViewBuilder private var root: some View {
+        if !session.browser.searchText.isEmpty {
+            SearchView(session: session)
+        } else {
+            switch session.browser.section {
+            case .albums: grid(albums, empty: "No albums to show")
+            case .artists:
+                GroupsView(section: .artists, groups: AlbumGroup.artists(albums), session: session)
+            case .genres:
+                GroupsView(section: .genres, groups: AlbumGroup.genres(albums), session: session)
+            case .recentlyPlayed:
+                grid(
+                    albums.filter { $0.lastPlayed != nil }.sorted { $0.lastPlayed! > $1.lastPlayed! },
+                    empty: "Albums appear here once a track has played to its end")
+            case .favorites:
+                grid(albums.filter(\.isFavorite), empty: "Add an album to Favorites to see it here")
+            case .library: LibraryStatusView(model: session.model, addFolders: addFolders)
+            case nil: ContentUnavailableView("Choose a section", systemImage: "opticaldisc")
+            }
+        }
+    }
+
+    @ViewBuilder private func grid(_ albums: [LibraryAlbum], empty: String) -> some View {
+        if albums.isEmpty {
+            ContentUnavailableView(empty, systemImage: "opticaldisc")
+        } else {
+            AlbumGrid(albums: albums, session: session)
+        }
+    }
+
+    @ViewBuilder private func destination(_ route: Route) -> some View {
+        switch route {
+        case .album(let id, let track):
+            if let album = albums.first(where: { $0.id == id }) {
+                AlbumView(album: album, session: session, highlighted: track).id(route)
+            } else {
+                ContentUnavailableView(
+                    "This album is hidden or no longer in the library", systemImage: "opticaldisc")
+            }
+        case .artist(let name):
+            AlbumGrid(
+                albums: AlbumGroup.artists(albums)
+                    .first { $0.name.lowercased() == name.lowercased() }?.albums ?? [],
+                session: session
+            )
+            .navigationTitle(name)
+        }
+    }
+}
+
+/// Reports the window the view is in.
+private struct WindowReader: NSViewRepresentable {
+    let found: (NSWindow?) -> Void
+
+    final class View: NSView {
+        var found: ((NSWindow?) -> Void)?
+        override func viewDidMoveToWindow() { found?(window) }
+    }
+    func makeNSView(context: Context) -> View {
+        let view = View()
+        view.found = found
+        return view
+    }
+    func updateNSView(_ view: View, context: Context) {}
 }

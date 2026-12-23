@@ -1,18 +1,18 @@
-import MusicaPlayback
 import MusicaUI
 import SwiftUI
 
 @main
 struct MusicaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @ViewState private var model = LibraryModel()
-    @ViewState private var player = Player()
+    @ViewState private var session = AppSession()
 
     var body: some Scene {
         WindowGroup(AppIdentity.name) {
-            RootView(model: model, player: player)
+            RootView(session: session)
         }
         .defaultSize(width: 1100, height: 720)
-        .commands { PlaybackCommands(player: player) }
+        .commands { PlaybackCommands(session: session) }
+
+        Settings { SettingsView(session: session) }
     }
 }

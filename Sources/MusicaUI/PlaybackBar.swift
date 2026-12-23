@@ -1,35 +1,76 @@
+import MusicaLibrary
 import MusicaPlayback
 import SwiftUI
 
 /// Transport, output and volume. Has no position slider, because there is no seeking (PLAY-001).
 struct PlaybackBar: View {
-    let player: Player
-    let showAlbum: (Int64) -> Void
+    let session: AppSession
+    private var player: Player { session.player }
 
     var body: some View {
         VStack(spacing: 0) {
             Divider()
-            if let notice = player.notice {
-                HStack {
-                    Label(notice, systemImage: "exclamationmark.triangle")
-                    Spacer()
-                    Button("Dismiss") { player.dismissNotice() }
-                }
-                .padding(.horizontal).padding(.top, 8)
-            }
+            NoticeRow(player: player).padding(.horizontal).padding(.top, player.notice == nil ? 0 : 8)
             HStack(spacing: 16) {
-                transport
+                TransportButtons(player: player)
                 nowPlaying
                 Spacer()
-                outputMenu
-                volume
+                OutputMenu(player: player)
+                VolumeSlider(player: player)
+                Button("Now Playing", systemImage: "arrow.up.left.and.arrow.down.right") {
+                    session.browser.isNowPlaying = true
+                }
+                .labelStyle(.iconOnly).help("Show Now Playing")
             }
             .padding()
         }
         .background(.bar)
     }
 
-    private var transport: some View {
+    @ViewBuilder private var nowPlaying: some View {
+        if let entry = player.queue.current, let track = player.queue.currentTrack {
+            Button { session.browser.showAlbum(entry.album.id) } label: {
+                HStack {
+                    CoverView(
+                        album: entry.album.id, title: entry.album.title,
+                        artist: entry.album.artist ?? "", size: .grid, model: session.model
+                    )
+                    .frame(width: 40)
+                    VStack(alignment: .leading) {
+                        Text(track.title).lineLimit(1)
+                        Text("\(track.artist ?? entry.album.artist ?? "") — \(entry.album.title)")
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .help("Show the album")
+        }
+        if !player.queue.upcoming.isEmpty {
+            Menu("Next: \(player.queue.upcoming.count)") {
+                ForEach(player.queue.upcoming) { entry in Text(entry.album.title) }
+            }
+            .fixedSize()
+        }
+    }
+}
+
+struct NoticeRow: View {
+    let player: Player
+    var body: some View {
+        if let notice = player.notice {
+            HStack {
+                Label(notice, systemImage: "exclamationmark.triangle")
+                Spacer()
+                Button("Dismiss") { player.dismissNotice() }
+            }
+        }
+    }
+}
+
+struct TransportButtons: View {
+    let player: Player
+    var body: some View {
         HStack {
             Button("Previous", systemImage: "backward.fill") { player.previous() }
                 .disabled(player.queue.current == nil)
@@ -43,43 +84,33 @@ struct PlaybackBar: View {
         }
         .labelStyle(.iconOnly)
     }
+}
 
-    @ViewBuilder private var nowPlaying: some View {
-        if let entry = player.queue.current, let track = player.queue.currentTrack {
-            Button { showAlbum(entry.album.id) } label: {
-                VStack(alignment: .leading) {
-                    Text(track.title).lineLimit(1)
-                    Text("\(track.artist ?? entry.album.artist ?? "") — \(entry.album.title)")
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            .buttonStyle(.plain)
-            .help("Show the album")
-        }
-        if !player.queue.upcoming.isEmpty {
-            Menu("Next: \(player.queue.upcoming.count)") {
-                ForEach(player.queue.upcoming) { entry in Text(entry.album.title) }
-            }
-            .fixedSize()
-        }
-    }
-
-    private var outputMenu: some View {
+struct OutputMenu: View {
+    let player: Player
+    var body: some View {
         Menu {
-            Picker("Output", selection: output) {
+            Picker("Output", selection: Binding { player.selectedOutputID } set: { player.selectOutput($0) }) {
                 Text("System Default").tag(String?.none)
                 ForEach(player.outputs) { Text($0.name).tag(String?.some($0.id)) }
             }
             .pickerStyle(.inline)
-            Toggle("Match Sample Rate to Music", isOn: rate)
+            Toggle(
+                "Match Sample Rate to Music",
+                isOn: Binding { player.switchesSampleRate } set: { player.setSwitchesSampleRate($0) })
         } label: {
-            Label(outputName, systemImage: "hifispeaker")
+            Label(
+                player.outputs.first { $0.id == player.outputID }?.name ?? "No Output",
+                systemImage: "hifispeaker")
         }
         .fixedSize()
     }
+}
 
-    private var volume: some View {
-        Slider(value: level, in: 0...1) {
+struct VolumeSlider: View {
+    let player: Player
+    var body: some View {
+        Slider(value: Binding { player.volume } set: { player.setVolume($0) }, in: 0...1) {
             Text("Volume")
         } minimumValueLabel: {
             Image(systemName: "speaker.fill")
@@ -90,30 +121,34 @@ struct PlaybackBar: View {
         .frame(width: 160)
         .help("Volume in Musica for this output. The system volume is not changed.")
     }
-
-    private var outputName: String {
-        player.outputs.first { $0.id == player.outputID }?.name ?? "No Output"
-    }
-    private var output: Binding<String?> {
-        Binding { player.selectedOutputID } set: { player.selectOutput($0) }
-    }
-    private var rate: Binding<Bool> {
-        Binding { player.switchesSampleRate } set: { player.setSwitchesSampleRate($0) }
-    }
-    private var level: Binding<Double> {
-        Binding { player.volume } set: { player.setVolume($0) }
-    }
 }
 
-/// The Playback menu.
+/// The Playback menu, and the parts of other menus that Musica changes.
 public struct PlaybackCommands: Commands {
-    private let player: Player
-    public init(player: Player) { self.player = player }
+    private let session: AppSession
+    private var player: Player { session.player }
+    public init(session: AppSession) { self.session = session }
 
     public var body: some Commands {
+        // One player and one place in the library, so a second window would only mirror the first.
+        CommandGroup(replacing: .newItem) {}
+        CommandGroup(after: .textEditing) {
+            Button("Find") {
+                session.browser.isNowPlaying = false
+                session.browser.isSearching = true
+            }
+            .keyboardShortcut("f")
+        }
+        CommandGroup(before: .toolbar) {
+            Button(session.browser.isNowPlaying ? "Hide Now Playing" : "Show Now Playing") {
+                session.browser.isNowPlaying.toggle()
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+        }
         CommandMenu("Playback") {
+            // Space works too. As a menu shortcut it would block spaces in the search field.
             Button(player.state == .playing ? "Pause" : "Play") { player.togglePlay() }
-                .keyboardShortcut(.space, modifiers: [])
+                .keyboardShortcut("p")
                 .disabled(!player.canPlay)
             Button("Next Track") { player.next() }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
