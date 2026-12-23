@@ -1,11 +1,17 @@
 import MusicaLibrary
+import MusicaPlayback
 import SwiftUI
 
 public struct RootView: View {
     private let model: LibraryModel
+    private let player: Player
+    @ViewState private var selection: BrowserItem? = .library
     @ViewState private var isChoosingFolders = false
 
-    public init(model: LibraryModel) { self.model = model }
+    public init(model: LibraryModel, player: Player) {
+        self.model = model
+        self.player = player
+    }
 
     public var body: some View {
         content
@@ -36,7 +42,51 @@ public struct RootView: View {
                 Button("Add Music Folders…") { isChoosingFolders = true }
             }
         } else {
-            LibraryStatusView(model: model) { isChoosingFolders = true }
+            browser
         }
     }
+
+    private var browser: some View {
+        NavigationSplitView {
+            List(selection: $selection) {
+                Label("Library", systemImage: "music.note.house").tag(BrowserItem.library)
+                Section("Albums") {
+                    ForEach(model.albums) { album in
+                        VStack(alignment: .leading) {
+                            Text(PlaybackText.title(album)).lineLimit(1)
+                            Text(PlaybackText.artist(album)).font(.caption)
+                                .foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        .tag(BrowserItem.album(album.id))
+                    }
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+        } detail: {
+            detail
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            PlaybackBar(player: player) { selection = .album($0) }
+        }
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch selection {
+        case .library:
+            LibraryStatusView(model: model) { isChoosingFolders = true }
+        case .album(let id):
+            if let album = model.albums.first(where: { $0.id == id }) {
+                AlbumView(album: album, model: model, player: player).id(id)
+            } else {
+                ContentUnavailableView("This album is no longer in the library", systemImage: "opticaldisc")
+            }
+        case nil:
+            ContentUnavailableView("Choose an album", systemImage: "opticaldisc")
+        }
+    }
+}
+
+enum BrowserItem: Hashable {
+    case library
+    case album(Int64)
 }

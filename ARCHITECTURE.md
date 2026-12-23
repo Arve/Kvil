@@ -6,6 +6,7 @@
 Swift package, defined in `Package.swift`:
 - `MusicaApp`: executable entry point and scenes only.
 - `MusicaUI`: views and app lifecycle. Uses `Library` only through its public interface.
+- `MusicaPlayback`: queue, decoding, outputs and volume. No UI, and no dependency on the library.
 - `MusicaLibrary`: roots, scanning, metadata, album grouping and the database. No UI.
 
 Add other modules when their phase begins.
@@ -41,5 +42,16 @@ Add other modules when their phase begins.
 A scan lists files, compares size and modification time with the database, reads only what differs, then regroups. Files that disappear are marked missing, not deleted, so corrections and album identity survive moves, removed folders and offline drives.
 
 Grouping always runs over the whole library, but only differences are written. An album keeps its database ID while it keeps most of its tracks.
+
+## Playback module
+- `Player` (main actor): the public interface. Owns the queue, output selection, volumes and notices.
+- `PlaybackQueue`: value type with the album and queue rules.
+- `OutputSink`: protocol that plays a list of tracks and declares capabilities. It works at track level, so WiiM can be a sink in P6.
+- `LocalSink`: plays on this Mac. Each start decodes on its own dispatch queue, so slow reads never delay controls. Up to 20 seconds are held in memory.
+- `DecodePipeline`: turns files into one continuous stream of buffers.
+- `EngineRenderer`: `AVAudioEngine` on one device. App volume is a gain on the player.
+- `AudioDeviceSource`: lists outputs and reports changes. Faked in tests.
+
+When headphones are unplugged, macOS can change the default output before removing the old one. `Player` waits 0.5 seconds before following the default, so music does not jump to the speakers.
 
 Other subsystem design remains to be documented.

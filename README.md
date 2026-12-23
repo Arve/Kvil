@@ -2,7 +2,7 @@
 
 Musica is a local-first macOS music player for focused, album-oriented listening. It works without cloud services, telemetry or an account, and never modifies your original audio files.
 
-**Status:** early development. The app scans music folders and groups albums. It cannot browse or play music yet.
+**Status:** early development. The app scans music folders and groups albums. It plays albums without gaps on any output of the Mac. Full browsing and media keys come later.
 
 ## Build and test
 Requires an Apple silicon Mac with macOS 27.2.1 or later and Xcode Command Line Tools.

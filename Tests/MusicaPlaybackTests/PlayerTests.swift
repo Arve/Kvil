@@ -1,0 +1,167 @@
+import Foundation
+import Testing
+
+@testable import MusicaPlayback
+
+@MainActor
+private final class Setup {
+    let sink = FakeSink()
+    let devices = FakeDevices()
+    let suite = "musica-test-\(UUID())"
+    let defaults: UserDefaults
+    let player: Player
+
+    init() {
+        defaults = UserDefaults(suiteName: suite)!
+        player = Player(
+            sink: sink, devices: devices, defaults: defaults, settleTime: .milliseconds(100))
+    }
+    deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
+
+    func send(_ kind: SinkEvent.Kind, run: Int = 1) {
+        sink.continuation.yield(SinkEvent(run: run, kind: kind))
+    }
+}
+
+@MainActor
+struct PlayerTests {
+    @Test("PLAY-004: playing starts at the track and includes the rest of the album")
+    func play() {
+        let s = Setup()
+        s.player.play(album(1, count: 3), at: 1)
+        #expect(s.player.state == .playing)
+        #expect(
+            s.sink.commands == [
+                .start(
+                    run: 1, titles: ["T1", "T2"],
+                    SinkSettings(outputUID: "a", gain: 1, switchesSampleRate: false))
+            ])
+    }
+
+    @Test("QUE-001 to QUE-003: a queued album follows, and the current track is tracked")
+    func queue() async {
+        let s = Setup()
+        s.player.play(album(1, count: 1))
+        #expect(s.player.addToQueue(album(2, count: 2)))
+        #expect(!s.player.addToQueue(album(3, count: 1, isSingle: true)))
+        #expect(s.sink.commands.last == .append(["T0", "T1"]))
+        let entry = s.player.queue.upcoming[0].id
+        s.send(.started(.init(entry: entry, track: 1)))
+        #expect(await eventually { s.player.queue.currentTrack?.id == 201 })
+        s.send(.finished)
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.queue.current == nil)
+    }
+
+    @Test("QUE-001: an album queued just as playback ends still plays")
+    func lateQueue() async {
+        let s = Setup()
+        s.player.play(album(1, count: 2))
+        s.player.addToQueue(album(2, count: 1))
+        s.send(.finished)
+        #expect(await eventually { s.player.queue.current?.album.id == 2 })
+        #expect(s.player.state == .playing)
+        #expect(s.player.queue.upcoming.isEmpty)
+    }
+
+    @Test("Events from an earlier start are ignored")
+    func stale() async throws {
+        let s = Setup()
+        s.player.play(album(1, count: 2))
+        s.player.next()
+        s.send(.finished, run: 1)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(s.player.state == .playing)
+    }
+
+    @Test("Play and pause; Play with only a queue starts the queue")
+    func toggle() {
+        let s = Setup()
+        #expect(!s.player.canPlay)
+        s.player.addToQueue(album(1, count: 2))
+        s.player.togglePlay()
+        #expect(s.player.queue.current?.album.id == 1)
+        s.player.togglePlay()
+        #expect(s.player.state == .paused)
+        s.player.togglePlay()
+        #expect(s.sink.commands.suffix(2) == [.pause, .resume])
+    }
+
+    @Test("AUD-008, AUD-016: each output has its own remembered volume, at first 100%")
+    func volume() {
+        let s = Setup()
+        #expect(s.player.volume == 1)
+        s.player.setVolume(0.5)
+        #expect(s.sink.commands.last == .gain(0.25))
+        s.player.selectOutput("b")
+        #expect(s.player.volume == 1)
+        s.player.setVolume(0.2)
+        s.player.selectOutput("a")
+        #expect(s.player.volume == 0.5)
+        s.player.setVolume(7)
+        #expect(s.player.volume == 1)
+
+        s.player.selectOutput("b")
+        let later = Player(sink: FakeSink(), devices: s.devices, defaults: s.defaults)
+        #expect(later.outputID == "b")
+        #expect(later.volume == 0.2)
+    }
+
+    @Test("AUD-009: sample-rate switching is off by default")
+    func rate() {
+        #expect(!Setup().player.switchesSampleRate)
+    }
+
+    @Test("AUD-014: losing the output stops playback, selects the default and tells the user",
+        arguments: [true, false])
+    func lost(isChosen: Bool) async throws {
+        let s = Setup()
+        if isChosen { s.player.selectOutput("b") }
+        s.player.play(album(1, count: 2))
+        s.devices.set(isChosen ? ["a"] : ["b"], standard: isChosen ? "a" : "b")
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.selectedOutputID == nil)
+        #expect(s.player.outputID == (isChosen ? "a" : "b"))
+        #expect(s.player.notice?.contains("disconnected") == true)
+        #expect(s.sink.commands.last == .stop)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(s.sink.commands.last == .stop)  // Does not resume.
+    }
+
+    @Test("AUD-014: music does not jump to the speakers while headphones disappear")
+    func unplug() async throws {
+        let s = Setup()
+        s.player.play(album(1, count: 2))
+        s.devices.set(["a", "b"], standard: "b")  // The default changes first...
+        try await Task.sleep(for: .milliseconds(30))
+        s.devices.set(["b"], standard: "b")  // ...and then the old output goes.
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(!s.sink.commands.contains { if case .change = $0 { true } else { false } })
+    }
+
+    @Test("AUD-006: following the system default moves with it; a chosen output stays")
+    func defaultChanges() async throws {
+        let s = Setup()
+        s.player.play(album(1, count: 2))
+        s.devices.set(["a", "b"], standard: "b")
+        #expect(await eventually { s.player.outputID == "b" })
+        #expect(s.player.state == .playing)
+        s.player.selectOutput("a")
+        s.devices.set(["a", "b", "c"], standard: "c")
+        #expect(await eventually { s.player.outputs.count == 3 })
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(s.player.outputID == "a")
+    }
+
+    @Test("AUD-015: skipped tracks are mentioned, and an unavailable folder stops playback")
+    func notices() async {
+        let s = Setup()
+        s.player.play(album(1, count: 2))
+        s.send(.skipped(title: "Intro"))
+        #expect(await eventually { s.player.notice?.contains("Intro") == true })
+        #expect(s.player.state == .playing)
+        s.send(.folderUnavailable(name: "Rites"))
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.notice?.contains("Rites") == true)
+    }
+}

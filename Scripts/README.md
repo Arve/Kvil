@@ -13,7 +13,7 @@ Notarization is not covered yet (P9).
 ## test.sh
 `Scripts/test.sh` runs the unit tests and builds and checks both bundles, all in parallel. It exits non-zero if anything fails. Logs are in `.build/logs/`. It never launches the app.
 
-With Command Line Tools, the linker may warn about missing search paths under `CommandLineTools/Developer`. These warnings are harmless.
+With Command Line Tools, the linker may warn about missing search paths under `CommandLineTools/Developer`. SwiftPM adds these paths itself, and they are harmless. Leave them, rather than hiding linker warnings.
 
 Command Line Tools lack the plugin for SwiftUI's `@State` macro. Use `@ViewState` instead (`Sources/MusicaUI/ViewState.swift`).
 

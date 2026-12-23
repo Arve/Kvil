@@ -167,3 +167,18 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** Reading up to 8 TB once instead of twice. Sampled hashes were verified to survive tag edits in FLAC, ALAC, AAC, MP3, WAV and AIFF.
 - **Decision:** P2 computes quick fingerprints. P5 reads each file once for the full SHA-256, measurements and groove data. Until then tracks are "not measured", never successfully scanned.
 - **Requirements:** LIB-006, section 9.2, VIN-011
+
+## D-038 — Playback choices the specification left open
+- **Status:** Accepted (2026-12-23)
+- **Decision:** Singles play but do not queue. Previous on the first track restarts the album. Unreadable tracks are skipped; an unavailable folder stops playback. Copies play once. New outputs start at 100%.
+- **Requirements:** AUD-015, AUD-016, PLAY-005, PLAY-006
+
+## D-039 — Decode to one continuous stream in the output's format
+- **Status:** Accepted (2026-12-23)
+- **Decision:** `AVAudioFile` decodes and trims encoder padding, one sample-rate converter spans tracks of the same format, and `AVAudioEngine` plays the result. Files without gapless information (some MP3, raw AAC) keep their short gap; nothing is guessed.
+- **Rationale:** Tested on synthetic tones: joins are exact for WAV, FLAC and ALAC, and the length is right for MP3 and AAC.
+- **Requirements:** AUD-002 to AUD-004, AUD-009
+
+## D-040 — Windows do not use tabs
+- **Status:** Accepted (2026-12-23)
+- **Requirements:** UI-020

@@ -7,6 +7,7 @@ import Observation
 @Observable
 public final class LibraryModel {
     public private(set) var snapshot = LibrarySnapshot()
+    public private(set) var albums: [LibraryAlbum] = []
     public private(set) var openError: String?
     /// False until the first state arrives, so an empty library is not shown by mistake.
     public private(set) var isLoaded = false
@@ -29,6 +30,9 @@ public final class LibraryModel {
             Task { [weak self] in
                 for await snapshot in await library.snapshots() {
                     self?.snapshot = snapshot
+                    if let albums = try? await library.albums(), albums != self?.albums {
+                        self?.albums = albums
+                    }
                     self?.isLoaded = true
                 }
             }
@@ -37,6 +41,10 @@ public final class LibraryModel {
         } catch {
             openError = String(describing: error)
         }
+    }
+
+    func tracks(_ album: LibraryAlbum) async -> [LibraryTrack] {
+        (try? await library?.tracks(album: album.id)) ?? []
     }
 
     func addFolders(_ urls: [URL]) {

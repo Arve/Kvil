@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.5.0  
+**Version:** 0.6.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -166,6 +166,8 @@ An inferred album is named after its folder without the disc marker, or after th
 | AUD-011 | Native macOS fullscreen behaviour MUST be supported. |
 | AUD-012 | Fullscreen Now Playing MUST prevent sleep/screensaver activation while active. |
 | AUD-013 | Windowed playback need not prevent sleep/screensaver activation. |
+| AUD-015 | An unreadable track MUST be skipped with an in-app notice. If its folder is unavailable, playback MUST stop with an in-app notice. |
+| AUD-016 | Application volume MUST start at 100% for an output not used before. |
 
 ### 6.1 Output architecture
 
@@ -482,6 +484,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | LIB-007 | Moves found by a full rescan are logged, optionally with a notification. They MUST NOT block interaction or present dialogs. |
 | LIB-013 | Duplicates stay visible and separate. Where the app must pick one, prefer lossless, then higher bitrate. |
 | META-014 | Editions in different folders (for example, a box set copy) MUST NOT be merged just because tags match. A future duplicate search MAY relate them. |
+| UI-020 | Windows MUST NOT use tabs. |
 | UI-019 | Favorites apply to albums only and MUST be available from the media browser. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
@@ -511,4 +514,6 @@ A requirement change MUST be reflected here before the corresponding implementat
 | PLAY-002 | Pressing Play on another album MUST play it immediately. Queued albums remain queued (QUE-003). |
 | PLAY-003 | Play buttons MUST switch to the album view. Individual tracks MUST NOT have play buttons. |
 | PLAY-004 | Double-clicking a track MUST start its album from that track, with the rest of the album following. No tracks are queued individually. |
+| PLAY-005 | Album tracks MUST play in disc, track number and file name order. Copies of a track in one album (same disc, number and title) MUST play once, using the copy chosen by LIB-013 unless the user picked another. |
+| PLAY-006 | Singles MAY be played but not queued (QUE-001). Previous-track on the first track MUST restart the album. |
 | NORM-018 | If a track fails to scan, album gain MUST be calculated from the remaining tracks and the album flagged. |

@@ -1,0 +1,234 @@
+import Foundation
+import Observation
+
+/// Playback state and commands. Independent of the UI (AUD-005).
+///
+/// There is deliberately no seeking (PLAY-001).
+@MainActor
+@Observable
+public final class Player {
+    public enum State: Equatable, Sendable { case stopped, playing, paused }
+
+    public private(set) var state = State.stopped
+    public private(set) var queue = PlaybackQueue()
+    public private(set) var outputs: [AudioOutput] = []
+    /// Nil follows the system default output.
+    public private(set) var selectedOutputID: String?
+    /// The output in use, chosen or default.
+    public private(set) var outputID: String?
+    /// The app's own volume for the output in use, 0 to 1 (AUD-008).
+    public private(set) var volume = 1.0
+    public private(set) var switchesSampleRate: Bool
+    /// Something the user should know, shown inside the app (AUD-014).
+    public private(set) var notice: String?
+
+    private let sink: any OutputSink
+    private let devices: any AudioDeviceSource
+    private let defaults: UserDefaults
+    private let settleTime: Duration
+    private var run = 0
+    private var outputName = "The output"
+
+    private enum Key {
+        static let volumes = "outputVolumes"
+        static let output = "selectedOutput"
+        static let switchesSampleRate = "switchesSampleRate"
+    }
+
+    public convenience init() {
+        let devices = SystemAudioDevices()
+        self.init(sink: LocalSink(devices: devices), devices: devices, defaults: .standard)
+    }
+
+    init(
+        sink: any OutputSink, devices: any AudioDeviceSource, defaults: UserDefaults,
+        settleTime: Duration = .milliseconds(500)
+    ) {
+        self.sink = sink
+        self.devices = devices
+        self.defaults = defaults
+        self.settleTime = settleTime
+        switchesSampleRate = defaults.bool(forKey: Key.switchesSampleRate)
+        outputs = devices.outputs()
+        let saved = defaults.string(forKey: Key.output)
+        selectedOutputID = outputs.contains { $0.id == saved } ? saved : nil
+        use(selectedOutputID ?? devices.defaultOutputID())
+        let events = sink.events
+        Task { [weak self] in
+            for await event in events { self?.handle(event) }
+        }
+        let changes = devices.changes()
+        Task { [weak self] in
+            for await _ in changes { await self?.devicesChanged() }
+        }
+    }
+
+    // MARK: - Albums
+
+    /// Plays an album at once, optionally from a later track (PLAY-002, PLAY-004).
+    public func play(_ album: PlayableAlbum, at index: Int = 0) {
+        guard album.tracks.indices.contains(index) else { return }
+        queue.play(album, at: index)
+        startCurrent()
+    }
+
+    /// Queues a whole album. Returns false for singles (QUE-001).
+    @discardableResult
+    public func addToQueue(_ album: PlayableAlbum) -> Bool {
+        guard queue.add(album), let entry = queue.upcoming.last else { return false }
+        if state != .stopped { sink.append(run: run, items: PlaybackQueue.items(entry)) }
+        return true
+    }
+
+    // MARK: - Transport
+
+    public var canPlay: Bool { queue.current != nil || !queue.upcoming.isEmpty }
+
+    public func togglePlay() {
+        switch state {
+        case .playing:
+            state = .paused
+            sink.pause()
+        case .paused:
+            state = .playing
+            sink.resume()
+        case .stopped:
+            if queue.current == nil { queue.next() }
+            startCurrent()
+        }
+    }
+
+    public func next() {
+        guard queue.current != nil else { return }
+        queue.next()
+        startCurrent()
+    }
+
+    /// The previous track, or the start of the album from its first track.
+    public func previous() {
+        guard queue.current != nil else { return }
+        queue.previous()
+        startCurrent()
+    }
+
+    // MARK: - Output
+
+    public func selectOutput(_ id: String?) {
+        selectedOutputID = id
+        defaults.set(id, forKey: Key.output)
+        use(id ?? devices.defaultOutputID())
+        if state != .stopped { sink.change(settings) }
+    }
+
+    public func setVolume(_ value: Double) {
+        volume = min(1, max(0, value))
+        if let outputID {
+            var volumes = defaults.dictionary(forKey: Key.volumes) ?? [:]
+            volumes[outputID] = volume
+            defaults.set(volumes, forKey: Key.volumes)
+        }
+        sink.setGain(settings.gain)
+    }
+
+    public func setSwitchesSampleRate(_ value: Bool) {
+        switchesSampleRate = value
+        defaults.set(value, forKey: Key.switchesSampleRate)
+        if state != .stopped { sink.change(settings) }
+    }
+
+    public func dismissNotice() { notice = nil }
+
+    // MARK: - Private
+
+    private var settings: SinkSettings {
+        // Squared, so the lower half of the slider is useful too.
+        SinkSettings(
+            outputUID: outputID ?? "", gain: Float(volume * volume),
+            switchesSampleRate: switchesSampleRate)
+    }
+
+    private func startCurrent() {
+        run += 1
+        notice = nil
+        guard queue.current != nil else {
+            state = .stopped
+            sink.stop()
+            return
+        }
+        state = .playing
+        sink.start(run: run, items: queue.remaining, settings: settings)
+    }
+
+    private func use(_ id: String?) {
+        outputID = id
+        if let name = outputs.first(where: { $0.id == id })?.name { outputName = name }
+        volume = id.flatMap { defaults.dictionary(forKey: Key.volumes)?[$0] as? Double } ?? 1
+    }
+
+    private func handle(_ event: SinkEvent) {
+        guard event.run == run, state != .stopped else { return }
+        switch event.kind {
+        case .started(let position): queue.move(to: position)
+        case .skipped(let title): notice = "“\(title)” could not be played and was skipped."
+        case .finished:
+            // An album may have been queued just as the last one ended.
+            if let next = queue.upcoming.first {
+                queue.move(to: .init(entry: next.id, track: 0))
+                startCurrent()
+            } else {
+                queue.finish()
+                state = .stopped
+            }
+        case .folderUnavailable(let name):
+            stop("The folder “\(name)” is not available. Playback stopped.")
+        case .outputFailed:
+            outputs = devices.outputs()
+            if outputs.contains(where: { $0.id == outputID }) {
+                stop("\(outputName) could not be started. Playback stopped.")
+            } else {
+                outputLost()
+            }
+        }
+    }
+
+    private func stop(_ reason: String) {
+        run += 1
+        state = .stopped
+        sink.stop()
+        notice = reason
+    }
+
+    /// AUD-014: stop, select the system default and do not resume.
+    private func outputLost() {
+        let name = outputName
+        if state != .stopped {
+            stop("\(name) was disconnected. Playback stopped.")
+        } else if selectedOutputID != nil {
+            notice = "\(name) was disconnected."
+        }
+        selectedOutputID = nil
+        defaults.removeObject(forKey: Key.output)
+        use(devices.defaultOutputID())
+    }
+
+    private func devicesChanged() async {
+        if checkOutput() { return }
+        // When headphones are unplugged, macOS can change the default output before it removes them.
+        // Wait, so that music never jumps to the speakers.
+        try? await Task.sleep(for: settleTime)
+        if checkOutput() { return }
+        guard selectedOutputID == nil, let new = devices.defaultOutputID(), new != outputID else {
+            return
+        }
+        use(new)
+        if state != .stopped { sink.change(settings) }
+    }
+
+    /// Returns true if the output in use has disappeared.
+    private func checkOutput() -> Bool {
+        outputs = devices.outputs()
+        guard let outputID, !outputs.contains(where: { $0.id == outputID }) else { return false }
+        outputLost()
+        return true
+    }
+}

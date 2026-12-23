@@ -52,6 +52,38 @@ public struct LibraryTrack: Identifiable, Equatable, Sendable {
                 < ($1.isLossless ? 1 : 0, $1.bitRate ?? 0, -$1.id)
         }
     }
+
+    /// An album's tracks in playing order, with copies of the same track played once (PLAY-005).
+    /// A copy the user picked wins over the preferred one.
+    public static func playbackOrder(
+        _ tracks: [LibraryTrack], picked: Int64? = nil
+    ) -> [LibraryTrack] {
+        struct Identity: Hashable {
+            var disc: Int
+            var number: Int
+            var title: String
+        }
+        var copies: [Identity: [LibraryTrack]] = [:]
+        var result: [LibraryTrack] = []
+        for track in tracks {
+            if let number = track.trackNumber, let title = track.title {
+                let key = Identity(disc: track.disc ?? 1, number: number, title: title.lowercased())
+                copies[key, default: []].append(track)
+            } else {
+                result.append(track)  // Too little is known to call it a copy.
+            }
+        }
+        result += copies.values.compactMap { group in
+            group.first { $0.id == picked } ?? preferred(group)
+        }
+        return result.sorted { a, b in
+            let (left, right) = (a.position, b.position)
+            guard left == right else { return left < right }
+            return a.path.localizedStandardCompare(b.path) == .orderedAscending
+        }
+    }
+
+    private var position: (Int, Int) { (disc ?? 1, trackNumber ?? .max) }
 }
 
 /// LIB-010, LIB-011
