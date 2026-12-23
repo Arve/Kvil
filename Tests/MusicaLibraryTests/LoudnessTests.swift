@@ -119,6 +119,22 @@ struct AudioMeasurerTests {
         }
     }
 
+    @Test("Section 9.1: a file that can only be read in part is a failure, not measured as if complete")
+    func partlyDamaged() throws {
+        let folder = try TestFolder()
+        let tone = sine(-20, seconds: 6)
+        let whole = try write(folder, "a.flac", [tone, tone], [AVFormatIDKey: kAudioFormatFLAC])
+        #expect(abs(try AudioMeasurer.measure(whole).loudness - -20) < 0.1)
+        let data = try Data(contentsOf: URL(fileURLWithPath: whole))
+        try folder.writeData("cut.flac", data.prefix(data.count / 2))
+        #expect {
+            try AudioMeasurer.measure(folder.file("cut.flac").path)
+        } throws: { error in
+            guard case .failed(let reason) = error as? MeasurementError else { return false }
+            return reason.hasPrefix("The audio is damaged. Only ") && reason.hasSuffix(" of 6.0 seconds can be read.")
+        }
+    }
+
     @Test("NORM-026: combined loudness from stored blocks equals that of libebur128")
     func combined() throws {
         let folder = try TestFolder()

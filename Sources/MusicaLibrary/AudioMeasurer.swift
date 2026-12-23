@@ -154,13 +154,17 @@ enum AudioMeasurer {
         }
         defer { ebur128_destroy(&state) }
         if channels > 2 { mapChannels(reader, state!, channels) }
+        var declared = Int64(0)
+        size = UInt32(MemoryLayout<Int64>.size)
+        guard ExtAudioFileGetProperty(reader, kExtAudioFileProperty_FileLengthFrames, &size, &declared) == noErr
+        else { throw source.error("The audio cannot be decoded") }
 
         // The same 100 ms step as the library, so that every block is seen.
         let step = (rate + 5) / 10
         var samples = [Float](repeating: 0, count: step * channels)
         var blocks = LoudnessBlocks()
         var groove = Groove(rate: rate, channels: channels)
-        var steps = 0
+        var (steps, decoded) = (0, 0)
         reading: while true {
             try Task.checkCancellation()
             var filled = 0
@@ -182,10 +186,17 @@ enum AudioMeasurer {
             guard ebur128_add_frames_float(state, samples, filled) == Int32(EBUR128_SUCCESS.rawValue)
             else { throw MeasurementError.failed("The loudness cannot be measured.") }
             groove.add(samples, filled)
+            decoded += filled
             guard filled == step else { break reading }
             steps += 1
             var momentary = 0.0
             if steps >= 4, ebur128_loudness_momentary(state, &momentary) == 0 { blocks.add(momentary) }
+        }
+
+        // Some decoders stop at damaged data without an error. Encoders pad by far less than this.
+        if Int(declared) - decoded > rate / 2 {
+            let seconds = [decoded, Int(declared)].map { String(format: "%.1f", Double($0) / Double(rate)) }
+            throw source.error("The audio is damaged. Only \(seconds[0]) of \(seconds[1]) seconds can be read")
         }
 
         var (loudness, range, peak) = (0.0, 0.0, 0.0)

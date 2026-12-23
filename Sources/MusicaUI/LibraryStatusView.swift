@@ -38,11 +38,7 @@ struct LibraryStatusView: View {
             if snapshot.issueCount > 0 {
                 Section(LibraryText.issues(snapshot)) {
                     ForEach(snapshot.issues) { issue in
-                        VStack(alignment: .leading) {
-                            Text((issue.path as NSString).lastPathComponent)
-                            Text(issue.reason).font(.caption).foregroundStyle(.secondary)
-                        }
-                        .help(issue.path)
+                        PathRow(path: issue.path, detail: issue.reason)
                     }
                 }
             }
@@ -105,6 +101,7 @@ private struct LoudnessSection: View {
     }
 }
 
+/// A file and what is wrong with it. The full path can be selected and copied.
 private struct PathRow: View {
     let path: String
     let detail: String
@@ -112,9 +109,13 @@ private struct PathRow: View {
     var body: some View {
         VStack(alignment: .leading) {
             Text((path as NSString).lastPathComponent)
-            Text(detail).font(.caption).foregroundStyle(.secondary)
+            Group {
+                Text(path)
+                Text(detail)
+            }
+            .font(.caption).foregroundStyle(.secondary)
         }
-        .help(path)
+        .textSelection(.enabled)
     }
 }
 

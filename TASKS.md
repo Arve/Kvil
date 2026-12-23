@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P4 complete. P5 part A (measuring and normalization) is built and waits for manual checks. Part B (sidecar files) follows. One hardware check is left for later.
+**Status:** P1 to P4 complete. P5 part A (measuring and normalization) is complete. Part B (sidecar files) is being planned. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -122,11 +122,11 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   6. Edit Info has labelled Use Tag and Clear buttons instead of icons (added after the checks). Checked with window captures; the user approved the merge (2026-12-23).
 
 ### P5 part A — Measuring loudness and normalization
-- **Status:** built (2026-12-23), waiting for manual checks
+- **Status:** complete (2026-12-23)
 - **Requirements:** NORM-010 to NORM-026, NORM-030, NORM-032, NORM-034 to NORM-036, sections 8 (local output), 9.1, 9.2 (database) and 9.4, VIN-011 (data only).
 - **Not covered:** `.r128x.json` files and reconciliation come in part B. NORM-031 waits for mixtapes.
 - **Files:** `Package.swift`, `Sources/MusicaLibrary/`, `Sources/MusicaPlayback/`, `Sources/MusicaUI/`, `Tests/`
-- **Tests:** `Scripts/test.sh`, 190 pass (23 new).
+- **Tests:** `Scripts/test.sh`, 191 pass (24 new).
 - **Compared:** six tracks of the user's library agree with their logs and with ffmpeg within rounding.
 - **Decisions:** D-050 to D-052.
 - **Library trial (2026-12-23, on a copy of the database):** all 250 albums got values from the logs at once, 58 of them with some tracks missing. 157 log rows and 157 files do not match by name, because the logs lost accented letters. 100 measured tracks had no failures and no differences over 0.5. The full pass was estimated at 52 minutes. In real use (3,473 tracks, Wi-Fi) it reads about 24 MB/s, about an hour in all, while the connection can carry about 46 MB/s.
@@ -138,7 +138,10 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   2. Playing during the pass has no dropouts. Result: (2026-12-23): pass.
   3. Integrated Loudness: a loud and a quiet album sound closer in level, and the tracks of an album keep their differences. Result: (2026-12-23): pass.
   4. Queue two albums with different levels. There is no gap or click where they join. Result: (2026-12-23): pass.
-  5. When the pass has finished: the failures and differences in Overview make sense. Result:
+  5. When the pass has finished: the failures and differences in Overview make sense. Result (2026-12-23): pass, but the full paths should be visible.
+- **After the checks (2026-12-23):**
+  - Lists of files in Overview show the full path, which can be selected and copied. Checked with a window capture.
+  - Fixed: a file damaged partway was measured as if complete, because some decoders stop without an error. It is now a failure. All 3,462 measured tracks of the user's library had been read in full.
 
 ## Task reporting template
 For each task, record:
