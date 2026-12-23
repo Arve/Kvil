@@ -1,13 +1,13 @@
 # Implementation status
 
-**Status:** P1, P2, P3 and P4 part A complete. P4 part B (file browser, album fixing, corrections) is built and waits for manual checks. One hardware check is left for later.
+**Status:** P1 to P4 complete. P5 is being planned. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
 - [x] P1 — macOS app shell, build/sign scripts and test harness.
 - [x] P2 — Library scanning, metadata and database.
 - [x] P3 — Audio decoding, local playback and gapless playback. (One hardware check left, see Checks for later.)
-- [ ] P4 — Browse UI, file browser (UI-011–UI-018), Now Playing and macOS media controls.
+- [x] P4 — Browse UI, file browser (UI-011–UI-018), Now Playing and macOS media controls.
 - [ ] P5 — Full pass (SHA-256, R128/ReplayGain, groove data), sidecar logs and normalization.
 - [ ] P6 — WiiM UPnP server/control point and device volume.
 - [ ] P7 — Local recommendations.
@@ -102,7 +102,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Done after the checks:** Cmd-P removed, Cmd-Up and Cmd-Down change the volume, and Cmd with an arrow works in the search field again.
 
 ### P4 part B — File browser, fixing albums and corrections
-- **Status:** built (2026-12-23), waiting for manual checks
+- **Status:** complete (2026-12-23)
 - **Requirements:** UI-011 to UI-018, UI-034 to UI-036, KEY-001 (file browser), META-002, META-017, META-018, LIB-005.
 - **Files:** `Sources/MusicaLibrary/`, `Sources/MusicaUI/`, `Tests/`
 - **Tests:** `Scripts/test.sh`, 167 pass (25 new). No existing test was changed.
@@ -119,7 +119,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   3. Joining folders, and returning to automatic grouping. Result (2026-12-23): pass.
   4. Clearing fields: which results are unexpected or unwanted (META-018)? Result (2026-12-23): as expected.
   5. Show in Finder opens the right place, for a track, an album and a folder. Result: (2026-12-23): pass.
-  6. Edit Info has labelled Use Tag and Clear buttons instead of icons (added after the checks). Result:
+  6. Edit Info has labelled Use Tag and Clear buttons instead of icons (added after the checks). Checked with window captures; the user approved the merge (2026-12-23).
 
 ## Task reporting template
 For each task, record:
