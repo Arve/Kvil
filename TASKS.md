@@ -78,7 +78,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Resolved in P4:** macOS logged a "reentrant operation" table warning at launch. It no longer appears now that the cover grid has replaced the long list.
 
 ### P4 part A — Browsing, search, Now Playing and media keys
-- **Status:** in progress (manual checks not verified)
+- **Status:** complete (2026-12-23)
 - **Requirements:** UI-001 to UI-004, UI-008, UI-019, UI-021 to UI-025, SRCH-001 to SRCH-004, KEY-001 (artists and genres), KEY-002 (local output), KEY-003, AUD-010, AUD-012, PLAY-003, LIB-008, LIB-010, LIB-011, META-001 (older genre tag).
 - **Not covered:** KEY-001 in the file browser comes in part B.
 - **Files:** `Sources/MusicaUI/`, `Sources/MusicaLibrary/`, `Sources/MusicaPlayback/Player.swift`, `Tests/`
@@ -93,11 +93,11 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Fixed on the way:** a finished scan could briefly be shown without its albums.
 - **Tests changed with approval:** `volumeKeys` and `keys` check that plain arrows leave the volume alone. `controlCenterSeeking` checks that the position stays visible with seeking off.
 - **Manual checks of the redesign** (human judgement or macOS itself):
-  4. The look of Home, an album page, Now Playing and the bar, in light and dark. Result (2026-12-23): pass, except that the bar disappeared on album pages. Fixed; seen in window captures of every kind of page, user check pending.
+  4. The look of Home, an album page, Now Playing and the bar, in light and dark. Result (2026-12-23): pass, except that the bar disappeared on album pages. Fixed; second check (2026-12-23): pass.
   5. Drag the position slider while listening. The music continues without noise. Result (2026-12-23): pass.
-  6. With seeking off in Settings, Control Center shows a position slider that does not react. Result: not verified (changed after the first check).
+  6. With seeking off in Settings, Control Center shows a position slider that does not react. Result (2026-12-23): pass.
   7. Ctrl-Cmd-F enters and leaves full screen. Result (2026-12-23): pass.
-  8. Settings can force light or dark. Quitting on an album page and opening Musica again returns to it. Result: not verified.
+  8. Settings can force light or dark. Quitting on an album page and opening Musica again returns to it. Result (2026-12-23): pass.
 - **Added after the checks:** UI-031 to UI-033, and Recently Added in Home.
 - **Done after the checks:** Cmd-P removed, Cmd-Up and Cmd-Down change the volume, and Cmd with an arrow works in the search field again.
 
