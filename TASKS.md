@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P4 complete. P5 part A (measuring and normalization) is complete. Part B (sidecar files) is being planned. One hardware check is left for later.
+**Status:** P1 to P5 complete. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -8,7 +8,7 @@
 - [x] P2 — Library scanning, metadata and database.
 - [x] P3 — Audio decoding, local playback and gapless playback. (One hardware check left, see Checks for later.)
 - [x] P4 — Browse UI, file browser (UI-011–UI-018), Now Playing and macOS media controls.
-- [ ] P5 — Full pass (SHA-256, R128/ReplayGain, groove data), sidecar logs and normalization.
+- [x] P5 — Full pass (SHA-256, R128/ReplayGain, groove data), sidecar logs and normalization.
 - [ ] P6 — WiiM UPnP server/control point and device volume.
 - [ ] P7 — Local recommendations.
 - [ ] P8 — Metal vinyl rendering, including depth maps from groove data.
@@ -142,6 +142,19 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **After the checks (2026-12-23):**
   - Lists of files in Overview show the full path, which can be selected and copied. Checked with a window capture.
   - Fixed: a file damaged partway was measured as if complete, because some decoders stop without an error. It is now a failure. All 3,462 measured tracks of the user's library had been read in full.
+
+### P5 part B — Sidecar files
+- **Status:** complete (2026-12-23). `AppSession` turns on `writesSidecars`.
+- **Requirements:** NORM-037 to NORM-039, sections 9.2 and 9.3.
+- **Files:** `Sources/MusicaLibrary/`, `Sources/MusicaUI/LibraryStatusView.swift`, `Tests/MusicaLibraryTests/SidecarTests.swift`
+- **Tests:** `Scripts/test.sh`, 199 pass (8 new). No existing test was changed.
+- **Decision:** D-053.
+- **Checked:** the 292 files of the user's library, written to `build/sidecar-preview` on the Mac. Every folder and track is there, and all 3,221 values that are also in the logs agree within 0.5.
+- **Known limit:** when a folder is renamed, the file with the old name stays beside the new one. On the user's network share, macOS adds a hidden `._` file to each written file; an app cannot prevent this.
+- **Before the real library:** each step needs the user's approval.
+  1. The user looks at `build/sidecar-preview`. Result (2026-12-23): approved.
+  2. Write to `/Volumes/Music/Musica-tests` only. Result (2026-12-23): 25 files for 25 folders, no other file changed by Musica, and nothing is rewritten by a new library. Fixed on the way: files were replaced when only the measuring time differed.
+  3. Turn it on in the app, for the whole library. Result (2026-12-23): 267 new files in 95 seconds. Names, sizes and dates of all other files are unchanged, and so are the contents of the logs. A restart writes nothing.
 
 ## Task reporting template
 For each task, record:

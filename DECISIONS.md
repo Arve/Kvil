@@ -244,3 +244,9 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-23)
 - **Decision:** Each track keeps a histogram of its 400 ms loudness blocks in steps of 0.1 LU. Album ReplayGain is calculated from these, so a new grouping needs no new pass over the files.
 - **Requirements:** NORM-026
+
+## D-053 — How sidecars are written and read
+- **Status:** Accepted (2026-12-23)
+- **Decision:** One file per folder, named after it like the logs. Names include the user's corrections. A new library uses the values at once and checks the fingerprints in the full pass. Files that are not understood are never replaced.
+- **Rationale:** A sidecar does not save the full pass, because comparing the fingerprint means reading the whole file, and groove data is only in the database.
+- **Requirements:** NORM-037 to NORM-039, sections 9.2 and 9.3

@@ -76,7 +76,7 @@ private struct LoudnessSection: View {
             }
             if status.temporary > 0 {
                 Text(
-                    "\(LibraryText.count(status.temporary, "track uses", "tracks use")) values from an earlier log until then."
+                    "\(LibraryText.count(status.temporary, "track uses", "tracks use")) values from an earlier scan until then."
                 )
                 .font(.callout).foregroundStyle(.secondary)
             }
@@ -87,6 +87,9 @@ private struct LoudnessSection: View {
                 ForEach(status.differences) {
                     PathRow(path: $0.path, detail: LibraryText.difference($0))
                 }
+            }
+            list("Results could not be saved beside the music", status.sidecarProblemCount) {
+                ForEach(status.sidecarProblems) { PathRow(path: $0.path, detail: $0.reason) }
             }
             list("Log entries and files without a match", status.unmatchedCount) {
                 ForEach(status.unmatched) { PathRow(path: $0.path, detail: $0.reason) }

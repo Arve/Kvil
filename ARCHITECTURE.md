@@ -39,6 +39,7 @@ Add other modules when their phase begins.
 - `LibraryStore` (actor): owns the SQLite connection. Writes in batches and only what changed.
 - `FolderMonitor`: FSEvents wrapper.
 - `AudioMeasurer`: the full pass over one file: fingerprint, R128 loudness and groove data. Uses the vendored libebur128 (`CEBUR128`).
+- `Sidecar`: writes and reads the `.r128x.json` file of each folder.
 - `LoudnessLog`: reads `.r128x.log` files from other programs.
 
 A scan lists files, compares size and modification time with the database, reads only what differs, then regroups. Files that disappear are marked missing, not deleted, so corrections and album identity survive moves, removed folders and offline drives.

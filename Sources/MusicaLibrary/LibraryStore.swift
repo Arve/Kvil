@@ -138,6 +138,15 @@ actor LibraryStore {
         CREATE INDEX tracks_measurement ON tracks(measurement_state, path);
         UPDATE roots SET scan_pending = 1;
         """,
+        // P5 part B. The digest is that of the file on disk. Values from a sidecar have the
+        // fingerprint of their audio; those from a log do not.
+        """
+        CREATE TABLE sidecars (
+            folder TEXT PRIMARY KEY, size INTEGER NOT NULL, modified REAL NOT NULL,
+            seen_at REAL NOT NULL, digest TEXT, error TEXT
+        );
+        ALTER TABLE log_values ADD COLUMN fingerprint TEXT;
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
