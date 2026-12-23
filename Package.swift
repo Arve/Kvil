@@ -11,6 +11,9 @@ let package = Package(
         .executableTarget(name: "MusicaApp", dependencies: ["MusicaPlayback", "MusicaUI"]),
         .testTarget(name: "MusicaLibraryTests", dependencies: ["MusicaLibrary"]),
         .testTarget(name: "MusicaPlaybackTests", dependencies: ["MusicaPlayback"]),
+        .testTarget(
+            name: "MusicaIntegrationTests",
+            dependencies: ["MusicaLibrary", "MusicaPlayback", "MusicaUI"]),
         .testTarget(name: "MusicaUITests", dependencies: ["MusicaUI"]),
     ]
 )

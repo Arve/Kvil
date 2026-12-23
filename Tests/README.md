@@ -15,6 +15,11 @@ Important initial test areas:
 - Sidecar/database reconciliation.
 - Original audio-file immutability.
 
+## Integration tests
+`MusicaIntegrationTests` runs a real library and player on synthetic files. Sound goes through Apple's audio engine into memory, never to a device. One test mounts and ejects a small disk image in a temporary folder.
+
+Prefer automating a check here. Ask the human only for what needs real hardware or human judgement.
+
 ## Test audio
 `Fixtures/Audio/` holds 0.2-second synthetic tones, one per format, made once with ffmpeg. Building and testing do not need ffmpeg. Other test files are generated in temporary folders. Never point a test at real music.
 

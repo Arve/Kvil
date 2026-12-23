@@ -28,6 +28,8 @@ final class EngineRenderer: Renderer {
     private let initialRate: Double?
     private var observer: (any NSObjectProtocol)?
     private var shouldRun = false
+    /// Played back counts the device's delay too, but is only reported with a device.
+    private var playedCallback = AVAudioPlayerNodeCompletionCallbackType.dataPlayedBack
 
     /// Plays on a device.
     init(
@@ -54,6 +56,7 @@ final class EngineRenderer: Renderer {
         switchableRates = []
         deviceRate = { nil }
         initialRate = nil
+        playedCallback = .dataRendered
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
         try connect()
     }
@@ -76,7 +79,7 @@ final class EngineRenderer: Renderer {
     }
 
     func schedule(_ buffer: AVAudioPCMBuffer, onPlayed: @escaping @Sendable () -> Void) {
-        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in onPlayed() }
+        player.scheduleBuffer(buffer, completionCallbackType: playedCallback) { _ in onPlayed() }
     }
 
     func play() throws {
