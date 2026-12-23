@@ -19,7 +19,7 @@ struct InfoEditorView: View {
             }
             .formStyle(.grouped)
             HStack {
-                Button("Reset All to Tags") { editor.resetAll() }.disabled(!editor.canResetAll)
+                Button("Use All Tags") { editor.resetAll() }.disabled(!editor.canResetAll)
                 Spacer()
                 Button("Cancel", role: .cancel) { session.editor = nil }
                     .keyboardShortcut(.cancelAction)
@@ -28,7 +28,7 @@ struct InfoEditorView: View {
             }
             .padding(20)
         }
-        .frame(width: 520, height: 600)
+        .frame(width: 600, height: 600)
     }
 }
 
@@ -45,12 +45,12 @@ private struct FieldRow: View {
                     prompt: Text(field.placeholder)
                 )
                 .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
-                Button("Clear", systemImage: "xmark.circle.fill") { editor.clear(field.id) }
-                    .disabled(!field.canClear).help("Clear: treat this as unknown")
-                Button("Reset", systemImage: "arrow.uturn.backward") { editor.reset(field.id) }
-                    .disabled(!field.canReset).help("Reset to the tag in the file")
+                Button("Use Tag") { editor.reset(field.id) }
+                    .disabled(!field.canReset).help("Trust the tag in the file")
+                Button("Clear") { editor.clear(field.id) }
+                    .disabled(!field.canClear).help("Ignore the tag and treat this as unknown")
             }
-            .labelStyle(.iconOnly).buttonStyle(.borderless)
+            .controlSize(.small)
         } label: {
             Text(InfoEditor.label(field.id))
             if let note = field.note {

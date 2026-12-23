@@ -220,8 +220,8 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** META-017
 
 ## D-048 — A cleared field is unknown
-- **Status:** On trial (2026-12-23); the user wants to explore the consequences while testing
-- **Decision:** Clearing hides the tag instead of restoring it. Restoring is a separate command.
+- **Status:** Accepted (2026-12-23), after a trial
+- **Decision:** Each field has two labelled commands. Clear hides the tag. Use Tag removes the correction, so the field follows the tag again, also if the file is retagged later.
 - **Requirements:** META-018
 
 ## D-049 — File browser choices

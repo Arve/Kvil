@@ -118,7 +118,8 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   2. Correcting an album, and resetting it. Result (2026-12-23): pass.
   3. Joining folders, and returning to automatic grouping. Result (2026-12-23): pass.
   4. Clearing fields: which results are unexpected or unwanted (META-018)? Result (2026-12-23): as expected.
-  5. Show in Finder opens the right place, for a track, an album and a folder. Result:
+  5. Show in Finder opens the right place, for a track, an album and a folder. Result: (2026-12-23): pass.
+  6. Edit Info has labelled Use Tag and Clear buttons instead of icons (added after the checks). Result:
 
 ## Task reporting template
 For each task, record:

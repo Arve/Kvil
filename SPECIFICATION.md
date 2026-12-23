@@ -85,7 +85,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-015 | Tracks without an album tag MUST be grouped into an inferred album when their folder indicates one, as defined in 5.2.2. |
 | META-016 | The database MUST record the tagging fidelity of each track (`tagged`, `inferred` or `low`) with the reason. |
 | META-017 | The original release year and the year of this release MUST be kept apart. Both are read from tags where present and can be corrected. If only one is known, it is shown as it is. A reissue shows both. |
-| META-018 | Clearing a field MUST mark it as unknown: the tag is hidden, and nothing is put in its place. Rules that work without a tag, such as inferred albums (5.2.2), then apply. Each field MUST show its original tag and be able to return to it. *On trial, see D-048.* |
+| META-018 | Clearing a field MUST mark it as unknown: the tag is hidden, and nothing is put in its place. Rules that work without a tag, such as inferred albums (5.2.2), then apply. Each field MUST show its original tag, and offer both Use Tag, which trusts the tag again, and Clear. |
 
 #### 5.2.1 Multi-disc grouping
 
