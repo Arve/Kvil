@@ -27,4 +27,6 @@ For hardware checks, give the human (TEST-002):
 - numbered steps with the expected result of each;
 - what to report back: pass or fail, what was observed, and any logs.
 
+Provide synthetic files for checks that need the user, with short tracks and an example of what failure sounds or looks like. They live in `/Volumes/Music/Musica-tests` with steps in `README.txt`, outside the repository. Automated tests never use them.
+
 Record the reported result in `TASKS.md`. Until then, mark the check as not verified.

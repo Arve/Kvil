@@ -17,10 +17,10 @@
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
 
 ## Checks for later
-Assumed to work, but not verified on real hardware (TEST-002). Do them when the setup allows, and before P9 at the latest.
-- [ ] **P3 check 1, gapless playback by ear (AUD-003):** no gap or click between tracks that run into each other. Deferred because waiting for a track to end takes too long without seeking. A short track that runs into the next one makes it quicker. Automated tests on synthetic tones pass.
-- [ ] **P3 check 5, losing the output while playing (AUD-014):** playback stops, nothing comes from the speakers, and a notice shows. Needs an output that can be unplugged or disconnected. Automated tests with fake devices pass.
-- [ ] **P2 check 5, ejecting an external drive (UI-018):** the folder shows as offline, and recovers when reconnected.
+Assumed to work, but not verified on real hardware (TEST-002). Do them when the setup allows, and before P9 at the latest. Synthetic files and steps for all three are in `/Volumes/Music/Musica-tests` (`README.txt`), and need no extra hardware.
+- [ ] **P3 check 1, gapless playback by ear (AUD-003):** no gap or click between tracks that run into each other. Deferred because waiting for a track to end takes too long without seeking. The "1 Gapless" test albums take 24 seconds each. Automated tests on synthetic tones pass.
+- [ ] **P3 check 5, losing the output while playing (AUD-014):** playback stops, nothing comes from the speakers, and a notice shows. An aggregate device in Audio MIDI Setup can stand in for one that is unplugged. Automated tests with fake devices pass.
+- [ ] **P2 check 5, ejecting an external drive (UI-018):** the folder shows as offline, and recovers when reconnected. A disk image can stand in for the drive.
 
 ## Task records
 
