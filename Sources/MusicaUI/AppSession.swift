@@ -126,6 +126,14 @@ public final class AppSession {
     // MARK: - Keys
 
     private func handle(_ event: NSEvent) -> Bool {
+        if let text = event.window?.firstResponder as? NSText,
+            KeyAction.belongsToText(
+                event.charactersIgnoringModifiers ?? "",
+                isCommand: event.modifierFlags.contains(.command), isEditing: true)
+        {
+            text.interpretKeyEvents([event])
+            return true
+        }
         guard let window, event.window === window, window.attachedSheet == nil,
             event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
             let characters = event.characters

@@ -148,7 +148,6 @@ public struct PlaybackCommands: Commands {
         CommandMenu("Playback") {
             // Space works too. As a menu shortcut it would block spaces in the search field.
             Button(player.state == .playing ? "Pause" : "Play") { player.togglePlay() }
-                .keyboardShortcut("p")
                 .disabled(!player.canPlay)
             Button("Next Track") { player.next() }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
@@ -156,6 +155,11 @@ public struct PlaybackCommands: Commands {
             Button("Previous Track") { player.previous() }
                 .keyboardShortcut(.leftArrow, modifiers: .command)
                 .disabled(player.queue.current == nil)
+            Divider()
+            Button("Volume Up") { player.setVolume(player.volume + KeyAction.volumeStep) }
+                .keyboardShortcut(.upArrow, modifiers: .command)
+            Button("Volume Down") { player.setVolume(player.volume - KeyAction.volumeStep) }
+                .keyboardShortcut(.downArrow, modifiers: .command)
         }
     }
 }

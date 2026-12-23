@@ -198,3 +198,12 @@ Record settled product and technical decisions here. Each decision should have a
 - **Decision:** An index of folded names is built from the database when first needed, and dropped when the library changes. Not SQLite full-text search.
 - **Rationale:** No extra writes (PERF-003), any part of a word can match, and regular expressions use the same data. 100,000 synthetic tracks take about 0.25 seconds in a debug build.
 - **Requirements:** SRCH-001 to SRCH-003, PERF-002
+
+## D-044 — Seeking is allowed, with an option to disable it
+- **Status:** Accepted (2026-12-23); supersedes the "without seeking" part of D-027
+- **Requirements:** PLAY-001, PLAY-007
+
+## D-045 — Direction for Now Playing and the playback controls
+- **Status:** Accepted (2026-12-23). The detailed design is still under discussion.
+- **Decision:** Cover on the left with large controls on the right, a background that takes on the cover's character, and Liquid Glass controls at the bottom. Keeping the display awake becomes a preference.
+- **Requirements:** AUD-012, UI-026 to UI-028, KEY-002, KEY-005, KEY-006

@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.7.0  
+**Version:** 0.8.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -164,7 +164,7 @@ An inferred album is named after its folder without the disc marker, or after th
 | AUD-009 | Automatic sample-rate switching MUST be optional and disabled by default. |
 | AUD-010 | The application MUST support macOS media controls. |
 | AUD-011 | Native macOS fullscreen behaviour MUST be supported. |
-| AUD-012 | Fullscreen Now Playing MUST prevent sleep/screensaver activation while active. |
+| AUD-012 | Fullscreen Now Playing MUST prevent sleep/screensaver activation while active. Preferences MUST offer an option to turn this off. It is on by default. |
 | AUD-013 | Windowed playback need not prevent sleep/screensaver activation. |
 | AUD-015 | An unreadable track MUST be skipped with an in-app notice. If its folder is unavailable, playback MUST stop with an in-app notice. |
 | AUD-016 | Application volume MUST start at 100% for an output not used before. |
@@ -454,6 +454,8 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-009 | Define threat model and implementation for optional database encryption. **Policy resolved (SEC-006); method and any dependency open.** |
 | TBD-010 | Confirm whether manual vinyl flipping affects playback order or only visual presentation. **Resolved (D-012).** |
 | TBD-011 | How is a file fingerprint computed (content hash, or size and modification time)? **Resolved: audio-data SHA-256 (D-016).** |
+| TBD-012 | Do Cmd-Left and Cmd-Right move within the track or between tracks? Do Space and the plain arrows remain? Until settled, they skip tracks and all remain. |
+| TBD-013 | The mockup for UI-027 shows a repeat control, but QUE-002 forbids repeat. |
 
 ## 16. Agent implementation rules
 
@@ -490,6 +492,9 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-023 | An album counts as recently played once one of its tracks has played to its end. |
 | UI-024 | Albums without a genre MUST be shown under "No genre". Genres MUST NOT be guessed. |
 | UI-025 | The application has one browsing window. |
+| UI-026 | The background of Now Playing MUST take on characteristics, such as the colours, of the album cover when there is one. |
+| UI-027 | Now Playing and the album view MUST have large playback controls to the right of the cover, as in `Mockups/p4a-now-playing.png`. The mockup's "Cover Art" control is not part of the design, and its repeat control conflicts with QUE-002 (TBD-013). |
+| UI-028 | The playback controls at the bottom of the window MUST use Liquid Glass and show the album cover. |
 | UI-019 | Favorites apply to albums only and MUST be available from the media browser. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
@@ -497,9 +502,11 @@ A requirement change MUST be reflected here before the corresponding implementat
 | QUE-004 | (Later) Mixtapes are a separate browser feature with deliberate user friction. |
 | AUD-014 | If the selected output becomes unavailable, playback MUST stop, the system default output MUST become selected without resuming, and an in-app notification MUST be shown. Modal or system-wide dialogs MUST NOT be used. |
 | KEY-001 | In the file browser and artist views, typing MUST focus the closest match. |
-| KEY-002 | In Now Playing and vinyl views, up/down arrows MUST change application or renderer volume, within WIIM-013 limits. |
+| KEY-002 | Cmd-Up and Cmd-Down MUST change application or renderer volume in every view, within WIIM-013 limits. In Now Playing and vinyl views, up/down arrows without Cmd also do so (TBD-012). |
 | KEY-003 | Media playback keys MUST work while the app runs, even with no window. |
 | KEY-004 | macOS volume keys MUST NOT change WiiM volume. |
+| KEY-005 | Playback shortcuts MUST be the media keys, the volume shortcuts in KEY-002, and Cmd-Left and Cmd-Right for rewind and fast-forward (TBD-012). While text is being edited, Cmd with an arrow MUST keep its text meaning. |
+| KEY-006 | Full screen MUST have the standard macOS keyboard shortcut. |
 | WIIM-015 | The WiiM volume control MUST be unavailable until the volume has been read from the device. |
 | WIIM-016 | When a WiiM is the selected output, the app MUST show what it is playing. |
 | SRV-001 | An option, off by default, MUST let the UPnP Media Server keep running after the last window closes, discoverable by compatible streamers. Devices going offline is acceptable. |
@@ -515,10 +522,11 @@ A requirement change MUST be reflected here before the corresponding implementat
 | SRCH-002 | Ranking MUST remember chosen results and favour them over stricter matches. This history stays local. |
 | SRCH-003 | Regular expression search, using Apple's built-in syntax, MUST be available only when enabled in preferences. |
 | SRCH-004 | Choosing a track result opens its album. Search MUST NOT queue single tracks. |
-| PLAY-001 | Previous-track and next-track controls MUST exist. In-track seeking, scrubbing and cueing MUST NOT be provided. |
+| PLAY-001 | Previous-track and next-track controls MUST exist. A control for seeking within a track MUST be provided, unless seeking is disabled (PLAY-007). |
 | PLAY-002 | Pressing Play on another album MUST play it immediately. Queued albums remain queued (QUE-003). |
 | PLAY-003 | Play buttons MUST switch to the album view. Individual tracks MUST NOT have play buttons. |
 | PLAY-004 | Double-clicking a track MUST start its album from that track, with the rest of the album following. No tracks are queued individually. |
 | PLAY-005 | Album tracks MUST play in disc, track number and file name order. Copies of a track in one album (same disc, number and title) MUST play once, using the copy chosen by LIB-013 unless the user picked another. |
 | PLAY-006 | Singles MAY be played but not queued (QUE-001). Previous-track on the first track MUST restart the album. |
+| PLAY-007 | Preferences MUST offer an option to disable seeking. It then disappears everywhere, including Control Center. Seeking is available by default. |
 | NORM-018 | If a track fails to scan, album gain MUST be calculated from the remaining tracks and the album flagged. |

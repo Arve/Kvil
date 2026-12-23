@@ -16,6 +16,17 @@ struct BrowserTests {
         #expect(KeyAction.action(for: up, in: .init(acceptsTyping: true)) == nil)
     }
 
+    @Test("Cmd with an arrow stays with the text being edited, and is a shortcut otherwise")
+    func commandArrows() {
+        let left = String(UnicodeScalar(NSLeftArrowFunctionKey)!)
+        for key in [up, down, left] {
+            #expect(KeyAction.belongsToText(key, isCommand: true, isEditing: true))
+            #expect(!KeyAction.belongsToText(key, isCommand: true, isEditing: false))
+            #expect(!KeyAction.belongsToText(key, isCommand: false, isEditing: true))
+        }
+        #expect(!KeyAction.belongsToText("f", isCommand: true, isEditing: true))
+    }
+
     @Test("Space plays and pauses, except while typing")
     func space() {
         #expect(KeyAction.action(for: " ", in: .init()) == .togglePlay)

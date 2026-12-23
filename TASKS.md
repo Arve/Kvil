@@ -85,9 +85,11 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Tests:** `Scripts/test.sh`.
 - **Decisions:** D-041 to D-043. D-042 needs the user's confirmation.
 - **Manual checks** (need macOS itself or human judgement):
-  1. The look of the album grid, album view, sidebar and Now Playing. Result: not verified.
-  2. Media keys work with Musica's window closed, and Control Center shows the track without a position slider. Result: not verified.
-  3. Now Playing in full screen for longer than the display sleep time. The display stays on. Result: not verified.
+  1. The look of the album grid, album view, sidebar and Now Playing. Result (2026-12-23): needs discussion. See the follow-up below.
+  2. Media keys work with Musica's window closed, and Control Center shows the track without a position slider. Result (2026-12-23): pass, before seeking was requested.
+  3. Now Playing in full screen for longer than the display sleep time. The display stays on. Result (2026-12-23): pass.
+- **Follow-up, requested and not started:** the design in UI-026 to UI-028, seeking (PLAY-001, PLAY-007), the display sleep option (AUD-012), the full screen shortcut (KEY-006). Open: TBD-012, TBD-013.
+- **Done after the checks:** Cmd-P removed, Cmd-Up and Cmd-Down change the volume, and Cmd with an arrow works in the search field again.
 
 ## Task reporting template
 For each task, record:
