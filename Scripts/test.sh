@@ -22,7 +22,12 @@ expect() { # requirement, description, expected, actual
 }
 
 unit_tests() {
-    swift test --package-path "$root" --scratch-path "$root/.build/test" --jobs "$jobs"
+    local args=(--package-path "$root" --scratch-path "$root/.build/test" --jobs "$jobs")
+    # SwiftPM sometimes omits the Swift Testing macro folder, which fails the build.
+    local plugins
+    plugins="$(dirname "$(xcrun --find swift)")/../lib/swift/host/plugins/testing"
+    [ ! -d "$plugins" ] || args+=(-Xswiftc -plugin-path -Xswiftc "$plugins")
+    swift test "${args[@]}"
 }
 
 check_bundle() { # configuration
@@ -38,6 +43,9 @@ check_bundle() { # configuration
     expect TECH-001 "$1 Info.plist minimum macOS" 27.2.1 \
         "$(plutil -extract LSMinimumSystemVersion raw "$plist")"
     expect TECH-010 "$1 bundle name" Musica "$(plutil -extract CFBundleName raw "$plist")"
+    local icon="$app/Contents/Resources/$(plutil -extract CFBundleIconFile raw "$plist").icns"
+    expect TECH-010 "$1 app icon is bundled at full size" 1024 \
+        "$(sips -g pixelWidth "$icon" 2>/dev/null | awk '/pixelWidth/ {print $2}')"
     expect TECH-007 "$1 bundle identifier" local.musica.app \
         "$(codesign -dv "$app" 2>&1 | sed -n 's/^Identifier=//p')"
     codesign --verify --strict "$app"

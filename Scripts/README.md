@@ -5,6 +5,7 @@
 
 - Signing is ad-hoc by default. Set `MUSICA_SIGN_IDENTITY` to use a certificate.
 - Production builds are optimised and use the hardened runtime.
+- The app icon is generated from `Resources/AppIcon.iconset`. `Resources/AppIcon-1024.png` is the full-size artwork and is not used by the build.
 - `MUSICA_BUILD_JOBS` limits parallel compile jobs.
 
 Notarization is not covered yet (P9).

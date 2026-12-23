@@ -33,6 +33,8 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/Musica"
 cp "$root/Resources/Info.plist" "$app/Contents/Info.plist"
+iconutil --convert icns --output "$app/Contents/Resources/AppIcon.icns" \
+    "$root/Resources/AppIcon.iconset"
 
 sign_args=(--force --sign "$identity")
 if [ "$config" = production ]; then
