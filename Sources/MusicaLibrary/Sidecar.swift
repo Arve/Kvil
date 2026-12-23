@@ -119,8 +119,9 @@ struct Sidecar: Codable, Equatable, Sendable {
     static let notUnderstood = "This file could not be understood, so it is left as it is."
     static let writtenByNewer = "This file was made by a newer version, so it is left as it is."
 
-    /// Replaces the file in one step. A file that is not recognised as Musica's is never replaced.
-    static func write(_ data: Data, to path: String) throws -> FileStamp {
+    /// Replaces the file in one step, unless it already holds these results. A file that is not
+    /// recognised as Musica's is never replaced.
+    static func write(_ sidecar: Sidecar, to path: String) throws -> FileStamp {
         let url = URL(fileURLWithPath: path)
         do {
             // Does not follow symbolic links.
@@ -129,14 +130,15 @@ struct Sidecar: Codable, Equatable, Sendable {
                     let existing = Sidecar(try Data(contentsOf: url))
                 else { throw Problem(reason: notUnderstood) }
                 guard !existing.isNewer else { throw Problem(reason: writtenByNewer) }
+                if try existing.digest() == sidecar.digest(), let stamp = stamp(path) { return stamp }
             }
-            try data.write(to: url, options: .atomic)
+            try sidecar.data().write(to: url, options: .atomic)
         } catch let problem as Problem {
             throw problem
         } catch {
             throw Problem(reason: "This file could not be written. \(error.localizedDescription)")
         }
-        return stamp(path) ?? FileStamp(size: Int64(data.count), modified: 0)
+        return stamp(path) ?? FileStamp(size: 0, modified: 0)
     }
 
     private static func stamp(_ path: String) -> FileStamp? {
@@ -176,7 +178,7 @@ extension Library {
                         try await refreshOnlineState().contains(where: { $0.isOnline && isInside(folder, $0.path) })
                     else { return }
                     do {
-                        let stamp = try await Self.write(sidecar.data(), to: Sidecar.path(in: folder))
+                        let stamp = try await Self.write(sidecar, to: Sidecar.path(in: folder))
                         try await store.sidecarWritten(folder, stamp, sidecar.digest())
                     } catch let problem as Sidecar.Problem {
                         try await store.sidecarFailed(folder, problem.reason)
@@ -187,8 +189,8 @@ extension Library {
     }
 
     @concurrent
-    private static func write(_ data: Data, to path: String) async throws -> FileStamp {
-        try Sidecar.write(data, to: path)
+    private static func write(_ sidecar: Sidecar, to path: String) async throws -> FileStamp {
+        try Sidecar.write(sidecar, to: path)
     }
 
     /// Takes in files that are new, changed or gone since they were last seen (section 9.2).

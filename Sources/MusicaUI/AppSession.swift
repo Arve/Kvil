@@ -57,7 +57,8 @@ public final class AppSession {
 
     public convenience init() {
         self.init(
-            model: LibraryModel(measuresLoudness: true), player: Player(), media: SystemMediaCenter(),
+            model: LibraryModel(measuresLoudness: true, writesSidecars: true), player: Player(),
+            media: SystemMediaCenter(),
             sleep: SleepGuard(), defaults: .standard)
     }
 

@@ -45,15 +45,17 @@ public final class LibraryModel {
     @ObservationIgnored private var checked: [String: Date] = [:]
     private let databaseURL: URL
     private let measuresLoudness: Bool
+    private let writesSidecars: Bool
     private var library: Library?
     private var isStarted = false
 
     public init(
         databaseURL: URL = Library.defaultDatabaseURL, defaults: UserDefaults = .standard,
-        measuresLoudness: Bool = false
+        measuresLoudness: Bool = false, writesSidecars: Bool = false
     ) {
         self.databaseURL = databaseURL
         self.measuresLoudness = measuresLoudness
+        self.writesSidecars = writesSidecars
         pausesMeasuring = defaults.bool(forKey: Key.pausesMeasuring)
         self.defaults = defaults
         filter = LibraryFilter(
@@ -68,7 +70,7 @@ public final class LibraryModel {
         guard !isStarted else { return }
         isStarted = true
         do {
-            let library = try await Self.open(databaseURL, measuresLoudness)
+            let library = try await Self.open(databaseURL, measuresLoudness, writesSidecars)
             if pausesMeasuring { await library.setMeasuringPaused(true) }
             self.library = library
             Task { [weak self] in
@@ -272,13 +274,15 @@ public final class LibraryModel {
     }
 
     @concurrent
-    private static func open(_ url: URL, _ measuresLoudness: Bool) async throws -> Library {
+    private static func open(
+        _ url: URL, _ measuresLoudness: Bool, _ writesSidecars: Bool
+    ) async throws -> Library {
         // macOS may empty the caches folder, which is fine for scaled covers.
         let isDefault = url == Library.defaultDatabaseURL
         return try Library(
             databaseURL: url,
             coverCacheURL: isDefault ? URL.cachesDirectory.appending(path: "Musica/Covers") : nil,
-            measuresLoudness: measuresLoudness)
+            measuresLoudness: measuresLoudness, writesSidecars: writesSidecars)
     }
 
     private func observeVolumes(_ library: Library) {

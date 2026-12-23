@@ -109,6 +109,12 @@ struct SidecarTests {
         await library.waitUntilIdle()
         await scan(try self.library(folder, database: "db2"), folder)
         #expect(try folder.contents("music") == other)
+
+        // Nor when the database does not know yet that the file is there.
+        var same = try read(folder, "music/A/A.r128x.json")
+        same.scannedAt = nil
+        _ = try Sidecar.write(same, to: folder.file("music/A/A.r128x.json").path)
+        #expect(try folder.contents("music") == other)
     }
 
     @Test("NORM-037: an album in two folders is written when all of it is measured, with one album gain")
