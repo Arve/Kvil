@@ -30,7 +30,7 @@ public actor Library {
     }
 
     public init(
-        databaseURL: URL, monitorsFolders: Bool = true, batchSize: Int = 100,
+        databaseURL: URL, monitorsFolders: Bool = true, batchSize: Int = 40,
         monitorLatency: Double = 2
     ) throws {
         try FileManager.default.createDirectory(
@@ -268,7 +268,7 @@ public actor Library {
     /// Lists files off the actor, so the library stays responsive.
     @concurrent
     private static func walk(_ folder: String, known: [String: KnownFile]?) async -> FolderWalk {
-        guard let known else { return FolderWalk(folder) }
+        guard let known else { return await FolderWalk(folder) }
         var folders: Set<String> = []
         for (path, file) in known where !file.isMissing {
             var parent = parentFolder(path)
@@ -276,7 +276,7 @@ public actor Library {
                 parent = parentFolder(parent)
             }
         }
-        return FolderWalk(folder, knownFolders: folders)
+        return await FolderWalk(folder, knownFolders: folders)
     }
 
     /// Reads at most four files at once, which suits both SSDs and network shares.

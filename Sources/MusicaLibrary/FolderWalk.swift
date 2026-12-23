@@ -13,31 +13,71 @@ struct FolderWalk: Sendable {
         .isDirectoryKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey,
     ]
 
+    /// Eight folders at a time: on a network share, waiting for each reply in turn is what takes
+    /// the time. The threads are the queue's own, so slow replies do not hold up other tasks.
+    private static let listingQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 8
+        queue.qualityOfService = .utility
+        return queue
+    }()
+
     /// With `knownFolders`, walks only `folder` itself and subfolders that are not in the set.
-    init(_ folder: String, knownFolders: Set<String>? = nil) {
+    init(_ folder: String, knownFolders: Set<String>? = nil) async {
         var pending = [folder]
-        while let current = pending.popLast(), !Task.isCancelled {
-            let items: [URL]
-            do {
-                items = try FileManager.default.contentsOfDirectory(
-                    at: URL(fileURLWithPath: current, isDirectory: true),
-                    includingPropertiesForKeys: Array(Self.keys), options: .skipsHiddenFiles)
-            } catch {
-                unreadable.append(current)
-                continue
-            }
-            for item in items {
-                let path = (current as NSString).appendingPathComponent(item.lastPathComponent)
-                guard let values = try? item.resourceValues(forKeys: Self.keys) else {
-                    unreadable.append(path)
-                    continue
+        while !pending.isEmpty, !Task.isCancelled {
+            let batch = Array(pending.suffix(64))
+            pending.removeLast(batch.count)
+            let listings = await withTaskGroup(of: Listing.self) { group in
+                for path in batch {
+                    group.addTask {
+                        await withCheckedContinuation { continuation in
+                            Self.listingQueue.addOperation {
+                                continuation.resume(returning: Listing(path))
+                            }
+                        }
+                    }
                 }
-                if values.isDirectory == true {
+                return await group.reduce(into: [Listing]()) { $0.append($1) }
+            }
+            for listing in listings {
+                files.merge(listing.files) { first, _ in first }
+                unreadable += listing.unreadable
+                for path in listing.folders {
                     if knownFolders?.contains(path) == true {
                         skipped.insert(path)
                     } else {
                         pending.append(path)
                     }
+                }
+            }
+        }
+    }
+
+    /// The contents of a single folder.
+    private struct Listing: Sendable {
+        var files: [String: FileStamp] = [:]
+        var folders: [String] = []
+        var unreadable: [String] = []
+
+        init(_ folder: String) {
+            let items: [URL]
+            do {
+                items = try FileManager.default.contentsOfDirectory(
+                    at: URL(fileURLWithPath: folder, isDirectory: true),
+                    includingPropertiesForKeys: Array(FolderWalk.keys), options: .skipsHiddenFiles)
+            } catch {
+                unreadable.append(folder)
+                return
+            }
+            for item in items {
+                let path = (folder as NSString).appendingPathComponent(item.lastPathComponent)
+                guard let values = try? item.resourceValues(forKeys: FolderWalk.keys) else {
+                    unreadable.append(path)
+                    continue
+                }
+                if values.isDirectory == true {
+                    folders.append(path)
                 } else if values.isRegularFile == true,
                     AudioFileReader.fileExtensions.contains(item.pathExtension.lowercased())
                 {

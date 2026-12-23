@@ -22,8 +22,11 @@ struct LibraryStatusView: View {
                     FolderRow(root: root) { model.removeFolder(root) }
                 }
             }
-            if !snapshot.suggestions.isEmpty {
-                Section("Suggested albums") {
+            Section("Suggested albums") {
+                if snapshot.suggestions.isEmpty {
+                    Text("Nothing to review. Unclear groupings appear here with Yes and No.")
+                        .foregroundStyle(.secondary)
+                } else {
                     ForEach(snapshot.suggestions, id: \.self) { suggestion in
                         SuggestionRow(suggestion: suggestion) { accept in
                             model.answer(suggestion, accept: accept)

@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Musica}",
+            "name": "Debug MusicaApp",
+            "target": "MusicaApp",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug MusicaApp"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Musica}",
+            "name": "Release MusicaApp",
+            "target": "MusicaApp",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release MusicaApp"
+        }
+    ]
+}

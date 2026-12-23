@@ -17,4 +17,5 @@ Key invariants:
 - At launch, local folders are checked for changes. Network folders are checked when accessed through `Library.checkFolder`, on rescan, or when they come back online (LIB-008).
 - Sibling folders with the same disc number, or clashing disc and track numbers, are suggested rather than merged.
 - An unmounted folder is recognised by its missing path or a different volume identifier.
+- Folders are listed eight at a time, because each listing on a network share waits for a reply. Never block a Swift concurrency thread while waiting for this; it deadlocks under load.
 - Tracks stay "not measured" until P5.

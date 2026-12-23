@@ -43,12 +43,16 @@ Do not begin a phase merely because it appears here. Confirm scope and dependenc
 - **Tests:** `Scripts/test.sh`. 100,000 synthetic database tracks are covered; an 8 TB library is not.
 - **Decisions:** D-035 to D-037.
 - **Manual checks:** run `Scripts/build.sh debug`, then `open build/debug/Musica.app`.
-  1. Add a real music folder. Progress shows, the window stays responsive, and the counts look right. Result: not verified.
-  2. Suggested albums make sense, and Yes and No remove a suggestion for good. Result: not verified.
-  3. Quit during a scan and reopen. The scan continues. Result: not verified.
-  4. Copy an album into the folder in Finder. The counts update without a rescan. Result: not verified.
-  5. Add a folder on an external drive, then eject the drive. The folder shows as offline, and recovers when reconnected. Result: not verified.
-  6. Add a folder on a network share. It scans, and Rescan finds changes made from another computer. Result: not verified.
+  1. Add a real music folder. Progress shows, the window stays responsive, and the counts look right. Result (2026-12-23): pass, 3,401 tracks on an SMB share.
+  2. Suggested albums make sense, and Yes and No remove a suggestion for good. Result (2026-12-23): not testable; this library produced no suggestions, and albums cannot be inspected before P4. Recheck in P4.
+  3. Quit during a scan and reopen. The scan continues. Result (2026-12-23): pass, but see the open issue below.
+  4. Copy an album into the folder in Finder. The counts update without a rescan. Result (2026-12-23): pass, but slow (minutes for 1.8 GB).
+  5. Add a folder on an external drive, then eject the drive. The folder shows as offline, and recovers when reconnected. Result: not verified. The Folders section shows this; no album view is needed.
+  6. Add a folder on a network share. It scans, and Rescan finds changes made from another computer. Result (2026-12-23): scanning a share passes; changes from another computer not testable in the user's setup.
+- **Changes after the checks:** folders are listed eight at a time (3,401 files: 9.5 s, from about 40 s or more), batches are smaller, and an empty suggestions list says so.
+- **Open issues:**
+  - After quitting during a scan, macOS refused to reopen Musica for a while ("not running anymore"). Not reproduced: test copies quit in about 0.1 s. Cause unknown.
+  - Reading tags over the user's SMB share runs at about 10 files per second, so 100,000 tracks would take about 3 hours. More parallel reads helped little.
 
 ## Task reporting template
 For each task, record:

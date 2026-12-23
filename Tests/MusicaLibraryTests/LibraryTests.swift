@@ -33,6 +33,20 @@ struct LibraryTests {
         #expect(try folder.contents("music") == before)
     }
 
+    @Test("PERF-002: listing many nested folders in parallel finds every file once")
+    func parallelListing() async throws {
+        let folder = try TestFolder()
+        for i in 0..<150 { try folder.writeData("music/A\(i % 7)/B\(i)/x.flac", Data([1])) }
+        try folder.writeData("music/.hidden/x.flac", Data([1]))
+        try FileManager.default.createSymbolicLink(
+            at: folder.file("music/link"), withDestinationURL: folder.file("music/A0"))
+        let walk = await FolderWalk(folder.file("music").path)
+        #expect(walk.files.count == 150)
+        #expect(walk.unreadable.isEmpty)
+        let absent = await FolderWalk(folder.file("absent").path)
+        #expect(absent.unreadable.count == 1)
+    }
+
     @Test("PERF-003: rescanning unchanged files writes no tracks")
     func idleRescan() async throws {
         let folder = try TestFolder()
