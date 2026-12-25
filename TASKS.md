@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 complete. One hardware check is left for later.
+**Status:** P1 to P5 complete. P6 part A in progress. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -15,6 +15,16 @@
 - [ ] P9 — Hardening, privacy/security and packaging.
 
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
+
+## Planned additions
+- [ ] **Artist identity and favorite artists** (META-019 to META-022, UI-019, UI-030, D-063). On a branch of its own, after P6 part A is merged. No rescan needed.
+  - Tables for artists, their spellings and favorite artists, and an artist ID on each album.
+  - Star on an artist's page and in the Artists list; artists above albums in Favorites and first in the Favorites row of Home.
+  - Tests: the "AC/DC" spellings, "ACDC" and "AC-DC" kept apart, an artist whose name changes, the user's choice kept, same-named artists kept apart, versions of one album kept apart, and existing favorites kept.
+
+## Before the public alpha
+- [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
+- [ ] **Joining and separating artists by hand** (TBD-015). Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
 
 ## Checks for later
 Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9 at the latest.
@@ -155,6 +165,39 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   1. The user looks at `build/sidecar-preview`. Result (2026-12-23): approved.
   2. Write to `/Volumes/Music/Musica-tests` only. Result (2026-12-23): 25 files for 25 folders, no other file changed by Musica, and nothing is rewritten by a new library. Fixed on the way: files were replaced when only the measuring time differed.
   3. Turn it on in the app, for the whole library. Result (2026-12-23): 267 new files in 95 seconds. Names, sizes and dates of all other files are unchanged, and so are the contents of the logs. A restart writes nothing.
+
+### P6 part A — Play to a WiiM
+- **Status:** complete (2026-12-25), except for the gap before a queued album.
+- **Requirements:** WIIM-002, WIIM-003, WIIM-005 to WIIM-017, WIIM-020 to WIIM-028, AUD-017, KEY-002, KEY-004.
+- **Steps:**
+  - [x] `Scripts/wiim-check.py`, which only reads. Tested against a fake device, not a real one.
+  - [x] The user ran it on a WiiM Amp Ultra. The answers are in `Tests/Fixtures/WiiM`.
+  - [x] `MusicaNetwork` module: discovery, serving the original files, control.
+  - [x] WiiM output in `MusicaPlayback`, and choosing it in the player.
+  - [x] Output menu, volume, maximum volume and what the WiiM is playing.
+  - [x] The user's checks: `/Volumes/Music/Musica-tests/README.txt`, section 10.
+- **First check by the user (2026-12-25):** it plays, but changing tracks was unreliable and playable tracks were skipped. Changed since:
+  - Whole playlists instead of single tracks (D-058).
+  - A short stop between tracks no longer makes Musica start the next one itself.
+  - Fixed: connections were often left open after a file had been sent.
+  - A log for finding faults (`Specs/UPnP.md`).
+- **Second check by the user (2026-12-25), WiiM Amp Ultra:**
+  - B: all formats gapless, except some glitching between AAC tracks. That is in the device (`Specs/UPnP.md`).
+  - C: all five rates up to 192 kHz play. Added on request: `2b High Sample Rates`, 352.8 to 768 kHz.
+  - E, F, G: pass, but slow to respond. F was checked with an analog input; the user's WiiM has no streaming services. Changed since: events from the device (D-059).
+  - H: the user cannot reach the cables. Changed since: quicker loss with its own notice (D-060), to be checked by turning off Wi-Fi on the Mac.
+- **Third check by the user (2026-12-25):**
+  - The response is good now.
+  - 2b: 352.8 and 384 kHz play, 705.6 and 768 kHz do not. Changed since: these two are refused (D-062, TBD-014). Checked by the user: only the two up to 384 kHz are left in the library.
+  - H: Musica stops correctly. Changed since: the notice tells a lost network from a WiiM that does not answer, and tracks are not reported as skipped (D-061). Checked by the user: works. Wished for: coming back by itself (WIIM-029).
+  - A queued album follows, but with a gap of about 4 seconds. The WiiM refused to add it to its playlist. Changed since: about 2.5 seconds less. The WiiM gives the reason as error 501, "AddTracksInQueue error". When Musica had to send a new playlist anyway, with both albums in it, the WiiM went from one album to the next by itself. **Open:** find the format the WiiM accepts, so that albums join without a gap (`Specs/UPnP.md`).
+- **Tests:** `Scripts/test.sh`, 237 pass (38 new). No test from before P6 was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
+- **Also added:** the Now Playing page with the queue (UI-038, requested by the user). The view that fills the window is now called Full Window Player. Checked by the user: works.
+- **Last check by the user (2026-12-25):** a queued album follows on the WiiM, and works very well.
+- **Waiting for the user's answer, explained after the merge:** a script, run by the user, that tries ways of adding tracks to the WiiM's playlist, to remove the gap; and a `Bugs` folder with a template for bug reports with screenshots.
+- **Also fixed:** on pages without albums, the playback bar floated in the middle of the window (UI-037, reported by the user).
+- **Decisions:** D-054 to D-062.
+- **Part B, not planned in detail:** the media server for other streamers (WIIM-001, SRV-001).
 
 ## Task reporting template
 For each task, record:

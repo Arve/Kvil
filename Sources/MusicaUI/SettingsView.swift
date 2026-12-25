@@ -21,6 +21,7 @@ public struct SettingsView: View {
                     "Keep the display on while Now Playing is in full screen",
                     isOn: $session.keepsDisplayAwake)
             }
+            NetworkSettings(player: session.player)
             NormalizationSettings(player: session.player)
             Section("Appearance") {
                 Picker("Appearance", selection: $session.appearance) {
@@ -41,6 +42,37 @@ public struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 440)
         .fixedSize()
+    }
+}
+
+/// WIIM-013
+private struct NetworkSettings: View {
+    let player: Player
+
+    var body: some View {
+        if player.isNetworkBlocked {
+            Section("WiiM") {
+                Text("macOS does not let Musica look for devices on your network.")
+                Button("Open Privacy Settings…") { NetworkPermission.openSettings() }
+            }
+        } else if !player.networkOutputs.isEmpty {
+            Section("WiiM") {
+                ForEach(player.networkOutputs) { output in
+                    let maximum = player.maximumVolume(of: output.id)
+                    Stepper(
+                        value: Binding { maximum } set: {
+                            player.setMaximumVolume($0, of: output.id)
+                        }, in: 0.05...1, step: 0.05
+                    ) {
+                        LabeledContent(output.name) {
+                            Text("Maximum volume \(Int((maximum * 100).rounded())) %")
+                        }
+                    }
+                }
+                Text("Musica never turns the device up beyond this. Volume normalization does not apply to a WiiM.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

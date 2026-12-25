@@ -137,7 +137,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** TEST-001, TEST-002
 
 ## D-032 — WiiM integration uses community-provided APIs
-- **Status:** Accepted (2026-12-23). The choice of API source, and how it divides work with UPnP, is open until P6.
+- **Status:** Accepted (2026-12-23). The division of work with UPnP is settled in D-054.
 - **Decision:** Use community-provided WiiM APIs. UPnP requirements WIIM-001 and WIIM-002 still stand. Libraries need separate approval.
 - **Requirements:** WIIM-017
 
@@ -250,3 +250,68 @@ Record settled product and technical decisions here. Each decision should have a
 - **Decision:** One file per folder, named after it like the logs. Names include the user's corrections. A new library uses the values at once and checks the fingerprints in the full pass. Files that are not understood are never replaced.
 - **Rationale:** A sidecar does not save the full pass, because comparing the fingerprint means reading the whole file, and groove data is only in the database.
 - **Requirements:** NORM-037 to NORM-039, sections 9.2 and 9.3
+
+## D-054 — How Musica controls a WiiM
+- **Status:** Accepted (2026-12-25)
+- **Playing is superseded by D-058.**
+- **Decision:** Standard UPnP plays the music, with the next track sent ahead for gapless playback. The community-documented WiiM HTTP API gives status and volume. No library is added. If ALAC is not gapless this way, WiiM's own playlist service is the next candidate, after asking the user.
+- **Requirements:** WIIM-002, WIIM-007 to WIIM-012, WIIM-017, AUD-003
+
+## D-055 — WiiM behaviour that the specification left open
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Unsupported formats are skipped, never converted. The maximum volume starts at 100%. Musica gives way when another source takes over. A lost WiiM is a lost output. The Mac stays awake while playing to a WiiM.
+- **Requirements:** WIIM-024 to WIIM-028
+
+## D-056 — A WiiM is offered every format
+- **Status:** Accepted (2026-12-25), to be confirmed on hardware
+- **Decision:** Musica offers the device each original file and skips it only if the device refuses it or has not started it after 12 seconds. The device's own format list is not used.
+- **Rationale:** The list of a WiiM Amp Ultra (firmware 5.2.833833) has neither ALAC nor AIFF. Going by it would skip nearly the whole library, which is ALAC.
+- **Requirements:** WIIM-009, WIIM-010, WIIM-024, TBD-008
+
+## D-057 — Musica polls the WiiM and uses its own small HTTP layer
+- **Status:** Accepted (2026-12-25)
+- **How often, and the use of events, is superseded by D-059.**
+- **Decision:** Status and position are read once a second while playing and every three seconds otherwise. UPnP events are not used. HTTP is built on Apple's Network framework, for serving files and for requests. The device's certificate is not verified, because it signs its own. Nothing secret is sent.
+- **Rationale:** WIIM-012 asks for polling anyway. The Network framework needs no exception to the app's transport security. No dependency is added (TECH-005).
+- **Requirements:** WIIM-002, WIIM-007, WIIM-012
+
+## D-058 — A WiiM gets whole playlists
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Musica gives the WiiM the playing album and the queued albums as one playlist, with WiiM's own PlayQueue service. Next, Previous and choosing a track move within it. Albums queued later are added to its end. If the device does not accept that, they start when the playlist has ended.
+- **Rationale:** With one track at a time, the real device was unreliable at changing tracks, skipped playable ones, and its app showed a new session each time. The user's own mockup plays the same way as decided here, without these faults.
+- **Risk:** The service is not officially documented. Its format follows the mockup and community sources.
+- **Requirements:** WIIM-002, WIIM-007, WIIM-017, AUD-003
+
+## D-059 — The WiiM reports changes, and polling is the safety net
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Musica subscribes to the WiiM's UPnP events and asks for its state as soon as one arrives, at most about three times a second. It also asks once a second, because not every change may be reported. While nothing plays from Musica, that is one small question instead of two. A physical input takes over at once, without a second confirmation.
+- **Rationale:** The user found Musica slow to follow, but does not want the WiiM disturbed by constant questions.
+- **Requirements:** WIIM-007, WIIM-012, WIIM-026
+
+## D-060 — When a WiiM counts as lost
+- **Status:** Accepted (2026-12-25)
+- **Decision:** After 4 seconds without an answer while Musica plays there, each question waiting at most 2 seconds. A notice says that the connection was lost. While nothing plays, Musica waits 30 seconds, not counting sleep, so that waking the Mac does not change the output.
+- **Requirements:** WIIM-027, AUD-014
+
+## D-061 — A lost network is not a lost WiiM, and not a broken track
+- **Status:** Accepted (2026-12-25)
+- **Decision:** When a WiiM no longer answers, Musica asks macOS whether this Mac still has the address it used. If not, the notice is "This Mac lost its network connection.", otherwise "<name> stopped responding.", both with "Playback stopped." A file on a share that cannot be read while there is no network, or because its server does not answer, stops playback with one notice. This holds for local outputs too. Only a fault of the file itself skips a track.
+- **Rationale:** Requested by the user, who saw tracks reported as skipped after turning off Wi-Fi. Asking macOS sends nothing and needs no permission.
+- **Requirements:** WIIM-027, AUD-014, AUD-015
+
+## D-062 — Nothing above 384 kHz for now
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Files above 384 kHz are listed under the files that could not be read, with the reason, and are not indexed or played on any output. Files indexed before are read again by the next scan. Other files are not.
+- **Rationale:** The user's WiiM does not play them, and the user is fine with refusing them. Whether to support them stays open (TBD-014).
+- **Requirements:** AUD-017
+
+## D-063 — Artists have an identity of their own
+- **Status:** Accepted (2026-12-25), not built yet
+- **Decision:** Each artist is a row with an ID, and has a list of spellings. Each album refers to its artist by ID. That reference is what counts; spellings only choose the artist of an album that has none yet. The database records whether a spelling or an album was assigned by Musica or by the user, and Musica never changes the user's choice. The name shown is the spelling that most of the artist's albums use. Favorites can be albums or artists, by ID. "Unknown artist" and "Various Artists" are not artists.
+- **Rationale:** The same artist can be written in several ways, such as "AC/DC", "AC / DC" and with other slash characters, and two artists can share a name. Requested by the user. Joining artists by hand can then be added without changing the database (TBD-015).
+- **Requirements:** META-019 to META-022, UI-019
+
+## D-064 — After a lost network, continue only if nothing has changed
+- **Status:** Accepted (2026-12-25), not built yet
+- **Decision:** When the network returns, Musica compares the renderer with what it left. If it still plays Musica's playlist, Musica follows it again. If it has another input, is not playing, or has another queue, Musica stops. A lost local output is different: playback stops at once (AUD-014).
+- **Requirements:** WIIM-029, AUD-014

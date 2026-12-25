@@ -114,6 +114,7 @@ private struct BrowserView: View {
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
+        case .playing: PlayingView(session: session)
         case .album(let id, let track):
             if let album = albums.first(where: { $0.id == id }) {
                 AlbumView(album: album, session: session, highlighted: track).id(route)
@@ -136,7 +137,14 @@ extension View {
     /// Every page has its own bar. macOS draws opened pages on top of anything that floats over the
     /// whole navigation stack, which would hide a shared one.
     fileprivate func playbackBar(_ session: AppSession) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { PlaybackBar(session: session) }
+        fixedBar { PlaybackBar(session: session) }
+    }
+
+    /// Keeps a bar at the bottom of the window (UI-037). A page with only a message is no taller
+    /// than the message, so the page has to fill the window first.
+    func fixedBar(@ViewBuilder _ bar: () -> some View) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .bottom, spacing: 0, content: bar)
     }
 }
 

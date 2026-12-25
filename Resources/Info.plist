@@ -24,6 +24,12 @@
 	<string>public.app-category.music</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>27.2.1</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_linkplay._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Musica looks for WiiM devices on your network, so that you can play your music on them.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>

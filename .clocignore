@@ -1,0 +1,5 @@
+# Leaves build output out of line counts. cloc does not find this file by itself:
+#   cloc --config .clocignore .
+--exclude-dir=.build,build
+# To leave out the vendored libebur128 too, use this line instead:
+#--exclude-dir=.build,build,ThirdParty

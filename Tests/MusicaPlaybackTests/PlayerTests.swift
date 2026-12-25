@@ -171,6 +171,15 @@ struct PlayerTests {
         return result
     }
 
+    @Test("AUD-015: music on a share stops with one notice when this Mac has no network")
+    func noNetwork() async {
+        let s = Setup()
+        s.player.play(album(1, count: 2))
+        s.send(.networkUnavailable)
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.notice == "This Mac lost its network connection. Playback stopped.")
+    }
+
     @Test("PLAY-001: seeking stays in the track, within its length, and keeps the album following")
     func seek() {
         let s = Setup()

@@ -284,6 +284,11 @@ enum PlaybackText {
         return String(format: "%d:%02d", total / 60, total % 60)
     }
 
+    static func title(_ other: OtherPlayback) -> String {
+        let known = [other.title, other.artist].compactMap { $0 }
+        return known.isEmpty ? "Another source" : known.joined(separator: " — ")
+    }
+
     static func playable(
         _ album: LibraryAlbum, _ tracks: [LibraryTrack], picked: Int64? = nil,
         loudness: AlbumLoudness? = nil

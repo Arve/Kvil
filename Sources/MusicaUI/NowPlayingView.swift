@@ -27,7 +27,7 @@ struct NowPlayingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
-            Button("Close Now Playing", systemImage: "chevron.down") {
+            Button("Close Full Window Player", systemImage: "chevron.down") {
                 session.browser.isNowPlaying = false
             }
             .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)

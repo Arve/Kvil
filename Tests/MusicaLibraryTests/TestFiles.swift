@@ -74,14 +74,17 @@ final class TestFolder: Sendable {
 }
 
 /// A short AIFF file whose audio depends only on `seed`, with ID3 text tags.
-func aiff(seed: Int, tags: [String: String]) -> Data {
+func aiff(seed: Int, tags: [String: String], sampleRate: Int = 44_100) -> Data {
     func be32(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).bigEndian) { Data($0) } }
     func be16(_ value: Int) -> Data { withUnsafeBytes(of: UInt16(value).bigEndian) { Data($0) } }
     func chunk(_ id: String, _ body: Data) -> Data {
         Data(id.utf8) + be32(body.count) + body + (body.count % 2 == 1 ? Data([0]) : Data())
     }
     let frames = 2000
-    let rate = Data([0x40, 0x0E, 0xAC, 0x44, 0, 0, 0, 0, 0, 0])  // 44100 as 80-bit float
+    // As an 80-bit float
+    let zeros = UInt64(sampleRate).leadingZeroBitCount
+    let rate =
+        be16(16_383 + 63 - zeros) + be32(Int((UInt64(sampleRate) << zeros) >> 32)) + be32(0)
     var samples = Data()
     var state = UInt32(truncatingIfNeeded: seed &* 2_654_435_761) | 1
     for _ in 0..<frames {

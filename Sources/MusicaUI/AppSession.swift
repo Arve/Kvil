@@ -33,6 +33,8 @@ public final class AppSession {
 
     @ObservationIgnored private let media: any MediaCenter
     @ObservationIgnored private let sleep: SleepGuard
+    @ObservationIgnored private let macSleep = SleepGuard(
+        .idleSystemSleepDisabled, reason: "Music is playing on a WiiM")
     @ObservationIgnored private weak var window: NSWindow?
     @ObservationIgnored private var keyMonitor: Any?
     private(set) var isFullScreen = false
@@ -60,6 +62,9 @@ public final class AppSession {
             model: LibraryModel(measuresLoudness: true, writesSidecars: true), player: Player(),
             media: SystemMediaCenter(),
             sleep: SleepGuard(), defaults: .standard)
+        AppDelegate.beforeQuitting = { [player] in
+            if player.isOnNetwork { await player.shutDown() }
+        }
     }
 
     /// Without `defaults`, nothing is kept between launches.
@@ -78,8 +83,10 @@ public final class AppSession {
         player.onTrackPlayed = { [weak model] track in model?.recordPlay(track.id) }
         media.connect { [weak player] in player?.perform($0) }
         media.connectSeeking { [weak player] in player?.seek(to: $0) }
+        player.setCovers { [weak model] in await model?.coverData($0, .grid) }
         followPlayer()
         followFullScreen()
+        followNetworkPlayback()
         let playing = Observations { [player] in player.state == .playing }
         Task { [weak model] in for await value in playing { model?.setPlaying(value) } }
         restorePlace()
@@ -264,6 +271,12 @@ public final class AppSession {
         Task { [weak sleep] in for await value in active { sleep?.set(value) } }
     }
 
+    /// WIIM-028. For outputs of this Mac, macOS sees to it.
+    private func followNetworkPlayback() {
+        let active = Observations { [player] in player.isOnNetwork && player.state == .playing }
+        Task { [macSleep] in for await value in active { macSleep.set(value) } }
+    }
+
     // MARK: - Keys
 
     private func handle(_ event: NSEvent) -> Bool {
@@ -298,17 +311,26 @@ public final class AppSession {
     }
 }
 
-/// Keeps the display awake while asked to.
+/// Keeps the display awake while asked to, or only the Mac.
 @MainActor
 final class SleepGuard {
+    private let options: ProcessInfo.ActivityOptions
+    private let reason: String
+    init(
+        _ options: ProcessInfo.ActivityOptions = .idleDisplaySleepDisabled,
+        reason: String = "Now Playing is shown in full screen"
+    ) {
+        self.options = options
+        self.reason = reason
+    }
+
     private var activity: (any NSObjectProtocol)?
     var isActive: Bool { activity != nil }
 
     func set(_ isActive: Bool) {
         if isActive, activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(
-                options: [.idleDisplaySleepDisabled, .userInitiated],
-                reason: "Now Playing is shown in full screen")
+                options: [options, .userInitiated], reason: reason)
         } else if !isActive, let activity {
             ProcessInfo.processInfo.endActivity(activity)
             self.activity = nil

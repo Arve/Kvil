@@ -43,6 +43,9 @@ enum AudioFileReader {
     /// Raise this when more tags are read, so that the next scan reads known files again.
     static let version = 2
 
+    /// WiiM devices play no higher rates, so Musica does not take them in for now (AUD-017).
+    static let maximumSampleRate = 384_000.0
+
     static let fileExtensions: Set<String> = [
         "flac", "m4a", "mp3", "aac", "wav", "wave", "aif", "aiff", "aifc", "caf",
     ]
@@ -74,6 +77,12 @@ enum AudioFileReader {
             let byteCount = property(kAudioFilePropertyAudioDataByteCount, UInt64(0)),
             byteCount > 0
         else { throw AudioFileError(description: "The file contains no readable audio.") }
+
+        guard format.mSampleRate <= maximumSampleRate else {
+            let rate = (format.mSampleRate / 1000).formatted(.number.locale(Locale(identifier: "en")))
+            throw AudioFileError(
+                description: "Its sample rate, \(rate) kHz, is not supported. The highest is 384 kHz.")
+        }
 
         let depth = property(kAudioFilePropertySourceBitDepth, Int32(0)).map { abs(Int($0)) }
         let properties = AudioProperties(

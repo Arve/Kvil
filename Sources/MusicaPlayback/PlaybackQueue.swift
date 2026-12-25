@@ -64,6 +64,9 @@ public struct PlaybackQueue: Equatable, Sendable {
 
     public init() {}
 
+    /// The playing album, then the ones after it.
+    public var entries: [Entry] { [current].compactMap { $0 } + upcoming }
+
     public var currentTrack: PlayableTrack? { current?.album.tracks[trackIndex] }
 
     /// Replaces the current album. Queued albums stay (PLAY-002).
@@ -115,13 +118,21 @@ public struct PlaybackQueue: Equatable, Sendable {
         return Self.items(current).dropFirst(trackIndex) + upcoming.flatMap(Self.items)
     }
 
+    /// The tracks of the current album before the current one.
+    var earlier: [SinkItem] {
+        current.map { Array(Self.items($0).prefix(trackIndex)) } ?? []
+    }
+
     func album(_ entry: Int) -> PlayableAlbum? {
         current?.id == entry ? current?.album : upcoming.first { $0.id == entry }?.album
     }
 
     static func items(_ entry: Entry) -> [SinkItem] {
         entry.album.tracks.enumerated().map {
-            SinkItem(position: Position(entry: entry.id, track: $0.offset), track: $0.element)
+            SinkItem(
+                position: Position(entry: entry.id, track: $0.offset), track: $0.element,
+                album: .init(
+                    id: entry.album.id, title: entry.album.title, artist: entry.album.artist))
         }
     }
 

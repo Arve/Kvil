@@ -10,10 +10,17 @@ public struct SinkCapabilities: Equatable, Sendable {
 }
 
 struct SinkItem: Equatable, Sendable {
+    /// For renderers that show what they play.
+    struct Album: Equatable, Sendable {
+        var id: Int64
+        var title: String
+        var artist: String?
+    }
     var position: PlaybackQueue.Position
     var track: PlayableTrack
     /// Linear gain of the album, applied to the samples. Separate from the volume (section 8).
     var gain: Float = 1
+    var album: Album?
 }
 
 struct SinkSettings: Equatable, Sendable {
@@ -29,7 +36,13 @@ struct SinkEvent: Equatable, Sendable {
         case skipped(title: String)
         case finished
         case folderUnavailable(name: String)
+        /// The music is on a share, and this Mac has no network.
+        case networkUnavailable
         case outputFailed
+        /// These come from someone using the renderer itself (WIIM-007).
+        case paused, resumed, stopped
+        /// Another source plays there now (WIIM-026).
+        case takenOver
     }
     /// The run the event belongs to, so late events from an earlier one can be ignored.
     var run: Int

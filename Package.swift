@@ -13,11 +13,14 @@ let package = Package(
         .target(
             name: "MusicaLibrary", dependencies: ["CEBUR128"],
             linkerSettings: [.linkedLibrary("sqlite3")]),
-        .target(name: "MusicaPlayback"),
+        .target(name: "MusicaNetwork"),
+        .target(name: "MusicaPlayback", dependencies: ["MusicaNetwork"]),
         .target(name: "MusicaUI", dependencies: ["MusicaLibrary", "MusicaPlayback"]),
         .executableTarget(name: "MusicaApp", dependencies: ["MusicaPlayback", "MusicaUI"]),
         .testTarget(name: "MusicaLibraryTests", dependencies: ["MusicaLibrary"]),
-        .testTarget(name: "MusicaPlaybackTests", dependencies: ["MusicaPlayback"]),
+        .testTarget(
+            name: "MusicaPlaybackTests", dependencies: ["MusicaNetwork", "MusicaPlayback"]),
+        .testTarget(name: "MusicaNetworkTests", dependencies: ["MusicaNetwork"]),
         .testTarget(
             name: "MusicaIntegrationTests",
             dependencies: ["MusicaLibrary", "MusicaPlayback", "MusicaUI"]),

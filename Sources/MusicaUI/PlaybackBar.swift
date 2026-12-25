@@ -20,10 +20,10 @@ struct PlaybackBar: View {
                     nowPlaying
                     OutputMenu(player: player).labelStyle(.iconOnly)
                     VolumeSlider(player: player).frame(width: 110)
-                    Button("Now Playing", systemImage: "arrow.up.left.and.arrow.down.right") {
+                    Button("Full Window Player", systemImage: "arrow.up.left.and.arrow.down.right") {
                         session.browser.isNowPlaying = true
                     }
-                    .labelStyle(.iconOnly).help("Show Now Playing")
+                    .labelStyle(.iconOnly).help("Show the full window player")
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 20)
@@ -37,12 +37,19 @@ struct PlaybackBar: View {
     }
 
     @ViewBuilder private var nowPlaying: some View {
-        if let entry = player.queue.current, let track = player.queue.currentTrack {
+        if player.state == .stopped, let other = player.otherPlayback {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(PlaybackText.title(other)).fontWeight(.semibold).lineLimit(1)
+                Text("Playing on \(player.outputName), not from Musica")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else if let entry = player.queue.current, let track = player.queue.currentTrack {
             HStack(spacing: 10) {
-                Button { session.browser.showAlbum(entry.album.id) } label: {
+                Button { session.browser.showPlaying() } label: {
                     CoverView(entry.album, .grid, model: session.model).frame(width: 42)
                 }
-                .help("Show the album").accessibilityLabel("Show the album")
+                .help("Show Now Playing").accessibilityLabel("Show Now Playing")
                 VStack(alignment: .leading, spacing: 1) {
                     Text(track.title).fontWeight(.semibold).lineLimit(1)
                     Text([track.artist ?? entry.album.artist, entry.album.title]
@@ -225,9 +232,13 @@ struct OutputMenu: View {
                 ForEach(player.outputs) { Text($0.name).tag(String?.some($0.id)) }
             }
             .pickerStyle(.inline)
+            if player.isNetworkBlocked {
+                Button("Allow Musica to Find WiiM Devices…") { NetworkPermission.openSettings() }
+            }
             Toggle(
                 "Match Sample Rate to Music",
                 isOn: Binding { player.switchesSampleRate } set: { player.setSwitchesSampleRate($0) })
+                .disabled(player.isOnNetwork)
         } label: {
             Label(
                 player.outputs.first { $0.id == player.outputID }?.name ?? "No Output",
@@ -239,8 +250,17 @@ struct OutputMenu: View {
 
 struct VolumeSlider: View {
     let player: Player
+    private var help: String {
+        if !player.isOnNetwork {
+            "Volume in Musica for this output. The system volume is not changed."
+        } else if player.isVolumeKnown {
+            "Volume of \(player.outputName)"
+        } else {
+            "Waiting for \(player.outputName) to tell its volume"
+        }
+    }
     var body: some View {
-        Slider(value: Binding { player.volume } set: { player.setVolume($0) }, in: 0...1) {
+        Slider(value: Binding { player.isVolumeKnown ? player.volume : 0 } set: { player.setVolume($0) }, in: 0...max(0.01, player.maximumVolume, player.volume)) {
             Text("Volume")
         } minimumValueLabel: {
             Image(systemName: "speaker.fill")
@@ -248,7 +268,17 @@ struct VolumeSlider: View {
             Image(systemName: "speaker.wave.3.fill")
         }
         .labelsHidden()
-        .help("Volume in Musica for this output. The system volume is not changed.")
+        .disabled(!player.isVolumeKnown)
+        .help(help)
+    }
+}
+
+/// Where the user lets Musica use the local network.
+@MainActor
+enum NetworkPermission {
+    static func openSettings() {
+        let pane = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+        if let url = URL(string: pane + "?Privacy_LocalNetwork") { NSWorkspace.shared.open(url) }
     }
 }
 
@@ -269,7 +299,7 @@ public struct PlaybackCommands: Commands {
             .keyboardShortcut("f")
         }
         CommandGroup(before: .toolbar) {
-            Button(session.browser.isNowPlaying ? "Hide Now Playing" : "Show Now Playing") {
+            Button(session.browser.isNowPlaying ? "Hide Full Window Player" : "Show Full Window Player") {
                 session.browser.isNowPlaying.toggle()
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
@@ -291,8 +321,10 @@ public struct PlaybackCommands: Commands {
             Divider()
             Button("Volume Up") { player.setVolume(player.volume + KeyAction.volumeStep) }
                 .keyboardShortcut(.upArrow, modifiers: .command)
+                .disabled(!player.isVolumeKnown)
             Button("Volume Down") { player.setVolume(player.volume - KeyAction.volumeStep) }
                 .keyboardShortcut(.downArrow, modifiers: .command)
+                .disabled(!player.isVolumeKnown)
         }
     }
 }
