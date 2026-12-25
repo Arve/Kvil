@@ -274,6 +274,27 @@ def summary(report):
     ])
 
 
+BLOCKED = (
+    "  This Mac did not let the script connect. Nothing reached the device.\n"
+    "  Most likely the app you ran this from may not use the local network. Either\n"
+    "  - run the script in Apple's Terminal, which needs no permission, or\n"
+    "  - allow the app under System Settings > Privacy & Security > Local Network, then\n"
+    "    quit it, open it again and repeat.")
+
+
+def is_blocked(report):
+    """macOS answers "No route to host" for an app without permission for the local network."""
+    errors = report["errors"].values()
+    return bool(errors) and not report["services"] and not report["api"] and all(
+        "[Errno 65]" in error for error in errors)
+
+
+def addresses(host):
+    """All IPv4 addresses, because a device can be on both cable and Wi-Fi."""
+    found = socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM)
+    return list(dict.fromkeys(entry[4][0] for entry in found))
+
+
 def main():
     if len(sys.argv) > 2 or any(x.startswith("-") for x in sys.argv[1:]):
         print(__doc__)
@@ -286,7 +307,8 @@ def main():
     if not devices:
         print(
             "None found. Check that the WiiM is on and on the same network, and that your terminal "
-            "is allowed under System Settings > Privacy & Security > Local Network.\n"
+            "is allowed under System Settings > Privacy & Security > Local Network. Apple's Terminal "
+            "needs no permission.\n"
             "You can also give the address, shown in the WiiM Home app: "
             "Scripts/wiim-check.py <address>")
         return 1
@@ -295,17 +317,20 @@ def main():
     for number, (host, port, fields) in enumerate(devices, 1):
         print("Device {}:".format(number))
         try:
-            address = socket.gethostbyname(host)
+            candidates = addresses(host)
         except OSError:
             print("  Its address could not be found.")
             continue
-        report = read(address)
+        for address in candidates:
+            report = read(address)
+            if report["services"] or report["api"]:
+                break
         report["bonjour"] = {"port": port, "fields": fields}
         if report["services"] or report["api"]:
             answered += 1
         path = OUTPUT / "device-{}.json".format(number)
         path.write_text(scrub(json.dumps(report, indent=2, ensure_ascii=False)) + "\n")
-        print(summary(report))
+        print(BLOCKED if is_blocked(report) else summary(report))
         print("  Saved in {}".format(path))
     return 0 if answered else 1
 
