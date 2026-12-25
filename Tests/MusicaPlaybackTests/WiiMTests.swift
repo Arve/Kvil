@@ -93,6 +93,26 @@ struct WiiMTests {
         #expect(s.player.notice == nil)
     }
 
+    @Test("VIN-010: the WiiM gets one side at a time, also when the setting changes")
+    func sides() async throws {
+        let s = try await Living()
+        s.player.sideEnds = { _ in [0] }
+        #expect(await s.starts(try s.album(1, ["a.flac", "b.flac"])))
+        s.player.setPausesBetweenSides(true)
+        #expect(await eventually { s.wiim.now.list.map(\.title) == ["1-0"] })
+        // It goes on where it was.
+        #expect(await eventually { s.wiim.now.commands.last?.hasPrefix("seek") == true && s.player.position >= 10 })
+        s.wiim.change { $0.seconds = 49 }
+        #expect(await eventually { s.player.position > 48 })
+        s.wiim.finishTrack()
+        #expect(await eventually { s.player.isWaitingToTurn })
+        await s.settle()
+        #expect(s.player.state == .paused && s.wiim.now.status == "stop")
+        s.player.turnOver()
+        #expect(await eventually { s.wiim.now.status == "play" && s.wiim.now.track?.title == "1-1" })
+        #expect(s.player.queue.trackIndex == 1)
+    }
+
     @Test("AUD-003: a moment of silence between tracks is not a stop")
     func pauseBetweenTracks() async throws {
         let s = try await Living()

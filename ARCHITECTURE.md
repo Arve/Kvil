@@ -104,3 +104,4 @@ SwiftUI lays out the whole window for every change, so views that change several
 - `VinylShader`: finds the turn of the music under each pixel, so louder passages look rougher. The light stands still while the record turns.
 - `VinylLight`: where the user points, as direction and height. `VinylLabel`: the cover, or colours and text.
 - `VinylDisplay`: the view on screen. It draws only while something moves. `RecordView` in `MusicaUI` gives it the playing side and the light.
+- Waiting between sides happens in `Player`, which does not know about records: `MusicaUI` tells it which tracks end a side (`sideEnds`), and the output gets the music only up to there (D-074).

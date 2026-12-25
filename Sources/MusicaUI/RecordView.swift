@@ -35,7 +35,7 @@ struct RecordView: View {
                     isTurning: session.player.state == .playing && !reducesMotion,
                     light: session.recordLight
                 )
-                .id(pressing.id).transition(.opacity)
+                .id(pressing.id.album).transition(.opacity)
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -77,6 +77,11 @@ struct RecordView: View {
 
     // MARK: - The side
 
+    /// The last track of each side, except the last side.
+    static func sideEnds(_ album: PlayableAlbum) -> Set<Int> {
+        Set(VinylLayout(durations: album.tracks.map { $0.duration ?? 0 }).sides.dropLast().map { $0.upperBound - 1 })
+    }
+
     static func side(_ album: PlayableAlbum, playing track: Int64) -> (tracks: [PlayableTrack], speed: Double) {
         let layout = VinylLayout(durations: album.tracks.map { $0.duration ?? 0 })
         guard let index = album.tracks.firstIndex(where: { $0.id == track }),
@@ -109,8 +114,12 @@ struct RecordView: View {
             return renderer
         }.value
         guard !Task.isCancelled, let renderer else { return }
-        withAnimation(.easeInOut(duration: 0.5)) {
-            pressing = Pressing(id: id, speed: speed, renderer: renderer)
+        let new = Pressing(id: id, speed: speed, renderer: renderer)
+        // The other side of the same record is simply there, and goes on turning.
+        if pressing?.id.album == album.id {
+            pressing = new
+        } else {
+            withAnimation(.easeInOut(duration: 0.5)) { pressing = new }
         }
     }
 
@@ -138,6 +147,7 @@ private struct Turning: NSViewRepresentable {
         return view
     }
     func updateNSView(_ view: VinylDisplay, context: Context) {
+        view.renderer = renderer
         view.isTurning = isTurning
         view.light = light
     }

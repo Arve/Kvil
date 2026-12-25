@@ -241,3 +241,120 @@ struct PlayerTests {
         #expect(!s.player.canSeek)  // Unknown length
     }
 }
+
+/// VIN-010, with sides of two tracks.
+@MainActor
+struct SideTests {
+    private func setup(pauses: Bool = true) -> Setup {
+        let s = Setup()
+        s.player.sideEnds = { Set(stride(from: 1, to: $0.tracks.count - 1, by: 2)) }
+        s.player.setPausesBetweenSides(pauses)
+        return s
+    }
+    private func titles(_ command: FakeSink.Command?) -> [String]? {
+        switch command {
+        case .start(_, let titles, _), .seek(_, let titles, _), .append(let titles): titles
+        default: nil
+        }
+    }
+
+    @Test("VIN-010: without the setting, the next side follows by itself")
+    func offByDefault() {
+        #expect(!Setup().player.pausesBetweenSides)
+        let s = setup(pauses: false)
+        s.player.play(album(1, count: 4))
+        #expect(titles(s.sink.commands.last) == ["T0", "T1", "T2", "T3"])
+    }
+
+    @Test("VIN-010: playback waits after a side, until the record is turned")
+    func waits() async {
+        let s = setup()
+        var played: [Int64] = []
+        s.player.onTrackPlayed = { played.append($0.id) }
+        s.player.play(album(1, count: 4))
+        #expect(titles(s.sink.commands.last) == ["T0", "T1"])
+        let entry = s.player.queue.current!.id
+        s.send(.started(.init(entry: entry, track: 1)))
+        s.send(.finished)
+        #expect(await eventually { s.player.isWaitingToTurn })
+        #expect(s.player.state == .paused && s.player.queue.trackIndex == 1 && played == [101])
+        s.player.turnOver()
+        #expect(!s.player.isWaitingToTurn && s.player.state == .playing)
+        #expect(titles(s.sink.commands.last) == ["T2", "T3"])
+        // The last side ends as always.
+        s.send(.finished, run: 2)
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(!s.player.isWaitingToTurn)
+    }
+
+    @Test("VIN-010: Play turns the record too, and Previous does not")
+    func otherButtons() async {
+        let s = setup()
+        s.player.play(album(1, count: 4), at: 1)
+        s.send(.finished)
+        #expect(await eventually { s.player.isWaitingToTurn })
+        s.player.togglePlay()
+        #expect(titles(s.sink.commands.last) == ["T2", "T3"])
+        s.player.play(album(1, count: 4), at: 1)
+        s.send(.finished, run: 3)
+        #expect(await eventually { s.player.isWaitingToTurn })
+        s.player.previous()
+        #expect(!s.player.isWaitingToTurn)
+        #expect(titles(s.sink.commands.last) == ["T0", "T1"])
+    }
+
+    @Test("VIN-010: a track that cannot be played at the end of a side does not hide the end")
+    func skipped() async {
+        let s = setup()
+        s.player.play(album(1, count: 4))
+        s.send(.skipped(title: "T1"))
+        s.send(.finished)
+        #expect(await eventually { s.player.isWaitingToTurn })
+        s.player.turnOver()
+        #expect(titles(s.sink.commands.last) == ["T2", "T3"])
+    }
+
+    @Test("VIN-010: a queued album follows the last side, up to its own first side")
+    func queue() {
+        let s = setup()
+        s.player.play(album(1, count: 4))
+        let count = s.sink.commands.count
+        s.player.addToQueue(album(2, count: 3))
+        #expect(s.sink.commands.count == count)
+        s.player.next()
+        s.player.next()
+        #expect(titles(s.sink.commands.last) == ["T2", "T3", "T0", "T1"])
+        s.player.play(album(3, count: 2))
+        #expect(titles(s.sink.commands.last) == ["T0", "T1", "T0", "T1"])
+        // It stops within the queued album, so nothing more is sent.
+        let sent = s.sink.commands.count
+        s.player.addToQueue(album(4, count: 1))
+        #expect(s.sink.commands.count == sent)
+    }
+
+    @Test("VIN-010: the setting also applies to what is playing")
+    func changing() async {
+        let s = setup(pauses: false)
+        s.player.play(album(1, count: 4))
+        s.player.setPausesBetweenSides(true)
+        #expect(s.sink.commands.last == .seek(run: 2, titles: ["T0", "T1"], to: 0))
+        s.player.setPausesBetweenSides(false)
+        #expect(s.sink.commands.last == .append(["T2", "T3"]))
+        #expect(Player(sink: FakeSink(), devices: s.devices, defaults: s.defaults).pausesBetweenSides == false)
+    }
+
+    @Test("VIN-010: another output or level while waiting starts nothing")
+    func stillWaiting() async {
+        let s = setup()
+        s.player.play(album(1, count: 4))
+        s.send(.finished)
+        #expect(await eventually { s.player.isWaitingToTurn })
+        s.player.selectOutput("b")
+        s.player.setNormalization(.init(mode: .integratedLoudness))
+        s.player.setPausesBetweenSides(false)
+        #expect(s.player.isWaitingToTurn)
+        #expect(!s.sink.commands.contains { if case .seek = $0 { true } else { false } })
+        s.player.turnOver()
+        #expect(titles(s.sink.commands.last) == ["T2", "T3"])
+    }
+}

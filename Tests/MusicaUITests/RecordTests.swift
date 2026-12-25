@@ -24,6 +24,13 @@ struct RecordTests {
         #expect(RecordView.side(long, playing: 99).tracks.isEmpty)
     }
 
+    @Test("VIN-010: a side ends with its last track, and the last side does not count")
+    func sideEnds() {
+        #expect(RecordView.sideEnds(album([10, 10, 10, 10])) == [1])
+        #expect(RecordView.sideEnds(album([20, 20, 20, 20])) == [0, 1, 2])
+        #expect(RecordView.sideEnds(album([5])).isEmpty)
+    }
+
     @Test("VIN-012: the light is where the user points")
     func light() {
         let size = CGSize(width: 200, height: 200)

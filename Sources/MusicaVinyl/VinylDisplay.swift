@@ -4,7 +4,10 @@ import MetalKit
 @MainActor
 public final class VinylDisplay: MTKView, MTKViewDelegate {
     private static let pictures = 60
-    private let renderer: VinylRenderer
+    /// Another side takes over at the same angle and speed.
+    public var renderer: VinylRenderer {
+        didSet { if renderer !== oldValue { needsDisplay = true } }
+    }
     /// Turns each second.
     private let fullSpeed: Double
     private var turns = 0.0

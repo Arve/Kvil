@@ -428,7 +428,10 @@ private actor Worker {
         if var current = playing, let playlist, !current.needsReload, now.isPlaying || request.isSeek,
             let position = tokenPosition(try await device.place())
         {
-            if request.isSeek, current.hasStarted, current.position == start, position == start {
+            // The playlist may now have to end sooner (VIN-010).
+            if request.isSeek, current.hasStarted, current.position == start, position == start,
+                matches(now.items)
+            {
                 try await device.seek(to: request.seconds)
                 note("seek \(Int(request.seconds))")
                 commandAt = .now

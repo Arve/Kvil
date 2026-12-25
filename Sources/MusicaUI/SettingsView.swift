@@ -18,6 +18,13 @@ public struct SettingsView: View {
                 Text("When off, the position slider shows where you are but cannot be moved.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle(
+                    "Pause until I turn the record over",
+                    isOn: Binding { session.player.pausesBetweenSides } set: {
+                        session.player.setPausesBetweenSides($0)
+                    })
+                Text("Stops at the end of each side of a record. Press the button beside the record, or Play, to hear the next side.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle(
                     "Keep the display on while Now Playing is in full screen",
                     isOn: $session.keepsDisplayAwake)
             }

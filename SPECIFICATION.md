@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.26.0  
+**Version:** 0.27.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -395,7 +395,7 @@ Only 12-inch record representations are permitted.
 
 Albums exceeding approximately 50 minutes MUST be represented by multiple virtual discs, with tracks divided into approximately even sides. Tracks MUST NOT be split between sides.
 
-The record turns over by itself when the music reaches the next side. An opt-in setting, off by default, makes playback wait at the end of each side (up to about 25 minutes) until the user turns the record with a button. The button MUST be shown only while playback waits for it. The order of playback is unchanged.
+The record turns over by itself when the music reaches the next side: the surface simply changes, without an animation. An opt-in setting, off by default, makes playback wait at the end of each side (up to about 25 minutes) until the user turns the record with a button. The button MUST be shown only while playback waits for it. It has no label, and its picture shows a record being turned. Play also turns the record. The order of playback is unchanged.
 
 Any loudness-dependent groove modulation is an artistic approximation, not an actual reconstruction of physical groove geometry.
 

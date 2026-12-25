@@ -374,3 +374,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** The user saw over 40 % processor use while playing on a WiiM. Every step of the position, four times a second, made SwiftUI lay out the whole window again. Measured off screen on an M1, with a simulated WiiM: 15 to 22 % before, also while paused, and 0.1 to 1.7 % after. The connection to the WiiM takes 1 to 3 %. On the real WiiM, measured once with the user's permission: 10 to 28 % before, 1 to 3 % after, on every page. A SwiftUI view of its own for the position was tried first and did not help, because AppKit still went through the layout of the whole window.
 - **Consequences:** Dragging, the keyboard and VoiceOver are handled by the AppKit view. A test checks that moving causes no layout.
 - **Requirements:** PLAY-001, PLAY-007, UI-027, UI-028
+
+## D-074 — Waiting at the end of a side
+- **Status:** Accepted (2026-12-25), to be reviewed by the user
+- **Decision:** With "Pause until I turn the record over" on, the output gets only the music up to the end of the side, and the rest when the user turns the record. The setting works whether or not the record is shown, and also between discs, but not between albums. Play, the space bar, media keys and Next turn the record too, because the button is only in the Full Window Player. Turning the setting on while music plays restarts the output at the same place.
+- **Rationale:** The surface simply changing, the setting and the button without a label were decided by the user. An output that runs out of music stops exactly between two tracks. Pausing it there would be too late on a WiiM, which moves on by itself.
+- **Consequences:** On a WiiM it takes a few seconds before Musica knows that the side has ended. Someone who goes back to the side before with the WiiM's own controls hears both sides without a pause.
+- **Requirements:** VIN-010

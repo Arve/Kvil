@@ -106,6 +106,7 @@ public final class AppSession {
         player.onTrackPlayed = { [weak model] track in model?.recordPlay(track.id) }
         media.connect { [weak player] in player?.perform($0) }
         media.connectSeeking { [weak player] in player?.seek(to: $0) }
+        player.sideEnds = RecordView.sideEnds
         player.setCovers { [weak model] in await model?.coverData($0, .grid) }
         followPlayer()
         followFullScreen()
