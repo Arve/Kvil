@@ -194,7 +194,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Part B, not planned in detail:** the media server for other streamers (WIIM-001, SRV-001).
 
 ### Artist identity and favorite artists
-- **Status:** built (2026-12-25). Waiting for the user to look at it.
+- **Status:** complete (2026-12-25). Checked by the user.
 - **Requirements:** META-019 to META-022, UI-019, UI-030.
 - **Files:** `ArtistIdentity.swift`, `LibraryStore.swift` (database version 6), `AlbumGrouper.swift`, `Search.swift`, `ArtistViews.swift`, and the pages that show artists.
 - **Tests:** `Scripts/test.sh`, 249 pass (12 new). No existing test was changed. They also show that joining artists, undoing that, and separating artists with the same name work without changing the database (TBD-015).
