@@ -29,6 +29,9 @@ protocol NetworkOutput: OutputSink {
     func setMaximumVolume(_ volume: Double)
     /// Pictures for the renderer's own display, by album.
     func setCovers(_ covers: @escaping @Sendable (Int64) async -> Data?)
+    /// The tracks of the album before the ones that are about to start, so that going back stays
+    /// within the same playlist. Set just before `start` and `seek`.
+    func setEarlier(_ items: [SinkItem])
     /// Stops what Musica plays on the renderer, before Musica quits (WIIM-028).
     func shutDown() async
 }

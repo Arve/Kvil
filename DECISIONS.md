@@ -253,6 +253,7 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-054 — How Musica controls a WiiM
 - **Status:** Accepted (2026-12-25)
+- **Playing is superseded by D-058.**
 - **Decision:** Standard UPnP plays the music, with the next track sent ahead for gapless playback. The community-documented WiiM HTTP API gives status and volume. No library is added. If ALAC is not gapless this way, WiiM's own playlist service is the next candidate, after asking the user.
 - **Requirements:** WIIM-002, WIIM-007 to WIIM-012, WIIM-017, AUD-003
 
@@ -272,3 +273,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Decision:** Status and position are read once a second while playing and every three seconds otherwise. UPnP events are not used. HTTP is built on Apple's Network framework, for serving files and for requests. The device's certificate is not verified, because it signs its own. Nothing secret is sent.
 - **Rationale:** WIIM-012 asks for polling anyway. The Network framework needs no exception to the app's transport security. No dependency is added (TECH-005).
 - **Requirements:** WIIM-002, WIIM-007, WIIM-012
+
+## D-058 — A WiiM gets whole playlists
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Musica gives the WiiM the playing album and the queued albums as one playlist, with WiiM's own PlayQueue service. Next, Previous and choosing a track move within it. Albums queued later are added to its end. If the device does not accept that, they start when the playlist has ended.
+- **Rationale:** With one track at a time, the real device was unreliable at changing tracks, skipped playable ones, and its app showed a new session each time. The user's own mockup plays the same way as decided here, without these faults.
+- **Risk:** The service is not officially documented. Its format follows the mockup and community sources.
+- **Requirements:** WIIM-002, WIIM-007, WIIM-017, AUD-003

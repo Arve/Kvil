@@ -19,6 +19,8 @@ public struct HTTPResponse: Sendable {
     public var status: Int
     public var fields: [String: String]
     public var body: Body
+    /// Called once at the end, with the number of bytes sent, also if the other side hung up.
+    var onEnd: (@Sendable (Int) -> Void)?
 
     public init(_ status: Int = 200, fields: [String: String] = [:], body: Body = .data(Data())) {
         self.status = status
@@ -136,6 +138,9 @@ public final class HTTPServer: Sendable {
         _ work: DispatchQueue
     ) async throws {
         var response = response
+        let onEnd = response.onEnd
+        var sent = 0
+        defer { onEnd?(sent) }
         var file: (handle: FileHandle, range: Range<Int>)?
         var length = 0
         switch response.body {
@@ -183,12 +188,13 @@ public final class HTTPServer: Sendable {
                     guard let part, !part.isEmpty else { return }
                     try await connection.send(part)
                     position += part.count
+                    sent += part.count
                 }
             } else if case .data(let data) = response.body, !data.isEmpty {
                 try await connection.send(data)
             }
         }
-        try await connection.send(Data(), isLast: true)
+        // The caller closes the connection, which first delivers what is still on its way.
     }
 
     private static func onQueue<T: Sendable>(

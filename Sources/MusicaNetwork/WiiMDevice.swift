@@ -5,17 +5,15 @@ public struct TrackDescription: Sendable {
     public var title: String
     public var artist: String?
     public var album: String?
-    public var seconds: Double?
     public var url: URL
     public var cover: URL?
 
     public init(
-        title: String, artist: String?, album: String?, seconds: Double?, url: URL, cover: URL?
+        title: String, artist: String?, album: String?, url: URL, cover: URL?
     ) {
         self.title = title
         self.artist = artist
         self.album = album
-        self.seconds = seconds
         self.url = url
         self.cover = cover
     }
@@ -28,7 +26,8 @@ public enum WiiMError: Error, Equatable {
     case notUnderstood
 }
 
-/// One WiiM on the network. UPnP plays the music. WiiM's own API gives status and volume (D-054).
+/// One WiiM on the network. Its playlist service plays the music (D-058), UPnP controls it, and
+/// WiiM's own API gives status and volume (D-054).
 public struct WiiMDevice: Sendable {
     public struct Status: Equatable, Sendable {
         public enum State: Equatable, Sendable { case playing, paused, loading, stopped }
@@ -38,6 +37,8 @@ public struct WiiMDevice: Sendable {
         /// 0 to 100
         public var volume: Int
         public var seconds: Double
+        /// Of whatever is playing, if the device tells.
+        public var title: String?
     }
     public struct Place: Equatable, Sendable {
         public var address: String
@@ -47,10 +48,12 @@ public struct WiiMDevice: Sendable {
     /// This Mac's address as the device sees it.
     public let localHost: String
     private let transport: URL
+    private let playlists: URL
     private let api: URL
     private let client: HTTPClient
 
     private static let service = "urn:schemas-upnp-org:service:AVTransport:1"
+    private static let playlistService = "urn:schemas-wiimu-com:service:PlayQueue:1"
 
     /// Where a device usually has its description, and its API.
     public static func usualAddresses(_ host: String) -> (descriptions: [URL], apis: [URL]) {
@@ -63,20 +66,23 @@ public struct WiiMDevice: Sendable {
     /// Reads where the device wants to be controlled. Changes nothing on it.
     public init(descriptions: [URL], apis: [URL], timeout: Double = 5) async throws {
         client = HTTPClient(timeout: timeout)
-        (transport, localHost) = try await Self.first(descriptions) { [client] url in
+        (transport, playlists, localHost) = try await Self.first(descriptions) { [client] url in
             let answer = try await client.request(url)
             guard answer.status == 200, let localHost = answer.localHost else {
                 throw WiiMError.notUnderstood
             }
-            let path = try Self.xml(answer.body)
+            let services = try Self.xml(answer.body)
                 .nodes(forXPath: "//*[local-name()='service']")
-                .first { Self.value("serviceType", in: $0) == Self.service }
-                .flatMap { Self.value("controlURL", in: $0) }
-            // A description must not send Musica to another machine.
-            guard let path, let control = URL(string: path, relativeTo: url)?.absoluteURL,
-                control.host() == url.host()
-            else { throw WiiMError.notUnderstood }
-            return (control, localHost)
+            func control(_ service: String) throws -> URL {
+                let path = services.first { Self.value("serviceType", in: $0) == service }
+                    .flatMap { Self.value("controlURL", in: $0) }
+                // A description must not send Musica to another machine.
+                guard let path, let control = URL(string: path, relativeTo: url)?.absoluteURL,
+                    control.host() == url.host()
+                else { throw WiiMError.notUnderstood }
+                return control
+            }
+            return (try control(Self.service), try control(Self.playlistService), localHost)
         }
         api = try await Self.first(apis) { [client] url in
             _ = try Self.status(try await Self.ask("getPlayerStatusEx", url, client))
@@ -96,16 +102,24 @@ public struct WiiMDevice: Sendable {
 
     // MARK: - Playing (UPnP)
 
-    public func load(_ track: TrackDescription) async throws {
+    /// Gives the device a whole playlist, as WiiM's own app does, and starts it.
+    /// `index` counts from 0. The device counts from 1.
+    public func start(_ playlist: String, _ tracks: [TrackDescription], at index: Int) async throws {
         try await tell(
-            "SetAVTransportURI",
-            [("CurrentURI", track.url.absoluteString), ("CurrentURIMetaData", Self.didl(track))])
+            playlists, Self.playlistService, "CreateQueue",
+            [("QueueContext", Self.context(playlist, tracks))])
+        try await jump(to: index, in: playlist)
     }
-    /// Follows without a gap when the current track ends (AUD-003).
-    public func loadNext(_ track: TrackDescription) async throws {
+    /// Plays another track of a playlist that the device already has.
+    public func jump(to index: Int, in playlist: String) async throws {
         try await tell(
-            "SetNextAVTransportURI",
-            [("NextURI", track.url.absoluteString), ("NextURIMetaData", Self.didl(track))])
+            playlists, Self.playlistService, "PlayQueueWithIndex",
+            [("QueueName", playlist), ("Index", "\(index + 1)")])
+    }
+    public func append(_ tracks: [TrackDescription], to playlist: String) async throws {
+        try await tell(
+            playlists, Self.playlistService, "AppendTracksInQueue",
+            [("QueueContext", Self.context(playlist, tracks))])
     }
     public func play() async throws { try await tell("Play", [("Speed", "1")]) }
     public func pause() async throws { try await tell("Pause") }
@@ -176,24 +190,32 @@ public struct WiiMDevice: Sendable {
             }
         return Status(
             state: state, mode: number("mode") ?? 0, volume: volume,
-            seconds: Double(number("curpos") ?? 0) / 1000)
+            seconds: Double(number("curpos") ?? 0) / 1000,
+            title: (values["Title"] as? String).flatMap(Self.unhexed))
     }
 
     @discardableResult
     private func tell(_ action: String, _ values: [(String, String)] = []) async throws -> XMLNode {
-        let arguments = ([("InstanceID", "0")] + values)
+        try await tell(transport, Self.service, action, [("InstanceID", "0")] + values)
+    }
+
+    @discardableResult
+    private func tell(
+        _ control: URL, _ service: String, _ action: String, _ values: [(String, String)]
+    ) async throws -> XMLNode {
+        let arguments = values
             .map { "<\($0)>\(Self.escaped($1))</\($0)>" }.joined()
         let body = """
             <?xml version="1.0" encoding="utf-8"?>
             <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" \
             s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>\
-            <u:\(action) xmlns:u="\(Self.service)">\(arguments)</u:\(action)></s:Body></s:Envelope>
+            <u:\(action) xmlns:u="\(service)">\(arguments)</u:\(action)></s:Body></s:Envelope>
             """
         let answer = try await client.request(
-            transport, method: "POST",
+            control, method: "POST",
             fields: [
                 "Content-Type": "text/xml; charset=\"utf-8\"",
-                "SOAPAction": "\"\(Self.service)#\(action)\"",
+                "SOAPAction": "\"\(service)#\(action)\"",
             ], body: Data(body.utf8))
         guard answer.status == 200 else { throw WiiMError.refused }
         guard
@@ -223,26 +245,48 @@ public struct WiiMDevice: Sendable {
             .replacingOccurrences(of: "\"", with: "&quot;")
     }
 
-    static func didl(_ track: TrackDescription) -> String {
-        var text = """
-            <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" \
-            xmlns:dc="http://purl.org/dc/elements/1.1/" \
-            xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">\
-            <item id="0" parentID="-1" restricted="1"><dc:title>\(escaped(track.title))</dc:title>
+    static func context(_ playlist: String, _ tracks: [TrackDescription]) -> String {
+        var text = "<?xml version=\"1.0\"?><PlayList><ListName>\(escaped(playlist))</ListName>"
+        text += "<ListInfo><Radio>0</Radio><SourceName>Local</SourceName>"
+        text += "<TrackNumber>\(tracks.count)</TrackNumber></ListInfo><Tracks>"
+        for (index, track) in tracks.enumerated() {
+            text += "<Track\(index + 1)><URL>\(escaped(track.url.absoluteString))</URL>"
+            text += "<Metadata>\(escaped(didl(track, index + 1)))</Metadata>"
+            text += "<Source>Local</Source></Track\(index + 1)>"
+        }
+        return text + "</Tracks></PlayList>"
+    }
+
+    static func didl(_ track: TrackDescription, _ id: Int = 1) -> String {
+        let cover = track.cover?.absoluteString ?? ""
+        let address = escaped(track.url.absoluteString)
+        return """
+            <?xml version="1.0" encoding="UTF-8"?>\
+            <DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" \
+            xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" \
+            xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">\
+            <item id="\(id)" parentID="0" restricted="1"><dc:title>\(escaped(track.title))</dc:title>\
+            <upnp:artist>\(escaped(track.artist ?? ""))</upnp:artist>\
+            <upnp:album>\(escaped(track.album ?? ""))</upnp:album>\
+            <upnp:albumArtURI>\(escaped(cover))</upnp:albumArtURI>\
+            <upnp:class>object.item.audioItem.musicTrack</upnp:class>\
+            <res protocolInfo="http-get:*:\(AudioType.of(track.url)):*">\(address)</res></item></DIDL-Lite>
             """
-        if let artist = track.artist {
-            text += "<dc:creator>\(escaped(artist))</dc:creator>"
-            text += "<upnp:artist>\(escaped(artist))</upnp:artist>"
+    }
+
+    /// The API sends titles as hexadecimal UTF-8, sometimes with XML escapes in them.
+    static func unhexed(_ text: String) -> String? {
+        var bytes = Data()
+        var rest = text[...]
+        while !rest.isEmpty {
+            guard rest.count >= 2, let byte = UInt8(rest.prefix(2), radix: 16) else { return nil }
+            bytes.append(byte)
+            rest = rest.dropFirst(2)
         }
-        if let album = track.album { text += "<upnp:album>\(escaped(album))</upnp:album>" }
-        if let cover = track.cover {
-            text += "<upnp:albumArtURI>\(escaped(cover.absoluteString))</upnp:albumArtURI>"
-        }
-        text += "<upnp:class>object.item.audioItem.musicTrack</upnp:class>"
-        let duration = track.seconds.map { " duration=\"\(clock($0)).000\"" } ?? ""
-        text += "<res protocolInfo=\"http-get:*:\(AudioType.of(track.url)):\(AudioType.features)\""
-        text += "\(duration)>\(escaped(track.url.absoluteString))</res></item></DIDL-Lite>"
-        return text
+        guard !bytes.isEmpty, let title = String(data: bytes, encoding: .utf8) else { return nil }
+        return [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&apos;", "'"), ("&#39;", "'"),
+            ("&amp;", "&"),
+        ].reduce(title) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
     }
 
     static func clock(_ seconds: Double) -> String {

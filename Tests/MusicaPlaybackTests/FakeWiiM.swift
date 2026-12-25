@@ -24,12 +24,35 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         var volume = 25
         var seconds = 0.0
         var track: Track?
-        var next: Track?
-        /// Kinds of files that are accepted but never play, and that are refused at once.
+        /// The playlist, and where it is.
+        var name = ""
+        var list: [Track] = []
+        var index = 0
+        /// Kinds of files that never play. The device either waits or goes on by itself.
         var unplayable: Set<String> = []
-        var refused: Set<String> = []
+        var skipsUnplayable = false
+        var refusesMore = false
+        var repeats = false
+        var hidesAddress = false
         /// Everything that changes something, in order.
         var commands: [String] = []
+
+        mutating func play(_ new: Int) {
+            index = repeats && new == list.count ? 0 : new
+            seconds = 0
+            guard list.indices.contains(index) else {
+                status = "stop"
+                return
+            }
+            track = list[index]
+            mode = 10
+            let kind = URL(string: list[index].address)?.pathExtension ?? ""
+            guard unplayable.contains(kind) else {
+                status = "play"
+                return
+            }
+            if skipsUnplayable { play(index + 1) } else { status = "stop" }
+        }
     }
     let state = OSAllocatedUnfairLock(initialState: State())
     private let stream = AsyncStream.makeStream(of: Void.self)
@@ -46,15 +69,8 @@ final class FakeWiiM: WiiMDirectory, Sendable {
     var now: State { state.withLock { $0 } }
     func change(_ change: @Sendable (inout State) -> Void) { state.withLock(change) }
 
-    /// The track ends, and the next one follows if the device has it.
-    func finishTrack() {
-        change {
-            $0.track = $0.next
-            $0.next = nil
-            $0.seconds = 0
-            if $0.track == nil { $0.status = "stop" }
-        }
-    }
+    /// The track ends, and the next one of the playlist follows.
+    func finishTrack() { change { $0.play($0.index + 1) } }
     /// Somebody starts something else, such as Spotify.
     func takeOver(mode: Int, keepsAddress: Bool = false) {
         change {
@@ -91,21 +107,24 @@ final class FakeWiiM: WiiMDirectory, Sendable {
             return text("""
                 <root xmlns="urn:schemas-upnp-org:device-1-0"><device><serviceList><service>
                 <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
-                <controlURL>/upnp/control/rendertransport1</controlURL></service></serviceList>
+                <controlURL>/upnp/control/rendertransport1</controlURL></service><service>
+                <serviceType>urn:schemas-wiimu-com:service:PlayQueue:1</serviceType>
+                <controlURL>/upnp/control/PlayQueue1</controlURL></service></serviceList>
                 </device></root>
                 """)
         }
         if let command = request.path.split(separator: "=").last, request.method == "GET" {
             return text(api(String(command), state))
         }
-        guard request.path == "/upnp/control/rendertransport1",
+        guard request.path.hasPrefix("/upnp/control/"),
             let action = request.fields["soapaction"]?.split(separator: "#").last?.dropLast(),
             let body = try? XMLDocument(data: request.body)
         else { return HTTPResponse(404) }
         func value(_ name: String) -> String {
             (try? body.nodes(forXPath: "//*[local-name()='\(name)']").first?.stringValue) ?? ""
         }
-        guard let result = await transport(String(action), value, state) else {
+        let isList = request.path.hasSuffix("PlayQueue1")
+        guard let result = await (isList ? playlist : transport)(String(action), value, state) else {
             return HTTPResponse(500)
         }
         return text("""
@@ -126,6 +145,7 @@ final class FakeWiiM: WiiMDirectory, Sendable {
             }
             return """
                 {"type":"0","mode":"\($0.mode)","loop":"4","status":"\($0.status)",\
+                "Title":"\(Data(($0.track?.title ?? "").utf8).map { String(format: "%02X", $0) }.joined())",\
                 "curpos":"\(Int($0.seconds * 1000))","totlen":"0","vol":"\($0.volume)","mute":"0"}
                 """
         }
@@ -136,26 +156,9 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         _ action: String, _ value: (String) -> String, _ state: OSAllocatedUnfairLock<State>
     ) async -> String? {
         switch action {
-        case "SetAVTransportURI", "SetNextAVTransportURI":
-            let isNext = action == "SetNextAVTransportURI"
-            let prefix = isNext ? "Next" : "Current"
-            guard
-                let track = await fetch(value(prefix + "URI"), value(prefix + "URIMetaData")),
-                let url = URL(string: track.address)
-            else { return nil }
-            return state.withLock {
-                guard !$0.refused.contains(url.pathExtension) else { return nil }
-                $0.commands.append((isNext ? "next " : "load ") + track.title)
-                if isNext {
-                    $0.next = track
-                } else {
-                    ($0.track, $0.next, $0.status, $0.seconds, $0.mode) = (track, nil, "stop", 0, 2)
-                }
-                return ""
-            }
         case "GetPositionInfo":
             return state.withLock {
-                "<TrackURI>\($0.track?.address ?? "")</TrackURI>"
+                "<TrackURI>\($0.hidesAddress ? "" : $0.track?.address ?? "")</TrackURI>"
                     + "<RelTime>00:00:\(String(format: "%02d", Int($0.seconds) % 60))</RelTime>"
             }
         case "Play", "Pause", "Stop", "Seek":
@@ -163,13 +166,53 @@ final class FakeWiiM: WiiMDirectory, Sendable {
             return state.withLock {
                 $0.commands.append(action == "Seek" ? "seek \(target)" : action.lowercased())
                 switch action {
-                case "Play":
-                    let kind = $0.track.flatMap { URL(string: $0.address)?.pathExtension } ?? ""
-                    $0.status = $0.unplayable.contains(kind) ? "stop" : "play"
+                case "Play": $0.status = "play"
                 case "Pause": $0.status = "pause"
-                case "Stop": ($0.status, $0.track, $0.next) = ("stop", nil, nil)
+                case "Stop": ($0.status, $0.track) = ("stop", nil)
                 default: $0.seconds = Double(target.suffix(2)) ?? 0
                 }
+                return ""
+            }
+        default: return nil
+        }
+    }
+
+    /// WiiM's own playlist service.
+    private static func playlist(
+        _ action: String, _ value: (String) -> String, _ state: OSAllocatedUnfairLock<State>
+    ) async -> String? {
+        switch action {
+        case "CreateQueue", "AppendTracksInQueue":
+            guard let xml = try? XMLDocument(xmlString: value("QueueContext")),
+                let nodes = try? xml.nodes(forXPath: "/PlayList/Tracks/*"),
+                let name = try? xml.nodes(forXPath: "/PlayList/ListName").first?.stringValue
+            else { return nil }
+            var tracks: [Track] = []
+            for node in nodes {
+                func text(_ name: String) -> String {
+                    (try? node.nodes(forXPath: name).first?.stringValue) ?? ""
+                }
+                guard let track = await fetch(text("URL"), text("Metadata")) else { return nil }
+                tracks.append(track)
+            }
+            return state.withLock { [tracks] in
+                let titles = tracks.map(\.title).joined(separator: ",")
+                if action == "CreateQueue" {
+                    $0.commands.append("list \(titles)")
+                    ($0.name, $0.list) = (name, tracks)
+                } else {
+                    guard !$0.refusesMore, name == $0.name else { return nil }
+                    $0.commands.append("add \(titles)")
+                    $0.list += tracks
+                }
+                return ""
+            }
+        case "PlayQueueWithIndex":
+            let (name, index) = (value("QueueName"), Int(value("Index")) ?? 0)
+            return state.withLock {
+                guard name == $0.name, index >= 1, index <= $0.list.count else { return nil }
+                $0.commands.append("play \(index)")
+                $0.play(index - 1)
                 return ""
             }
         default: return nil

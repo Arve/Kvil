@@ -190,6 +190,7 @@ public final class Player {
         heard = nil
         startSeconds = min(duration, max(0, seconds))
         positionJumps += 1
+        if isOnNetwork { network?.setEarlier(queue.earlier) }
         sink.seek(run: run, items: leveled(queue.remaining), to: startSeconds, settings: settings)
     }
 
@@ -213,6 +214,7 @@ public final class Player {
         startSeconds = position
         run += 1
         heard = nil
+        if isOnNetwork { network?.setEarlier(queue.earlier) }
         sink.seek(run: run, items: items, to: startSeconds, settings: settings)
     }
 
@@ -254,6 +256,7 @@ public final class Player {
         startSeconds = seconds
         positionJumps += 1
         if state == .paused { sink.pause() } else { sink.resume() }
+        if isOnNetwork { network?.setEarlier(queue.earlier) }
         sink.seek(run: run, items: leveled(queue.remaining), to: seconds, settings: settings)
     }
 
@@ -334,6 +337,7 @@ public final class Player {
             return
         }
         state = .playing
+        if isOnNetwork { network?.setEarlier(queue.earlier) }
         sink.start(run: run, items: leveled(queue.remaining), settings: settings)
         noteMissingLoudness()
     }

@@ -115,6 +115,11 @@ public struct PlaybackQueue: Equatable, Sendable {
         return Self.items(current).dropFirst(trackIndex) + upcoming.flatMap(Self.items)
     }
 
+    /// The tracks of the current album before the current one.
+    var earlier: [SinkItem] {
+        current.map { Array(Self.items($0).prefix(trackIndex)) } ?? []
+    }
+
     func album(_ entry: Int) -> PlayableAlbum? {
         current?.id == entry ? current?.album : upcoming.first { $0.id == entry }?.album
     }

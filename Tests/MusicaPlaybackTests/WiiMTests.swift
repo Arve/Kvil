@@ -39,7 +39,8 @@ private final class Living {
                 directory: wiim,
                 timing: .init(
                     poll: .milliseconds(20), idlePoll: .milliseconds(30),
-                    settle: .milliseconds(80), load: .milliseconds(500), lost: .milliseconds(200))))
+                    settle: .milliseconds(80), load: .milliseconds(500), slowLoad: .seconds(2),
+                    stop: .milliseconds(150), lost: .milliseconds(200))))
     }
 
     /// The files hold recognisable bytes, because a WiiM gets them as they are.
@@ -66,16 +67,15 @@ private final class Living {
 
 @MainActor
 struct WiiMTests {
-    @Test("WIIM-008, WIIM-009, WIIM-020, AUD-003: original files, with the next track sent ahead")
+    @Test("WIIM-008, WIIM-009, WIIM-020, AUD-003: original files, as one playlist")
     func playsAlbum() async throws {
         let s = try await Living()
         s.player.setNormalization(.init(mode: .integratedLoudness))
         s.player.setCovers { Data("cover \($0)".utf8) }
         let album = try s.album(1, ["a.flac", "b.m4a"], loudness: .init(loudest: -6, peak: 0))
         #expect(await s.starts(album))
-        #expect(await eventually { s.wiim.now.next != nil })
         #expect(s.wiim.now.track?.content == Data("content of 1-a.flac".utf8))
-        #expect(s.wiim.now.next?.content == Data("content of 1-b.m4a".utf8))
+        #expect(s.wiim.now.list.last?.content == Data("content of 1-b.m4a".utf8))
         #expect(s.wiim.now.track?.album == "Album 1")
         let cover = try #require(s.wiim.now.track?.cover.flatMap(URL.init(string:)))
         #expect(try await URLSession.shared.data(from: cover).0 == Data("cover 1".utf8))
@@ -87,18 +87,98 @@ struct WiiMTests {
         #expect(await eventually { s.player.position > 48 })
         s.wiim.finishTrack()
         #expect(await eventually { s.player.state == .stopped && s.player.queue.current == nil })
-        #expect(s.wiim.now.commands == ["load 1-0", "play", "next 1-1"])
+        #expect(s.wiim.now.commands == ["list 1-0,1-1", "play 1"])
         #expect(s.player.notice == nil)
     }
 
-    @Test("QUE-001: an album queued during the last track is sent ahead too")
-    func queued() async throws {
+    @Test("AUD-003: a moment of silence between tracks is not a stop")
+    func pauseBetweenTracks() async throws {
+        let s = try await Living()
+        #expect(await s.starts(try s.album(1, ["a.flac", "b.flac"])))
+        s.wiim.change { ($0.seconds, $0.status) = (49, "play") }
+        #expect(await eventually { s.player.position > 48 })
+        s.wiim.change { $0.status = "stop" }
+        try await Task.sleep(for: .milliseconds(80))
+        s.wiim.finishTrack()
+        #expect(await eventually { s.player.queue.trackIndex == 1 })
+        await s.settle()
+        #expect(s.player.state == .playing)
+        #expect(s.wiim.now.commands == ["list 1-0,1-1", "play 1"])
+    }
+
+    @Test("PLAY-001, PLAY-004: moving within an album keeps the playlist")
+    func jumping() async throws {
+        let s = try await Living()
+        let album = try s.album(1, ["a.flac", "b.flac", "c.flac"])
+        #expect(await s.starts(album, at: 1))
+        s.player.previous()
+        #expect(await eventually { s.wiim.now.commands.last == "play 1" })
+        await s.settle()
+        #expect(s.player.queue.trackIndex == 0 && s.player.state == .playing)
+        s.player.next()
+        s.player.next()
+        #expect(await eventually { s.wiim.now.commands.last == "play 3" })
+        await s.settle()
+        #expect(s.player.queue.trackIndex == 2 && s.player.notice == nil)
+        // The remote control can go anywhere too.
+        s.wiim.change { $0.play(0) }
+        #expect(await eventually { s.player.queue.trackIndex == 0 })
+        #expect(s.wiim.now.commands.filter { $0.hasPrefix("list") } == ["list 1-0,1-1,1-2"])
+    }
+
+    @Test("QUE-003: going back from a queued album restarts that album")
+    func backIntoOldAlbum() async throws {
         let s = try await Living()
         #expect(await s.starts(try s.album(1, ["a.flac"])))
         s.player.addToQueue(try s.album(2, ["a.flac"]))
-        #expect(await eventually { s.wiim.now.next?.title == "2-0" })
+        #expect(await eventually { s.wiim.now.list.count == 2 })
+        await s.settle()
         s.wiim.finishTrack()
         #expect(await eventually { s.player.queue.current?.album.id == 2 })
+        s.wiim.change { $0.play(0) }
+        #expect(await eventually { s.wiim.now.commands.last == "play 2" })
+        await s.settle()
+        #expect(s.player.queue.current?.album.id == 2 && s.wiim.now.track?.title == "2-0")
+    }
+
+    @Test("QUE-002: a device set to repeat does not start over")
+    func noRepeat() async throws {
+        let s = try await Living()
+        s.wiim.change { $0.repeats = true }
+        #expect(await s.starts(try s.album(1, ["a.flac", "b.flac"]), at: 1))
+        s.wiim.change { $0.seconds = 49 }
+        #expect(await eventually { s.player.position > 48 })
+        s.wiim.finishTrack()
+        #expect(await eventually { s.player.state == .stopped && s.player.queue.current == nil })
+        #expect(s.wiim.now.commands.last == "stop")
+    }
+
+    @Test("WIIM-007: without an address, the title tells which track plays")
+    func noAddress() async throws {
+        let s = try await Living()
+        s.wiim.change { $0.hidesAddress = true }
+        #expect(await s.starts(try s.album(1, ["a.flac", "b.flac"])))
+        s.wiim.finishTrack()
+        #expect(await eventually { s.player.queue.trackIndex == 1 })
+    }
+
+    @Test("QUE-001: an album queued while playing is added to the playlist", arguments: [false, true])
+    func queued(refuses: Bool) async throws {
+        let s = try await Living()
+        s.wiim.change { $0.refusesMore = refuses }
+        #expect(await s.starts(try s.album(1, ["a.flac"])))
+        s.player.addToQueue(try s.album(2, ["a.flac"]))
+        if refuses {
+            await s.settle()
+        } else {
+            #expect(await eventually { s.wiim.now.commands.last == "add 2-0" })
+        }
+        s.wiim.change { $0.seconds = 49 }
+        #expect(await eventually { s.player.position > 48 })
+        s.wiim.finishTrack()
+        #expect(await eventually {
+            s.player.queue.current?.album.id == 2 && s.wiim.now.track?.title == "2-0"
+        })
     }
 
     @Test("WIIM-011, WIIM-012, WIIM-015: the volume is read from the device and followed")
@@ -132,7 +212,7 @@ struct WiiMTests {
         s.wiim.change { $0.volume = 70 }
         #expect(await eventually { s.player.volume == 0.7 })
         #expect(await s.starts(try s.album(1, ["a.flac", "b.flac"])))
-        #expect(s.wiim.now.commands.prefix(3) == ["volume 50", "volume 50", "load 1-0"])
+        #expect(s.wiim.now.commands.prefix(3) == ["volume 50", "volume 50", "list 1-0,1-1"])
         // Somebody turns it up on the device. That is left alone, also for the next track.
         s.wiim.change { $0.volume = 60 }
         #expect(await eventually { s.player.volume == 0.6 })
@@ -160,7 +240,7 @@ struct WiiMTests {
         }
         #expect(await eventually { s.player.state == .stopped })
         #expect(s.player.queue.currentTrack?.title == "1-0")
-        #expect(s.wiim.now.commands == ["load 1-0", "play", "next 1-1"])
+        #expect(s.wiim.now.commands == ["list 1-0,1-1", "play 1"])
     }
 
     @Test("PLAY-001: pausing, seeking and skipping from Musica")
@@ -180,7 +260,7 @@ struct WiiMTests {
         #expect(await eventually { s.wiim.now.track?.title == "1-1" && s.wiim.now.status == "play" })
         await s.settle()
         #expect(s.player.queue.trackIndex == 1 && s.player.state == .playing)
-        #expect(s.wiim.now.commands.filter { $0.hasPrefix("load") } == ["load 1-0", "load 1-1"])
+        #expect(s.wiim.now.commands.filter { $0.hasPrefix("list") } == ["list 1-0,1-1"])
     }
 
     @Test("WIIM-007: a pause so long that the device lets go continues at the same place")
@@ -215,9 +295,9 @@ struct WiiMTests {
     }
 
     @Test("WIIM-010, WIIM-024: a format the device does not play is skipped", arguments: [false, true])
-    func unsupported(refusesAtOnce: Bool) async throws {
+    func unsupported(skipsByItself: Bool) async throws {
         let s = try await Living()
-        s.wiim.change { if refusesAtOnce { $0.refused = ["caf"] } else { $0.unplayable = ["caf"] } }
+        s.wiim.change { ($0.unplayable, $0.skipsUnplayable) = (["caf"], skipsByItself) }
         s.player.play(try s.album(1, ["a.caf", "b.flac"]))
         #expect(await eventually { s.player.notice?.contains("1-0") == true })
         #expect(await eventually { s.player.queue.trackIndex == 1 && s.wiim.now.status == "play" })
@@ -227,7 +307,7 @@ struct WiiMTests {
     @Test("If nothing at all starts, Musica gives up")
     func nothingPlays() async throws {
         let s = try await Living()
-        s.wiim.change { $0.refused = ["flac"] }
+        s.wiim.change { $0.unplayable = ["flac"] }
         s.player.play(try s.album(1, (0..<9).map { "\($0).flac" }))
         #expect(await eventually { s.player.state == .stopped })
         #expect(s.player.notice?.contains("could not be started") == true)
@@ -272,7 +352,7 @@ struct WiiMTests {
         }
         #expect(titles == ["1-0", "1-1"] && seconds >= 10 && seconds < 15)
         s.player.selectOutput(FakeWiiM.id)
-        #expect(await eventually { s.wiim.now.commands.last?.hasPrefix("next") == true })
+        #expect(await eventually { s.wiim.now.commands.last?.hasPrefix("seek") == true })
         #expect(s.wiim.now.commands.contains { $0.hasPrefix("seek 00:00:1") })
         #expect(s.local.commands.last == .stop)
     }

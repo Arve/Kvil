@@ -50,6 +50,12 @@ struct HTTPTests {
             #expect(answer.status == 404, "\(wrong)")
         }
         #expect(try await client.request(url, method: "DELETE").status == 405)
+        // Players wait for the end, and only have so many connections.
+        let token = try #require(MediaServer.token(path))
+        for _ in 0..<100 where server.isFetching(token) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!server.isFetching(token))
         let cover = server.lend(cover: { Data([0x89, 0x50, 0x4E, 0x47]) })
         let picture = try await client.request(URL(string: "http://127.0.0.1:\(port)\(cover)")!)
         #expect(picture.body.count == 4)
@@ -113,12 +119,19 @@ struct WiiMDeviceTests {
     @Test("Names with special characters stay valid XML")
     func escaping() throws {
         let track = TrackDescription(
-            title: "A & B <\"C\">\u{1}", artist: "Ævar", album: nil, seconds: 3725.9,
+            title: "A & B <\"C\">\u{1}", artist: "Ævar", album: nil,
             url: URL(string: "http://127.0.0.1/x/track.m4a")!, cover: nil)
         let document = try XMLDocument(xmlString: WiiMDevice.didl(track))
         #expect(try document.nodes(forXPath: "//*[local-name()='title']").first?.stringValue
             == "A & B <\"C\">")
-        #expect(WiiMDevice.didl(track).contains("duration=\"01:02:05.000\""))
+        // The metadata is a document inside the text of another one.
+        let list = try XMLDocument(xmlString: WiiMDevice.context("R&B", [track, track]))
+        #expect(try list.nodes(forXPath: "/PlayList/ListName").first?.stringValue == "R&B")
+        #expect(try list.nodes(forXPath: "/PlayList/Tracks/Track2/Metadata").first?.stringValue
+            == WiiMDevice.didl(track, 2))
+        #expect(WiiMDevice.clock(3725.9) == "01:02:05")
+        #expect(WiiMDevice.unhexed("5226616D703B42") == "R&B")
+        #expect(WiiMDevice.unhexed("removed") == nil && WiiMDevice.unhexed("") == nil)
         #expect(WiiMDevice.seconds("01:02:05") == 3725)
         #expect(WiiMDevice.seconds("NOT_IMPLEMENTED") == nil)
     }

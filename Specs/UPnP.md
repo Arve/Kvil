@@ -21,14 +21,20 @@ Candidate sources, not yet evaluated or approved as dependencies:
 
 Coverage of the WiiM Ultra and Amp Ultra is unconfirmed. Check it before relying on an endpoint.
 
-Musica uses UPnP to play and the HTTP API for status and volume (D-054).
+Musica uses WiiM's playlist service to play (D-058), UPnP for pause, seek, stop and position, and the HTTP API for status and volume (D-054).
 
 ## How it behaves
 - Changes made on the WiiM show within about a second. Seeking is in whole seconds.
-- The next track is sent as soon as the current one plays. If the device does not continue by itself, Musica starts the next track, with a gap.
+- The device changes tracks by itself, within the playlist that Musica gave it. A stop between tracks counts only after 2.5 seconds.
+- Files that cannot be read are left out of the playlist and reported when their turn comes.
+- The playlist service counts tracks from 1. Adding albums to a playlist (`AppendTracksInQueue`) is not confirmed on a real device.
 - If three tracks in a row do not start, Musica stops.
 - Pausing for so long that the device lets go of the track is not a stop. Play then loads it again at the same place.
-- Not handled: a WiiM set to repeat one track. Musica does not change the repeat setting of the device.
+- If the device repeats the playlist, Musica stops it (QUE-002). Not handled: a WiiM set to repeat one track. Musica does not change the repeat setting of the device.
+
+## Finding faults
+What the device reports, and every file it fetches, is in the log of this Mac, without names of music:
+`/usr/bin/log show --last 1h --predicate 'subsystem == "local.musica.app" AND category == "wiim"'`
 
 ## Testing
 `Scripts/wiim-check.py` is run by a human. It only reads, and leaves out private values.

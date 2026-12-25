@@ -77,7 +77,7 @@ When headphones are unplugged, macOS can change the default output before removi
 
 ## WiiM output
 - `WiiMFinder`: finds devices with Bonjour. `WiiMDirectory` is its protocol, faked in tests.
-- `WiiMDevice`: control point for one device. UPnP plays; the WiiM API gives status and volume (D-054).
+- `WiiMDevice`: control point for one device. Its playlist service plays (D-058), UPnP controls, and the WiiM API gives status and volume (D-054).
 - `MediaServer`: serves the original files, read-only. It runs only while a WiiM is chosen, and only for tracks handed to the device, under random addresses.
 - `NetworkOutput`: an `OutputSink` with devices, a volume of its own and reports about what else it plays.
 - `WiiMSink`: commands only note what is wanted. One worker compares that with the device and sends one request at a time.

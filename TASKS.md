@@ -166,8 +166,13 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   - [x] WiiM output in `MusicaPlayback`, and choosing it in the player.
   - [x] Output menu, volume, maximum volume and what the WiiM is playing.
   - [ ] The user's checks: `/Volumes/Music/Musica-tests/README.txt`, section 10. Gapless ALAC is the main risk.
-- **Tests:** `Scripts/test.sh`, 222 pass (23 new). No existing test was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
-- **Decisions:** D-054 to D-057.
+- **First check by the user (2026-12-25):** it plays, but changing tracks was unreliable and playable tracks were skipped. Changed since:
+  - Whole playlists instead of single tracks (D-058).
+  - A short stop between tracks no longer makes Musica start the next one itself.
+  - Fixed: connections were often left open after a file had been sent.
+  - A log for finding faults (`Specs/UPnP.md`).
+- **Tests:** `Scripts/test.sh`, 227 pass (28 new). No test from before P6 was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
+- **Decisions:** D-054 to D-058.
 - **Part B, not planned in detail:** the media server for other streamers (WIIM-001, SRV-001).
 
 ## Task reporting template

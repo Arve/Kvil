@@ -10,24 +10,42 @@ public final class MediaServer: Sendable {
         case cover(Cover)
     }
     private let items: OSAllocatedUnfairLock<[String: Item]>
+    /// How many times each track is being fetched right now.
+    private let fetches: OSAllocatedUnfairLock<[String: Int]>
+    private static let log = Logger(subsystem: "local.musica.app", category: "wiim")
     private let server: HTTPServer
 
     public init() {
         let items = OSAllocatedUnfairLock<[String: Item]>(initialState: [:])
         self.items = items
+        let fetches = OSAllocatedUnfairLock<[String: Int]>(initialState: [:])
+        self.fetches = fetches
         server = HTTPServer { request in
             let parts = request.path.split(separator: "/")
             guard parts.count == 2, request.method != "POST",
                 let item = items.withLock({ $0[String(parts[0])] })
-            else { return HTTPResponse(404) }
+            else {
+                Self.log.notice("fetch of something not lent")
+                return HTTPResponse(404)
+            }
             switch item {
             case .track(let url):
-                return HTTPResponse(
+                let token = String(parts[0])
+                let name = "\(token.prefix(4)).\(url.pathExtension)"
+                let range = request.fields["range"] ?? "whole"
+                Self.log.notice("fetch \(name, privacy: .public) \(request.method, privacy: .public) \(range, privacy: .public)")
+                fetches.withLock { $0[token, default: 0] += 1 }
+                var response = HTTPResponse(
                     fields: [
                         "Content-Type": AudioType.of(url),
                         "transferMode.dlna.org": "Streaming",
                         "contentFeatures.dlna.org": AudioType.features,
                     ], body: .file(url))
+                response.onEnd = { sent in
+                    fetches.withLock { $0[token] = $0[token].flatMap { $0 > 1 ? $0 - 1 : nil } }
+                    Self.log.notice("fetch \(name, privacy: .public) ended after \(sent) bytes")
+                }
+                return response
             case .cover(let cover):
                 guard let data = await cover() else { return HTTPResponse(404) }
                 let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
@@ -45,6 +63,9 @@ public final class MediaServer: Sendable {
     }
 
     public func forgetAll() { items.withLock { $0 = [:] } }
+
+    /// The device is still reading the track.
+    public func isFetching(_ token: String) -> Bool { fetches.withLock { $0[token] != nil } }
 
     /// The path of the track. The name keeps its extension, which some players go by.
     public func lend(_ track: URL) -> String {

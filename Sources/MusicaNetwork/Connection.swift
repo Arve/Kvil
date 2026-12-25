@@ -46,11 +46,10 @@ final class Connection: Sendable {
     }
 
     /// Returns when the data has been handed on, so a slow reader slows the sender.
-    func send(_ data: Data, isLast: Bool = false) async throws {
+    func send(_ data: Data) async throws {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
             raw.send(
-                content: data, contentContext: isLast ? .finalMessage : .defaultMessage,
-                isComplete: isLast,
+                content: data,
                 completion: .contentProcessed { error in
                     if let error { done.resume(throwing: error) } else { done.resume() }
                 })

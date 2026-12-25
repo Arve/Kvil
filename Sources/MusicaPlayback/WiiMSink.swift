@@ -15,6 +15,10 @@ final class WiiMSink: NetworkOutput {
         var settle = Duration.milliseconds(1500)
         /// How long a track may take to start.
         var load = Duration.seconds(12)
+        /// The same, while the device is still reading the file.
+        var slowLoad = Duration.seconds(40)
+        /// Between tracks, the device can say for a moment that it has stopped.
+        var stop = Duration.milliseconds(2500)
         /// Without an answer for this long, the device is gone.
         var lost = Duration.seconds(6)
     }
@@ -27,6 +31,7 @@ final class WiiMSink: NetworkOutput {
 
     fileprivate struct Request {
         var run: Int
+        var start: PlaybackQueue.Position?
         var seconds: Double
         /// Only the position changes, if the track is already loaded.
         var isSeek: Bool
@@ -38,7 +43,9 @@ final class WiiMSink: NetworkOutput {
         var inUse: AudioOutput?
         var request: Request?
         var run = 0
+        /// The playing album from its first track, and the albums after it.
         var items: [SinkItem] = []
+        var earlier: [SinkItem] = []
         var isPlaying = false
         var isStopped = true
         var volume: Int?
@@ -118,6 +125,7 @@ final class WiiMSink: NetworkOutput {
     func setCovers(_ covers: @escaping @Sendable (Int64) async -> Data?) {
         ask { $0.covers = covers }
     }
+    func setEarlier(_ items: [SinkItem]) { wish.withLock { $0.earlier = items } }
     func shutDown() async {
         select(nil)
         await worker.step()
@@ -157,8 +165,10 @@ final class WiiMSink: NetworkOutput {
 extension WiiMSink.Wish {
     fileprivate mutating func begin(_ run: Int, _ items: [SinkItem], _ request: WiiMSink.Request) {
         self.run = run
-        self.items = items
+        self.items = earlier + items
+        earlier = []
         self.request = request
+        self.request?.start = items.first?.position
         isStopped = false
         clock = nil
     }
@@ -187,10 +197,9 @@ private actor Worker {
         /// The device has been seen playing it.
         var hasStarted = false
         var isPaused = false
-        /// The kind of source the device says it plays, to notice when it changes.
-        var mode: Int?
-        /// The track sent ahead.
-        var next: PlaybackQueue.Position?
+        /// The track before a jump. The device can go on reporting it for a moment.
+        var leftBehind: PlaybackQueue.Position?
+        var stoppedSince: ContinuousClock.Instant?
         /// Where the device was, and when.
         var place = 0.0
         var placeAt = ContinuousClock.now
@@ -198,8 +207,19 @@ private actor Worker {
         var needsReload = false
     }
     private var playing: Playing?
-    /// Every track lent to the device since the last start.
+    /// What the device was given last. Files that cannot be read are left out.
+    private struct Playlist {
+        var name: String
+        var positions: [PlaybackQueue.Position] = []
+        var unreadable: Set<PlaybackQueue.Position> = []
+        /// The device did not take more tracks. They follow when the playlist has ended.
+        var isClosed = false
+    }
+    private var playlist: Playlist?
+    /// Every track lent to the device for the playlist.
     private var tokens: [String: PlaybackQueue.Position] = [:]
+    private static let log = Logger(subsystem: "local.musica.app", category: "wiim")
+    private var logged = ""
     private var refusedInRow = 0
     /// Something else has been seen playing this many times in a row.
     private var strangers = 0
@@ -266,7 +286,7 @@ private actor Worker {
     private func forgetDevice() {
         server.stop()
         (output, device, playing, polledAt, failingSince, volumeAt) = (nil, nil, nil, nil, nil, nil)
-        tokens = [:]
+        (tokens, playlist) = ([:], nil)
         strangers = 0
     }
 
@@ -329,25 +349,48 @@ private actor Worker {
     }
 
     private func serve(_ request: WiiMSink.Request, _ now: WiiMSink.Wish) async throws {
-        guard let first = now.items.first, let device else { return }
-        if request.isSeek, var current = playing, current.position == first.position,
-            current.hasStarted, !current.needsReload,
-            case let place = try await device.place(), tokenPosition(place) == first.position
+        guard let start = request.start, let device else { return }
+        if var current = playing, let playlist, !current.needsReload, now.isPlaying || request.isSeek,
+            let position = tokenPosition(try await device.place())
         {
-            try await device.seek(to: request.seconds)
-            commandAt = .now
-            current.run = request.run
-            current.place = request.seconds
-            current.placeAt = .now
-            playing = current
-            setClock()
-            emit(.started(first.position))
-            return
+            if request.isSeek, current.hasStarted, current.position == start, position == start {
+                try await device.seek(to: request.seconds)
+                note("seek \(Int(request.seconds))")
+                commandAt = .now
+                current.run = request.run
+                current.place = request.seconds
+                current.placeAt = .now
+                playing = current
+                setClock()
+                emit(.started(start))
+                return
+            }
+            // Another track of the same playlist keeps the session on the device.
+            if now.isPlaying, let index = playlist.positions.firstIndex(of: start), matches(now.items) {
+                strangers = 0
+                playing = Playing(
+                    run: request.run, position: start, seconds: request.seconds,
+                    leftBehind: position == start ? nil : position)
+                note("jump to \(index)")
+                try await device.jump(to: index, in: playlist.name)
+                commandAt = .now
+                playing?.loadedAt = .now
+                return
+            }
         }
-        try await load(from: first.position, at: request.seconds, run: request.run)
+        try await load(from: start, at: request.seconds, run: request.run)
     }
 
-    /// Hands the device a track, or the first one after it that it accepts.
+    /// The device's playlist goes on as wanted. More at the end is fine, because it can be added.
+    private func matches(_ items: [SinkItem]) -> Bool {
+        guard let playlist, let first = items.first(where: { !playlist.unreadable.contains($0.position) }),
+            let index = playlist.positions.firstIndex(of: first.position)
+        else { return false }
+        let wanted = items.map(\.position).filter { !playlist.unreadable.contains($0) }
+        return wanted.starts(with: playlist.positions[index...])
+    }
+
+    /// Gives the device a playlist that starts with a track, or the first readable one after it.
     private func load(from position: PlaybackQueue.Position, at seconds: Double, run: Int) async throws {
         guard let device else { return }
         let isFresh = playing == nil
@@ -361,33 +404,37 @@ private actor Worker {
             return
         }
         let items = wish.withLock { $0.run == run ? $0.items : [] }
-        guard let first = items.firstIndex(where: { $0.position == position }) else { return }
-        for item in items[first...] {
-            switch await Self.check(item.track.url) {
+        guard var first = items.firstIndex(where: { $0.position == position }) else { return }
+        search: while true {
+            guard first < items.count else { return end(run, .finished) }
+            switch await Self.check(items[first].track.url) {
             case .missingFolder(let name): return end(run, .folderUnavailable(name: name))
             case .unreadable:
-                emit(.skipped(title: item.track.title), run)
-                continue
-            case .fine: break
-            }
-            if isFresh { try await limitVolume(device) }
-            server.forgetAll()
-            tokens = [:]
-            playing = Playing(
-                run: run, position: item.position,
-                seconds: item.position == position ? seconds : 0)
-            strangers = 0
-            do {
-                try await device.load(describe(item, for: device))
-                try await device.play()
-                commandAt = .now
-                playing?.loadedAt = .now
-                return
-            } catch WiiMError.refused {
-                guard refuse(item, run) else { return }
+                emit(.skipped(title: items[first].track.title), run)
+                first += 1
+            case .fine: break search
             }
         }
-        end(run, .finished)
+        if isFresh { try await limitVolume(device) }
+        server.forgetAll()
+        tokens = [:]
+        let start = items[first]
+        var new = Playlist(name: start.album?.title ?? start.track.title)
+        let tracks = await describe(items, for: device, in: &new)
+        guard let index = new.positions.firstIndex(of: start.position) else { return }
+        playlist = new
+        playing = Playing(
+            run: run, position: start.position, seconds: start.position == position ? seconds : 0)
+        strangers = 0
+        note("playlist of \(tracks.count), start at \(index)")
+        do {
+            try await device.start(new.name, tracks, at: index)
+        } catch WiiMError.refused {
+            note("playlist refused")
+            return end(run, .outputFailed)
+        }
+        commandAt = .now
+        playing?.loadedAt = .now
     }
 
     /// WIIM-025
@@ -442,19 +489,26 @@ private actor Worker {
     private func follow(_ status: WiiMDevice.Status, _ place: WiiMDevice.Place) async throws {
         guard var current = playing, !current.needsReload else { return }
         let isSettled = ContinuousClock.now - commandAt > timing.settle
-        let position = tokenPosition(place)
+        let position = identify(status, place, current)
+        noteState(status, position)
+        if status.state != .stopped { playing?.stoppedSince = nil }
         switch status.state {
         case .loading: break
         case .stopped:
+            // Taking over at once would break off a change of track that is under way.
+            let since = current.stoppedSince ?? .now
+            playing?.stoppedSince = since
+            guard current.hasStarted, isSettled, ContinuousClock.now - since >= timing.stop else { break }
             if current.isPaused {
                 playing?.needsReload = true
-            } else if current.hasStarted, isAtEnd(current) {
-                return try await advance(current)
-            } else if current.hasStarted, isSettled {
-                return end(current.run, .stopped)
+            } else if isAtEnd(current, since) {
+                try await advance(current)
+            } else {
+                end(current.run, .stopped)
             }
+            return
         case .playing, .paused:
-            guard let position, !hasChangedSource(current, status, isSettled) else {
+            guard let position, !hasChangedSource(status) else {
                 // Twice, in case the two answers were from before and after a change.
                 strangers += current.hasStarted && isSettled ? 1 : 0
                 if strangers >= 2 { return end(current.run, .takenOver) }
@@ -462,11 +516,14 @@ private actor Worker {
             }
             strangers = 0
             if status.state == .paused, !current.hasStarted { break }
+            if position != current.position {
+                guard try await move(&current, to: position, isSettled) else { break }
+            }
             refusedInRow = 0
             if !current.hasStarted {
                 current.hasStarted = true
                 emit(.started(current.position))
-                if current.seconds > 0, position == current.position {
+                if current.seconds > 0 {
                     try await device?.seek(to: current.seconds)
                     commandAt = .now
                     (current.place, current.placeAt) = (current.seconds, .now)
@@ -475,13 +532,7 @@ private actor Worker {
                     return
                 }
             }
-            if isSettled { current.mode = status.mode }
-            if position != current.position {
-                current.position = position
-                current.next = nil
-                (current.place, current.placeAt) = (0, .now)
-                emit(.started(position))
-            }
+            current.stoppedSince = nil
             // After a seek, the old position can still be reported for a moment. The two answers
             // can also be from different tracks. The position belongs with the address.
             let seconds = abs(status.seconds - place.seconds) < 2 ? status.seconds : place.seconds
@@ -496,36 +547,109 @@ private actor Worker {
             }
             playing = current
             setClock()
-            try await sendNext()
+            try await sendMore()
             return
         }
-        if let playing, !playing.hasStarted, ContinuousClock.now - playing.loadedAt > timing.load,
-            let item = item(playing.position)
-        {
+        guard let playing, !playing.hasStarted, let item = item(playing.position) else { return }
+        // A large file from a slow share is not a file that cannot be played.
+        let isReading = status.state == .loading
+            || tokens.contains { $0.value == playing.position && server.isFetching($0.key) }
+        let limit = isReading ? timing.slowLoad : timing.load
+        if ContinuousClock.now - playing.loadedAt > limit {
+            note("did not start")
             if refuse(item, playing.run) { try await advance(playing) }
         }
     }
 
-    /// Another kind of source, such as Bluetooth, can leave the last address in place.
-    private func hasChangedSource(
-        _ current: Playing, _ status: WiiMDevice.Status, _ isSettled: Bool
-    ) -> Bool {
-        isSettled && current.mode.map { $0 != status.mode } ?? false
+    /// Follows the device to another track. Returns false if there is nothing to follow.
+    private func move(
+        _ current: inout Playing, to position: PlaybackQueue.Position, _ isSettled: Bool
+    ) async throws -> Bool {
+        let run = current.run
+        let items = wish.withLock { $0.run == run ? $0.items : [] }
+        guard let old = items.firstIndex(where: { $0.position == current.position }),
+            let new = items.firstIndex(where: { $0.position == position })
+        else { return false }
+        if !current.hasStarted {
+            // Still the old track, or the device went past one that it cannot play.
+            guard isSettled, position != current.leftBehind, new > old else { return false }
+            for item in items[old..<new] { emit(.skipped(title: item.track.title), current.run) }
+            current.seconds = 0
+        } else if new > old {
+            // Someone who presses Next twice on the device has not met a broken track.
+            if new > old + 1, isAtEnd(current, .now) {
+                for item in items[(old + 1)..<new] {
+                    emit(.skipped(title: item.track.title), current.run)
+                }
+            }
+            emit(.started(position))
+        } else if isAtEnd(current, .now), playlist?.positions.last == current.position {
+            // The device repeats its playlist, but Musica does not repeat (QUE-002).
+            note("stopping a repeat")
+            if old + 1 == items.count { try await device?.stop() }
+            try await advance(current)
+            return false
+        } else if position.entry != current.position.entry {
+            // Back from the first track of an album restarts that album (QUE-003).
+            guard let playlist, let device,
+                let index = playlist.positions.firstIndex(where: { $0.entry == current.position.entry })
+            else { return false }
+            note("restarting the album")
+            playing = Playing(
+                run: current.run, position: playlist.positions[index], seconds: 0, leftBehind: position)
+            try await device.jump(to: index, in: playlist.name)
+            commandAt = .now
+            return false
+        } else {
+            emit(.started(position))
+        }
+        current.position = position
+        (current.place, current.placeAt) = (0, .now)
+        return true
     }
 
-    private func sendNext() async throws {
-        guard let current = playing, current.next == nil, !current.isPaused, let device else { return }
+    /// Bluetooth and other inputs can leave the last address in place. 0, 2, 10 and 20 are the
+    /// ways of playing from the network.
+    private func hasChangedSource(_ status: WiiMDevice.Status) -> Bool {
+        ![0, 2, 10, 20].contains(status.mode)
+    }
+
+    /// By the address, or by the title if the device does not tell the address.
+    private func identify(
+        _ status: WiiMDevice.Status, _ place: WiiMDevice.Place, _ current: Playing
+    ) -> PlaybackQueue.Position? {
+        if let position = tokenPosition(place) { return position }
+        guard place.address.isEmpty, let title = status.title, let playlist else { return nil }
         let items = wish.withLock { $0.run == current.run ? $0.items : [] }
-        guard let index = items.firstIndex(where: { $0.position == current.position }),
-            index + 1 < items.count, await Self.check(items[index + 1].track.url) == .fine
-        else { return }
-        let next = items[index + 1]
-        playing?.next = next.position
-        // If it is refused, it is tried once more when this track ends, and then skipped.
-        do { try await device.loadNext(describe(next, for: device)) } catch WiiMError.refused {}
+        let index = items.firstIndex { $0.position == current.position } ?? 0
+        return (items[index...] + items[..<index]).first {
+            $0.track.title == title && playlist.positions.contains($0.position)
+        }?.position
     }
 
-    /// The track ended without the next one following by itself.
+    /// Albums queued since the playlist was made go to its end.
+    private func sendMore() async throws {
+        guard let current = playing, var list = playlist, !list.isClosed, let device else { return }
+        let items = wish.withLock { $0.run == current.run ? $0.items : [] }
+        guard let last = items.lastIndex(where: { list.positions.contains($0.position) }) else { return }
+        let more = items[(last + 1)...].filter { !list.unreadable.contains($0.position) }
+        guard !more.isEmpty else { return }
+        let tracks = await describe(Array(more), for: device, in: &list)
+        if !tracks.isEmpty {
+            do {
+                try await device.append(tracks, to: list.name)
+                note("added \(tracks.count)")
+            } catch WiiMError.refused {
+                // They follow by themselves later, but with a gap.
+                note("adding refused")
+                list = playlist ?? list
+                list.isClosed = true
+            }
+        }
+        playlist = list
+    }
+
+    /// The playlist ended, or its track did not start. Goes on with what comes after it.
     private func advance(_ current: Playing) async throws {
         let items = wish.withLock { $0.run == current.run ? $0.items : [] }
         guard let index = items.firstIndex(where: { $0.position == current.position }),
@@ -536,13 +660,12 @@ private actor Worker {
 
     // MARK: - Helpers
 
-    private func expected(_ current: Playing) -> Double {
-        current.place
-            + (current.isPaused ? 0 : (ContinuousClock.now - current.placeAt) / .seconds(1))
+    private func expected(_ current: Playing, _ time: ContinuousClock.Instant = .now) -> Double {
+        current.place + (current.isPaused ? 0 : (time - current.placeAt) / .seconds(1))
     }
-    private func isAtEnd(_ current: Playing) -> Bool {
+    private func isAtEnd(_ current: Playing, _ time: ContinuousClock.Instant) -> Bool {
         guard let duration = item(current.position)?.track.duration else { return true }
-        return expected(current) >= duration - 2
+        return expected(current, time) >= duration - 2
     }
     private func item(_ position: PlaybackQueue.Position) -> SinkItem? {
         wish.withLock { $0.items.first { $0.position == position } }
@@ -561,17 +684,42 @@ private actor Worker {
         wish.withLock { if $0.run == playing.run, !$0.isStopped { $0.clock = clock } }
     }
 
-    private func describe(_ item: SinkItem, for device: WiiMDevice) -> TrackDescription {
-        let path = server.lend(item.track.url)
-        if let token = MediaServer.token(path) { tokens[token] = item.position }
+    /// Lends the files that can be read, and notes the others.
+    private func describe(
+        _ items: [SinkItem], for device: WiiMDevice, in list: inout Playlist
+    ) async -> [TrackDescription] {
         func address(_ path: String) -> URL { URL(string: "http://\(device.localHost):\(port)\(path)")! }
         let covers = wish.withLock { $0.covers }
-        let cover = covers.flatMap { covers in
-            item.album.map { album in address(server.lend { await covers(album.id) }) }
+        var pictures: [Int64: URL] = [:]
+        var tracks: [TrackDescription] = []
+        for item in items {
+            guard await Self.check(item.track.url) == .fine else {
+                list.unreadable.insert(item.position)
+                continue
+            }
+            let path = server.lend(item.track.url)
+            if let token = MediaServer.token(path) { tokens[token] = item.position }
+            list.positions.append(item.position)
+            if let covers, let id = item.album?.id, pictures[id] == nil {
+                pictures[id] = address(server.lend { await covers(id) })
+            }
+            tracks.append(
+                TrackDescription(
+                    title: item.track.title, artist: item.track.artist ?? item.album?.artist,
+                    album: item.album?.title, url: address(path),
+                    cover: item.album.flatMap { pictures[$0.id] }))
         }
-        return TrackDescription(
-            title: item.track.title, artist: item.track.artist ?? item.album?.artist,
-            album: item.album?.title, seconds: item.track.duration, url: address(path), cover: cover)
+        return tracks
+    }
+
+    // For finding faults with real devices. Stays in the log of this Mac, without names of music.
+    private func note(_ text: String) { Self.log.notice("\(text, privacy: .public)") }
+    private func noteState(_ status: WiiMDevice.Status, _ position: PlaybackQueue.Position?) {
+        let index = position.flatMap { playlist?.positions.firstIndex(of: $0) }
+        let text = "\(status.state), mode \(status.mode), track \(index.map(String.init) ?? "unknown")"
+        guard text != logged else { return }
+        logged = text
+        note(text + ", at \(Int(status.seconds)) s")
     }
 
     private func emit(_ kind: SinkEvent.Kind, _ run: Int? = nil) {
