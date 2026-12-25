@@ -5,12 +5,16 @@ import Foundation
 struct VinylGrooves: Equatable, Sendable {
     static let edge: Float = 151
     static let lip: Float = 149.6
-    static let musicStart: Float = 146.5
+    static let musicStart: Float = 146
     static let label: Float = 50
     static let hole: Float = 3.6
-    /// The runout is at least about as wide as a thumb (VIN-006, VIN-007).
-    static let runout: Float = 19
-    static let gap: Float = 1.1
+    /// The runout is usually as wide as the nail of a little finger (VIN-006, VIN-007).
+    static let runout: Float = 10
+    static let gap: Float = 0.9
+    /// A short side is spread out to fill the record, but not without limit.
+    static let widest: Float = 1.45
+    /// The level at a join, as stored, above which the music goes on without a pause. About −48 dB.
+    static let silence: UInt8 = 16
 
     /// The levels of one turn are one row.
     static let columns = 64
@@ -30,9 +34,10 @@ struct VinylGrooves: Equatable, Sendable {
         let columns = Self.columns
         (levels, profile, rows, musicEnd) = ([], [], 1, Self.musicStart)
         var turns: [(width: Float, loudness: Float, isGap: Bool)] = []
-        let spread: Float = speed > 40 ? 1.37 : 1
         for (number, track) in tracks.enumerated() {
-            if number > 0 { turns.append((Self.gap, 0, true)) }
+            if number > 0, !Self.runsOn(tracks[number - 1], track) {
+                turns.append((Self.gap, 0, true))
+            }
             let count = max(1, Int((track.duration * speed / 60).rounded()))
             let points = track.levels.count / 2
             for turn in 0..<count {
@@ -45,19 +50,18 @@ struct VinylGrooves: Equatable, Sendable {
                     sum += left + right
                 }
                 let loudness = sum / Float(2 * (columns + 1) * 255)
-                // Loud music needs more room. Measured on a real record (D-071).
-                turns.append((spread * (0.029 + 0.160 * loudness), loudness, false))
+                turns.append((Self.width(loudness, speed: speed), loudness, false))
             }
         }
         rows = max(1, levels.count / (2 * (columns + 1)))
         if levels.isEmpty { levels = [UInt8](repeating: 0, count: 2 * (columns + 1)) }
 
-        // Closer together if they would not fit. The gaps keep their width.
+        // Spread out or pressed together to fill the side. The gaps keep their width.
         let gaps = Float(turns.count { $0.isGap }) * Self.gap
         let music = turns.reduce(0) { $0 + ($1.isGap ? 0 : $1.width) }
         let room = Self.musicStart - Self.label - Self.runout
         let gapScale = min(1, room * 0.3 / max(gaps, 0.001))
-        let scale = min(1, (room - gaps * gapScale) / max(music, 0.001))
+        let scale = min(Self.widest, (room - gaps * gapScale) / max(music, 0.001))
 
         profile = [SIMD4<Float>](repeating: [0, 1, 0, 0], count: Self.radii)
         let step = Self.reach / Float(Self.radii - 1)
@@ -71,12 +75,12 @@ struct VinylGrooves: Equatable, Sendable {
                 profile[index] = value((outer - Float(index) * step) / max(outer - inner, 0.0001))
             }
         }
-        fill(from: Self.reach, to: Self.musicStart) { [0, 1, $0 * (Self.reach - Self.musicStart) / 1.4, 0] }
+        fill(from: Self.reach, to: Self.musicStart) { [0, 1, $0 * (Self.reach - Self.musicStart) / 3.6, 0] }
         for turn in turns {
             let end = place - turn.width * (turn.isGap ? gapScale : scale)
             let start = row
             if turn.isGap {
-                fill(from: place, to: end) { [start, 1, $0 * 2, 0] }
+                fill(from: place, to: end) { [start, 1, $0, 0] }
             } else {
                 fill(from: place, to: end) { [start + $0, 0, 0, turn.loudness] }
                 row += 1
@@ -85,8 +89,21 @@ struct VinylGrooves: Equatable, Sendable {
         }
         musicEnd = place
         let width = musicEnd - Self.label
-        fill(from: musicEnd, to: Self.label) { [row, 1, $0 * width / 15 + 0.3, 0] }
+        fill(from: musicEnd, to: Self.label) { [row, 1, $0 * width / 9 + 0.4, 0] }
         fill(from: Self.label, to: -1) { _ in [row, 1, 0, 0] }
+    }
+
+    /// Loud music needs more room. Measured on a real record (D-071). Millimetres.
+    static func width(_ loudness: Float, speed: Double) -> Float {
+        (speed > 40 ? 1.37 : 1) * (0.029 + 0.160 * loudness)
+    }
+
+    /// Whether the music goes from one track to the next without a pause. Unknown counts as a pause.
+    static func runsOn(_ first: VinylTrack, _ second: VinylTrack) -> Bool {
+        // A quarter of a second on each side.
+        let near = Int(VinylLayout.pointRate / 4) * 2
+        guard first.levels.count >= near, second.levels.count >= near else { return false }
+        return first.levels.suffix(near).min()! >= silence && second.levels.prefix(near).min()! >= silence
     }
 
     private static func level(_ data: Data, _ points: Int, _ time: Double) -> (Float, Float) {

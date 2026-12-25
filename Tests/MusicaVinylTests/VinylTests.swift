@@ -44,24 +44,54 @@ struct VinylGroovesTests {
         for (tracks, speed) in [([Self.track(200, 200)], 45.0), ([Self.track(1500, 255)], 100.0 / 3), ([Self.track(4000, 255)], 100.0 / 3)] {
             let grooves = VinylGrooves(tracks, speed: speed)
             #expect(grooves.musicEnd >= VinylGrooves.label + VinylGrooves.runout - 0.01)
-            #expect(grooves.musicEnd - VinylGrooves.label > 3 * (VinylGrooves.edge - VinylGrooves.musicStart))
+            #expect(grooves.musicEnd - VinylGrooves.label > 1.9 * (VinylGrooves.edge - VinylGrooves.musicStart))
             #expect(grooves.profile.allSatisfy { $0.x.isFinite && $0.x <= Float(grooves.rows) && $0.z.isFinite })
         }
     }
 
     @Test("VIN-011: louder music takes more room, about as on a real record")
     func spacing() {
-        func pitch(_ level: UInt8) -> Double {
-            let grooves = VinylGrooves([Self.track(180, level)], speed: 100 / 3)
-            return Double(VinylGrooves.musicStart - grooves.musicEnd) / 100
-        }
+        func pitch(_ level: Float) -> Float { VinylGrooves.width(level / 255, speed: 100 / 3) }
         // The quietest and loudest track on side A of a pressing of "MCMXC a.D.", in millimetres.
         #expect(abs(pitch(65) - 0.070) < 0.003 && abs(pitch(140) - 0.117) < 0.003)
     }
 
+    @Test("VIN-007: a side of ordinary length fills the record, and a short one leaves more")
+    func filling() {
+        let end = VinylGrooves.label + VinylGrooves.runout
+        #expect(abs(VinylGrooves([Self.track(1200, 130)], speed: 100 / 3).musicEnd - end) < 0.01)
+        #expect(abs(VinylGrooves([Self.track(1500, 220)], speed: 100 / 3).musicEnd - end) < 0.01)
+        #expect(VinylGrooves([Self.track(400, 130)], speed: 100 / 3).musicEnd > end + 30)
+    }
+
+    @Test("VIN-015: there is no gap where the music goes on without a pause")
+    func gapless() {
+        func gaps(_ first: VinylTrack, _ second: VinylTrack) -> Int {
+            let grooves = VinylGrooves([first, second], speed: 100 / 3)
+            let smooth = grooves.profile.enumerated().filter {
+                let r = Float($0.offset) * VinylGrooves.reach / Float(VinylGrooves.radii - 1)
+                return r > grooves.musicEnd + 0.1 && r < VinylGrooves.musicStart - 0.1 && $0.element.y == 1
+            }
+            return smooth.count
+        }
+        let loud = Self.track(300, 150)
+        var fading = loud
+        fading.levels.replaceSubrange((fading.levels.count - 60)..., with: Data(repeating: 3, count: 60))
+        #expect(gaps(loud, loud) == 0)
+        // A quiet join without a pause, and a loud start after a moment of silence.
+        #expect(gaps(Self.track(300, 21), loud) == 0)
+        var late = loud
+        late.levels.replaceSubrange(..<4, with: Data(repeating: 0, count: 4))
+        #expect(gaps(loud, late) > 0)
+        #expect(gaps(fading, loud) > 0)
+        #expect(gaps(loud, VinylTrack(duration: 300, levels: Data())) > 0)
+    }
+
     @Test("VIN-011: loud and quiet music are in their places, with a smooth gap between the tracks")
     func levels() throws {
-        let grooves = VinylGrooves([Self.track(300, 60), Self.track(300, 240)], speed: 100 / 3)
+        var quiet = Self.track(300, 60)
+        quiet.levels.replaceSubrange((quiet.levels.count - 10)..., with: Data(repeating: 0, count: 10))
+        let grooves = VinylGrooves([quiet, Self.track(300, 240)], speed: 100 / 3)
         #expect(grooves.rows == 334)
         #expect(grooves.levels.first == 60 && grooves.levels.last == 240)
         #expect(grooves.levels.count == grooves.rows * (VinylGrooves.columns + 1) * 2)
@@ -107,7 +137,8 @@ struct VinylPictureTests {
             let image = try #require(renderer.image(size: 400, turns: 0.3, light: light))
             let (near, far, beside) = (music(image, angle), music(image, angle + 180), music(image, angle + 90))
             #expect(near > far * 1.2 && far > beside * 1.2)
-            #expect(beside > 0.03)
+            // Nearly black, but not quite.
+            #expect(beside > 0.01 && beside < 0.12)
             let at = Self.pixels(image)
             #expect(at(2, 2).1 == 0 && at(200, 20).1 == 1)
         }

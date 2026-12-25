@@ -77,7 +77,7 @@ enum VinylShader {
             float3 half3 = normalize(light + up);
             float ht = dot(half3, along), hr = dot(half3, outward), hn = half3.z;
             // The side that faces the lamp is brighter than the streak opposite.
-            float facing = mix(0.38, 1.0, smoothstep(-0.25, 0.35, dot(float2(out2), from)));
+            float facing = mix(0.30, 1.0, smoothstep(-0.25, 0.35, dot(float2(out2), from)));
 
             float3 warm = float3(1.0, 0.965, 0.91), cool = float3(0.86, 0.93, 1.0);
             float3 colour;
@@ -132,7 +132,7 @@ enum VinylShader {
                 float streak = bell(ht + bend, width) * wall;
                 float veil = bell(ht + bend * 0.6, width * 3.4) * wall;
                 float gloss = mix(0.30, 1.25 - 0.62 * loud, music) * (1 + bands + fine * 0.7);
-                float3 shine = warm * (streak * 0.40 * gloss + veil * 0.050 * (0.6 + loud))
+                float3 shine = warm * (streak * 0.40 * gloss + veil * 0.016 * (0.6 + loud))
                     * strength * facing;
 
                 // Polished vinyl between the grooves mirrors the lamp itself.
@@ -140,12 +140,15 @@ enum VinylShader {
 
                 // Light from everywhere keeps the grooves visible outside the streaks (VIN-005).
                 float relief = 1 + (bands * 1.2 + fine * 0.8 + swing * 1.6 + rough * 0.35) * music;
-                float3 ambient = cool * mix(0.0035, 0.0065 + 0.0075 * loud, music) * max(relief, 0.2);
+                float3 ambient = cool * mix(0.0012, 0.0019 + 0.0021 * loud, music) * max(relief, 0.2);
+                // Here and there a turn catches some light far from the streak.
+                float catching = smoothstep(0.80, 1.0, ring(r, 0.35, 17)) * music;
+                shine += warm * catching * (0.010 * bell(ht, 0.22) + 0.0022) * (0.5 + loud) * strength;
 
                 float4 here = profileAt(profile, r), next = profileAt(profile, r + pixel);
                 float cut = line(here.z, turn, abs(next.z - here.z)) * smoothstep(0.6, 1.0, smoothness)
                     * (1 - smoothstep(lip - 0.5, lip, r));
-                ambient += cool * 0.009 * cut;
+                ambient += cool * 0.0035 * cut;
                 shine += warm * cut * 0.30 * bell(ht, 0.10) * wall * strength * facing;
 
                 // The raised edge.
@@ -153,7 +156,7 @@ enum VinylShader {
                 float round = clamp((r - lip) / (edge - lip), 0.0, 1.0);
                 float3 tilted = normalize(up + outward * mix(-0.2, 1.3, round));
                 shine = mix(shine, warm * strength * 0.55 * pow(max(dot(tilted, half3), 0.0), 42.0), bevel);
-                ambient += cool * 0.030 * bell(r - (edge - 0.45), 0.28);
+                ambient += cool * 0.012 * bell(r - (edge - 0.45), 0.28);
 
                 // The step down to the label.
                 ambient *= 1 - 0.65 * bell(r - labelEdge, 0.8);

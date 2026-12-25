@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.23.0  
+**Version:** 0.24.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -377,9 +377,9 @@ The application SHOULD import these as temporary values.
 | VIN-002 | The camera MUST be directly overhead. |
 | VIN-003 | Grooves MUST be procedurally rendered. |
 | VIN-004 | Lighting MUST include a spotlight and ambient illumination. |
-| VIN-005 | Grooves MUST remain visible outside the main specular reflection. |
+| VIN-005 | Grooves MUST remain visible outside the main specular reflection, but only just: apart from some glints the record looks nearly black there, as it does to the eye. |
 | VIN-006 | The runout groove MUST be visibly wider than the lead-in groove. |
-| VIN-007 | The runout groove SHOULD be approximately thumb-width in appearance. |
+| VIN-007 | The runout groove SHOULD usually be about as wide as the nail of an adult's little finger (10 mm). Short sides leave more. |
 | VIN-008 | Rendering SHOULD approximate physical material and lighting behaviour. |
 | VIN-009 | Excessive skeuomorphic UI MUST be avoided. |
 | VIN-010 | Vinyl playback speed and album classification MUST follow the rules below. |
@@ -387,6 +387,7 @@ The application SHOULD import these as temporary values.
 | VIN-012 | The user MUST be able to place the spotlight by clicking or dragging on the record. The light comes from the direction of the point. The further the point is from the centre, the lower the light, down to almost parallel with the record. This is an indication of the wanted look and MUST NOT be a linear or physical mapping. The choice MUST be kept between launches. |
 | VIN-013 | The record takes the place of the cover in the Full Window Player. A button there and a setting MUST let the user show the cover instead (UI-010). The record is the default. |
 | VIN-014 | The label MUST show the title and artist on two colours taken from the album cover. There is no tonearm or turntable. |
+| VIN-015 | There MUST be no visible gap between tracks where the music goes on without a pause. |
 
 Only 12-inch record representations are permitted.
 - Up to 25 minutes: EP, 45 RPM.

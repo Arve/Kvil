@@ -18,6 +18,7 @@ You are working on Musica, a local-first macOS music player.
 - Never alter audio files directly: not from the app, scripts, tests or agent commands. Tests use synthetic files in temporary folders.
 - Do not introduce external dependencies without approval.
 - Do not introduce cloud services, telemetry or external AI.
+- Always erase geolocation data (such as GPS coordinates in photos) from files that are added to the project, unless the user has said explicitly that it is relevant and important. Check before committing. This does not permit changes to audio files.
 - Preserve module boundaries.
 - Add tests for implemented requirements.
 - Do not change, delete or disable existing tests without approval.

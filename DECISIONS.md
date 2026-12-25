@@ -360,3 +360,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Decision:** The space for each turn grows with the level, from about 0.03 mm in silence to 0.19 mm at full level (at 33⅓ RPM), and is squeezed only if the side would not fit.
 - **Rationale:** Measured on a photo of side A of "MCMXC a.D." (`Mockups/enigma-mcm.jpeg`) against the same tracks in the user's library. The spacing there went from 0.070 mm in the quietest track to 0.119 mm in the loudest. The earlier rule gave the same order, but half the difference.
 - **Requirements:** VIN-008, VIN-011
+
+## D-072 — The record as the eye sees it
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Gaps between tracks are 0.9 mm with one line, and are left out where the level never drops below about −48 dB within a quarter of a second of the join. In the user's library that is 418 of 3,189 joins, such as "Time" and "The Great Gig in the Sky". The music is spread out by up to 45 % so that most sides end 10 mm from the label. The lead-in is as on `Mockups/enigma-mcm.jpeg`, 5 mm and nearly plain. Light from everywhere is much weaker, with a few glints.
+- **Rationale:** The user's observations. The wide runout on that record is a special case, and a camera catches more light than the eye does.
+- **Consequences:** The proportions between loud and quiet tracks still follow D-071, but not the absolute spacing.
+- **Requirements:** VIN-005 to VIN-007, VIN-015
