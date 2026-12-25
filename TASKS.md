@@ -45,8 +45,9 @@ Do not begin a phase merely because it appears here. Confirm scope and dependenc
 ## P8 — Vinyl
 - [ ] **`vinyl-record`** (VIN-001 to VIN-009, VIN-011 to VIN-014, UI-010): in progress.
   - [x] `MusicaVinyl`: layout, grooves, light, label and renderer, with still pictures of the user's albums.
-  - [ ] The user judges the pictures.
-  - [ ] In the Full Window Player: turning, moving the light, and the setting.
+  - [x] In the Full Window Player: turning, moving the light, a button and a setting for record or cover. The side changes with the track.
+  - [x] Louder music takes about twice as much more room as before, measured on a photo of a real record (D-071).
+  - [ ] The user judges the look. Suggested after comparing with `Mockups/enigma-mcm.jpeg`, not built: narrower gaps with one line, a calmer surface, and a runout like a mirror.
 - [ ] **`vinyl-sides`** (VIN-010): turning over at the end of a side, and the option to wait there.
 
 ## Paused: P6 part B, the media server

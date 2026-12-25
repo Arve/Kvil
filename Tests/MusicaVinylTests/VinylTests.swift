@@ -49,6 +49,16 @@ struct VinylGroovesTests {
         }
     }
 
+    @Test("VIN-011: louder music takes more room, about as on a real record")
+    func spacing() {
+        func pitch(_ level: UInt8) -> Double {
+            let grooves = VinylGrooves([Self.track(180, level)], speed: 100 / 3)
+            return Double(VinylGrooves.musicStart - grooves.musicEnd) / 100
+        }
+        // The quietest and loudest track on side A of a pressing of "MCMXC a.D.", in millimetres.
+        #expect(abs(pitch(65) - 0.070) < 0.003 && abs(pitch(140) - 0.117) < 0.003)
+    }
+
     @Test("VIN-011: loud and quiet music are in their places, with a smooth gap between the tracks")
     func levels() throws {
         let grooves = VinylGrooves([Self.track(300, 60), Self.track(300, 240)], speed: 100 / 3)

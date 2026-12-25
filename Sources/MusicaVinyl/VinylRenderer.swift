@@ -17,7 +17,8 @@ public struct VinylSide: Sendable {
 
 /// Draws a record from straight above (VIN-001, VIN-002). The picture is square and the record touches
 /// its sides.
-public final class VinylRenderer {
+/// Used from one thread at a time.
+public final class VinylRenderer: @unchecked Sendable {
     public static let format = MTLPixelFormat.bgra8Unorm_srgb
     private struct Scene {
         var size: SIMD2<Float>
@@ -28,7 +29,7 @@ public final class VinylRenderer {
         var scale: Float
     }
     public let device: any MTLDevice
-    private let queue: any MTLCommandQueue
+    let queue: any MTLCommandQueue
     private let pipeline: any MTLRenderPipelineState
     private var surface: (profile: any MTLTexture, levels: any MTLTexture, label: any MTLTexture, rows: Int)?
 

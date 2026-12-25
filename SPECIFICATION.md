@@ -385,7 +385,7 @@ The application SHOULD import these as temporary values.
 | VIN-010 | Vinyl playback speed and album classification MUST follow the rules below. |
 | VIN-011 | Groove rendering SHOULD use a depth map or similar derived from the stored groove data (section 9.2). |
 | VIN-012 | The user MUST be able to place the spotlight by clicking or dragging on the record. The light comes from the direction of the point. The further the point is from the centre, the lower the light, down to almost parallel with the record. This is an indication of the wanted look and MUST NOT be a linear or physical mapping. The choice MUST be kept between launches. |
-| VIN-013 | The record takes the place of the cover in the Full Window Player. A setting MUST let the user show the cover instead (UI-010). The record is the default. |
+| VIN-013 | The record takes the place of the cover in the Full Window Player. A button there and a setting MUST let the user show the cover instead (UI-010). The record is the default. |
 | VIN-014 | The label MUST show the title and artist on two colours taken from the album cover. There is no tonearm or turntable. |
 
 Only 12-inch record representations are permitted.

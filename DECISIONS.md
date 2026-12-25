@@ -354,3 +354,9 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** Decided by the user. A click can mean only one thing, and turning the record matters only when the music waits for it.
 - **Consequences:** The shader is compiled from source when the first record is shown, so building needs no Metal compiler. A disc may hold up to 52 minutes, because the specification says "approximately 50".
 - **Requirements:** VIN-010, VIN-012 to VIN-014, UI-010
+
+## D-071 — Groove spacing follows a real record
+- **Status:** Accepted (2026-12-25)
+- **Decision:** The space for each turn grows with the level, from about 0.03 mm in silence to 0.19 mm at full level (at 33⅓ RPM), and is squeezed only if the side would not fit.
+- **Rationale:** Measured on a photo of side A of "MCMXC a.D." (`Mockups/enigma-mcm.jpeg`) against the same tracks in the user's library. The spacing there went from 0.070 mm in the quietest track to 0.119 mm in the loudest. The earlier rule gave the same order, but half the difference.
+- **Requirements:** VIN-008, VIN-011

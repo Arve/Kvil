@@ -1,0 +1,144 @@
+import MusicaPlayback
+import MusicaVinyl
+import SwiftUI
+
+/// The side of the record that is playing, in place of the cover (VIN-013). Clicking or dragging places
+/// the light (VIN-012).
+struct RecordView: View {
+    let album: PlayableAlbum
+    let track: Int64
+    let session: AppSession
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @ViewState private var pressing: Pressing?
+    @ViewState private var isPointing = false
+    @ViewState private var pointed = 0
+
+    private struct Pressing {
+        var id: SideID
+        var speed: Double
+        var renderer: VinylRenderer
+    }
+    struct SideID: Hashable {
+        var album: Int64
+        var tracks: [Int64]
+        var cover: Int
+    }
+
+    var body: some View {
+        ZStack {
+            Circle().fill(.black).padding(3)
+                .shadow(color: .black.opacity(0.6), radius: 30, y: 12)
+                .opacity(pressing == nil ? 0 : 1)
+            if let pressing {
+                Turning(
+                    renderer: pressing.renderer, speed: pressing.speed,
+                    isTurning: session.player.state == .playing && !reducesMotion,
+                    light: session.recordLight
+                )
+                .id(pressing.id).transition(.opacity)
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .overlay { GeometryReader { lamp(in: $0.size) } }
+        .accessibilityHidden(true)
+        .task(id: sideID) { await press() }
+    }
+
+    // MARK: - The light
+
+    private func lamp(in size: CGSize) -> some View {
+        ZStack {
+            Color.clear.contentShape(.circle)
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { change in
+                            session.recordLight = Self.light(at: change.location, in: size)
+                            withAnimation(.easeOut(duration: 0.1)) { isPointing = true }
+                        }
+                        .onEnded { _ in pointed += 1 })
+            Circle().fill(.white).frame(width: 12, height: 12)
+                .shadow(color: .white, radius: 8).shadow(color: .orange.opacity(0.8), radius: 16)
+                .position(
+                    x: size.width / 2 * (1 + session.recordLight.x),
+                    y: size.height / 2 * (1 - session.recordLight.y))
+                .opacity(isPointing ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+        .task(id: pointed) {
+            guard (try? await Task.sleep(for: .seconds(0.8))) != nil else { return }
+            withAnimation(.easeInOut(duration: 0.6)) { isPointing = false }
+        }
+    }
+
+    static func light(at point: CGPoint, in size: CGSize) -> VinylLight {
+        guard size.width > 0, size.height > 0 else { return .standard }
+        return VinylLight(x: point.x / size.width * 2 - 1, y: 1 - point.y / size.height * 2)
+    }
+
+    // MARK: - The side
+
+    static func side(_ album: PlayableAlbum, playing track: Int64) -> (tracks: [PlayableTrack], speed: Double) {
+        let layout = VinylLayout(durations: album.tracks.map { $0.duration ?? 0 })
+        guard let index = album.tracks.firstIndex(where: { $0.id == track }),
+            let side = layout.side(of: index)
+        else { return ([], layout.speed) }
+        return (Array(album.tracks[layout.sides[side]]), layout.speed)
+    }
+    private var sideID: SideID {
+        SideID(
+            album: album.id, tracks: Self.side(album, playing: track).tracks.map(\.id),
+            cover: session.model.coverRevision[album.id] ?? 0)
+    }
+
+    private func press() async {
+        let (tracks, speed) = Self.side(album, playing: track)
+        let id = sideID
+        let levels = await session.model.grooves(tracks.map(\.id))
+        let cover = await session.model.cover(album.id, .grid)?
+            .cgImage(forProposedRect: nil, context: nil, hints: nil)
+        let (title, artist) = (album.title, album.artist ?? "")
+        let plain = Self.plainInks(title + artist)
+        let renderer = await Task.detached(priority: .userInitiated) {
+            let inks = cover.flatMap(VinylLabel.inks) ?? plain
+            let side = VinylSide(
+                tracks.map { VinylTrack(duration: $0.duration ?? 0, levels: levels[$0.id] ?? Data()) },
+                speed: speed,
+                label: VinylLabel(title: title, artist: artist, upper: inks.upper, lower: inks.lower))
+            let renderer = VinylRenderer()
+            renderer?.show(side)
+            return renderer
+        }.value
+        guard !Task.isCancelled, let renderer else { return }
+        withAnimation(.easeInOut(duration: 0.5)) {
+            pressing = Pressing(id: id, speed: speed, renderer: renderer)
+        }
+    }
+
+    /// Without a cover: the colour of the plain one, and a lighter one beside it.
+    static func plainInks(_ text: String) -> (upper: VinylLabel.Ink, lower: VinylLabel.Ink) {
+        func ink(_ hue: Double, _ saturation: Double, _ brightness: Double) -> VinylLabel.Ink {
+            let colour = NSColor(hue: hue, saturation: saturation, brightness: brightness, alpha: 1)
+                .usingColorSpace(.sRGB)!
+            return .init(colour.redComponent, colour.greenComponent, colour.blueComponent)
+        }
+        let hue = CoverView.hue(text)
+        return (ink(hue, 0.5, 0.5), ink((hue + 0.12).truncatingRemainder(dividingBy: 1), 0.45, 0.72))
+    }
+}
+
+private struct Turning: NSViewRepresentable {
+    let renderer: VinylRenderer
+    let speed: Double
+    let isTurning: Bool
+    let light: VinylLight
+
+    func makeNSView(context: Context) -> VinylDisplay {
+        let view = VinylDisplay(renderer: renderer, turnsPerMinute: speed, light: light)
+        view.isTurning = isTurning
+        return view
+    }
+    func updateNSView(_ view: VinylDisplay, context: Context) {
+        view.isTurning = isTurning
+        view.light = light
+    }
+}

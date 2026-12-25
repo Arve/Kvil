@@ -11,8 +11,7 @@ struct NowPlayingView: View {
             if let entry = player.queue.current, let track = player.queue.currentTrack {
                 CoverBackdrop(album: entry.album, model: session.model)
                 HStack(spacing: 48) {
-                    CoverView(entry.album, .large, model: session.model)
-                        .shadow(color: .black.opacity(0.5), radius: 30, y: 12)
+                    picture(entry.album, track)
                         .frame(maxWidth: 900, maxHeight: 900)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     details(entry.album, track)
@@ -27,17 +26,36 @@ struct NowPlayingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
-            Button("Close Full Window Player", systemImage: "chevron.down") {
-                session.browser.isNowPlaying = false
+            HStack {
+                if player.queue.current != nil {
+                    Button(
+                        session.showsRecord ? "Show Cover" : "Show Record",
+                        systemImage: session.showsRecord ? "photo" : "opticaldisc"
+                    ) { session.showsRecord.toggle() }
+                    .help(session.showsRecord ? "Show the cover" : "Show the vinyl record")
+                }
+                Button("Close Full Window Player", systemImage: "chevron.down") {
+                    session.browser.isNowPlaying = false
+                }
+                .help("Back to browsing")
             }
             .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
-            .controlSize(.large).padding().help("Back to browsing")
+            .controlSize(.large).padding()
         }
         // The backdrop is always dark, whatever the system uses.
         .environment(\.colorScheme, .dark)
         .toolbar(removing: .title)
         .onAppear { session.setTitleBar(isClear: true) }
         .onDisappear { session.setTitleBar(isClear: false) }
+    }
+
+    @ViewBuilder private func picture(_ album: PlayableAlbum, _ track: PlayableTrack) -> some View {
+        if session.showsRecord {
+            RecordView(album: album, track: track.id, session: session)
+        } else {
+            CoverView(album, .large, model: session.model)
+                .shadow(color: .black.opacity(0.5), radius: 30, y: 12)
+        }
     }
 
     private func details(_ album: PlayableAlbum, _ track: PlayableTrack) -> some View {

@@ -30,7 +30,7 @@ struct VinylGrooves: Equatable, Sendable {
         let columns = Self.columns
         (levels, profile, rows, musicEnd) = ([], [], 1, Self.musicStart)
         var turns: [(width: Float, loudness: Float, isGap: Bool)] = []
-        let quietest = Float(speed > 40 ? 0.13 : 0.095)
+        let spread: Float = speed > 40 ? 1.37 : 1
         for (number, track) in tracks.enumerated() {
             if number > 0 { turns.append((Self.gap, 0, true)) }
             let count = max(1, Int((track.duration * speed / 60).rounded()))
@@ -45,8 +45,8 @@ struct VinylGrooves: Equatable, Sendable {
                     sum += left + right
                 }
                 let loudness = sum / Float(2 * (columns + 1) * 255)
-                // Loud music needs more room.
-                turns.append((quietest * (0.7 + 0.8 * loudness), loudness, false))
+                // Loud music needs more room. Measured on a real record (D-071).
+                turns.append((spread * (0.029 + 0.160 * loudness), loudness, false))
             }
         }
         rows = max(1, levels.count / (2 * (columns + 1)))
