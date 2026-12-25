@@ -10,6 +10,8 @@ struct ServerSearch: Equatable {
         "urn:schemas-upnp-org:service:ConnectionManager:1",
     ]
     var target: String
+    /// What the device says about itself, if anything. Not to be trusted.
+    var client: String?
 
     init?(_ data: Data) {
         guard data.count <= 4096 else { return nil }
@@ -23,6 +25,9 @@ struct ServerSearch: Equatable {
         }
         guard fields["man"] == "\"ssdp:discover\"", let target = fields["st"] else { return nil }
         self.target = target
+        client = [fields["cpfn.upnp.org"], fields["user-agent"]].compactMap { $0 }
+            .joined(separator: ", ").prefix(200).description
+        if client?.isEmpty == true { client = nil }
     }
 
     /// What Musica has that fits the question.

@@ -43,6 +43,8 @@ struct ServerSearchTests {
         #expect(try count("urn:schemas-upnp-org:service:ContentDirectory:1") == 1)
         #expect(try count("urn:dial-multiscreen-org:service:dial:1") == 0 && count("uuid:other") == 0)
         #expect(ServerSearch(Self.search("ssdp:all", man: "x")) == nil)
+        #expect(ServerSearch(Self.search("ssdp:all"))?.client == nil)
+        #expect(ServerSearch(Self.search("ssdp:all\r\nUSER-AGENT: iOS/27 X/1"))?.client == "iOS/27 X/1")
         #expect(ServerSearch(Data("NOTIFY * HTTP/1.1\r\nNTS: ssdp:alive\r\n\r\n".utf8)) == nil)
         #expect(ServerSearch(Data([0xFF, 0, 1])) == nil && ServerSearch(Data()) == nil)
     }

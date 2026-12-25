@@ -31,6 +31,8 @@ public final class LibraryServer: LibrarySharing {
         var hasFailed = false
         var players: Set<String> = []
         var askedAt: ContinuousClock.Instant?
+        /// Devices whose ignored searches are in the log already.
+        var ignored: Set<String> = []
     }
     private enum Key {
         static let networks = "sharingNetworks"
@@ -174,7 +176,13 @@ public final class LibraryServer: LibrarySharing {
         let server = locked.withLock {
             $0.policy.isOpen && $0.players.contains(host) ? $0.port : nil
         }
-        guard let server, let local = IPv4.localAddress(towards: host) else { return }
+        guard let server, let local = IPv4.localAddress(towards: host) else {
+            let isNew = locked.withLock { $0.ignored.count < 50 && $0.ignored.insert(host).inserted }
+            if isNew {
+                Self.log.notice("ignored a search for \(search.target, privacy: .public) from \(search.client ?? "a device that does not say what it is", privacy: .public)")
+            }
+            return
+        }
         Self.log.notice("answered a search for \(search.target, privacy: .public)")
         for match in matches {
             searches.send(
