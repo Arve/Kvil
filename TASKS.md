@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 complete. P6 part A in progress. One hardware check is left for later.
+**Status:** P1 to P5 and P6 part A complete. P6 part B paused after step 2, at the user's request (2026-12-25). Next: P8, vinyl. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -31,16 +31,25 @@
 - **Decisions:** D-066, and D-067 for the next steps.
 
 ### P6 part B, step 2 — A WiiM finds the media server
-- **Status:** built. The user saw Musica in the WiiM Home app (2026-12-25). The list of devices to approve was then removed at the user's request.
+- **Status:** complete (2026-12-25). Checked by the user: Musica shows up in the WiiM Home app, and opens empty as expected.
 - **Requirements:** WIIM-001 (in part), SRV-002, SRV-003.
 - **Files:** `LibraryServer.swift`, `SharingPolicy.swift`, `ServerSearch.swift`, `ServerDescription.swift`, `IPv4.swift`, `HTTPServer.swift`, `SharingSettings.swift`, `SettingsView.swift` (now scrolls), `AppSession.swift`, `Package.swift` (`MusicaUI` uses `MusicaNetwork`).
 - **Tests:** `Scripts/test.sh`, 273 pass. No test from before this step was changed.
 - **Also fixed:** a crash when a device hung up just as a connection opened. The fault was in the code from P6 part A.
-- **Then changed:** with only the WiiM let in, Musica disappeared from the WiiM Home app, because the phone fetches the library itself. Musica now asks once when a new device browses (`DeviceAccess.swift`, `Neighbours.swift`, `SharingPrompt.swift`). Needs the user's check with the phone.
-- **Not yet:** the library is empty for the WiiM (step 3). Sharing goes on after the last window closes until step 4 adds the choice (SRV-001).
+- **Then changed:** with only the WiiM let in, Musica disappeared from the WiiM Home app, because the phone fetches the library itself. Musica now asks once when a new device browses (`DeviceAccess.swift`, `Neighbours.swift`, `SharingPrompt.swift`). The log shows that the app browses as soon as it has found Musica, so the question can come before the user opens Musica there.
+- **Not yet:** see "Paused: P6 part B".
 - **Decisions:** D-067, D-069 (replaces D-068).
 
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
+
+## Paused: P6 part B, the media server
+Paused by the user on 2026-12-25. Until step 3 is done, Musica looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
+- [ ] **Step 3, `server-browse`** (WIIM-001, SRV-004). Artists, albums, genres, favorites and recently added, with covers. Original files, never converted. Follows the filters for lossy music and singles, does not count towards the play history, and is read-only.
+  - `ServerDescription.browse` answers for the empty library today, and has to handle paging (`StartingIndex`, `RequestedCount`).
+  - Files and covers must pass the same check as browsing. `ServerDescription.isPublic` lists what everyone may fetch, and everything else is refused already. The WiiM probably fetches the music and the phone the covers.
+  - Needs the user's test on the real devices.
+- [ ] **Step 4, `server-background`** (SRV-001). Sharing stops when the last window closes, with an option, off by default, to keep it running. Today it goes on without a window, and a question about a new device then waits until a window opens.
+- [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
 ## Before the public alpha
 - [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
