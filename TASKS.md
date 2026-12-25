@@ -181,7 +181,8 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   - 2b: 352.8 and 384 kHz play, 705.6 and 768 kHz do not. Changed since: these two are refused (D-062, TBD-014). Checked by the user: only the two up to 384 kHz are left in the library.
   - H: Musica stops correctly. Changed since: the notice tells a lost network from a WiiM that does not answer, and tracks are not reported as skipped (D-061). To be checked again.
   - A queued album follows, but with a gap of about 4 seconds. The WiiM refused to add it to its playlist. Changed since: about 2.5 seconds less. **Open:** find the format the WiiM accepts, so that albums join without a gap (`Specs/UPnP.md`).
-- **Tests:** `Scripts/test.sh`, 234 pass (35 new). No test from before P6 was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
+- **Tests:** `Scripts/test.sh`, 235 pass (36 new). No test from before P6 was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
+- **Also fixed:** on pages without albums, the playback bar floated in the middle of the window (UI-037, reported by the user).
 - **Decisions:** D-054 to D-062.
 - **Part B, not planned in detail:** the media server for other streamers (WIIM-001, SRV-001).
 

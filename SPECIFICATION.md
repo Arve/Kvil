@@ -512,6 +512,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-034 | Overriding a folder's grouping MUST include the folders with music below it at that moment. The application MUST name these and ask before applying. |
 | UI-035 | Automatic grouping MUST undo the user's decisions about the chosen folders. Other folders of a shared decision keep it, and rejected suggestions may be asked again. |
 | UI-036 | Track and album menus MUST offer Edit Info, for one track, several tracks or a whole album. Album menus MUST lead to the album's folders in the file browser. |
+| UI-037 | Controls that are used often, such as the playback controls, MUST stay in a fixed place in the window, whatever a page contains. |
 | UI-019 | Favorites apply to albums only and MUST be available from the media browser. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
