@@ -12,6 +12,9 @@ struct NowPlayingView: View {
                 CoverBackdrop(album: entry.album, model: session.model)
                 HStack(spacing: 48) {
                     picture(entry.album, track)
+                        .overlay(alignment: .bottomTrailing) {
+                            if player.isWaitingToTurn { TurnButton { player.turnOver() } }
+                        }
                         .frame(maxWidth: 900, maxHeight: 900)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     details(entry.album, track)

@@ -2,7 +2,7 @@
 
 Musica is a local-first macOS music player for focused, album-oriented listening. It works without cloud services, telemetry or an account, and never modifies your original audio files.
 
-**Status:** early development. The app scans music folders and groups albums. You can browse by album, artist and genre, search, and play albums without gaps on any output of the Mac. The file browser and metadata corrections come next.
+**Status:** early development. The app scans music folders and groups albums. You can browse by album, artist, genre and folder, search, correct metadata, and play albums without gaps on any output of the Mac or on a WiiM. Volume normalization is optional. The full window player shows the album as a turning vinyl record, drawn from the music itself. Next are a media server for other players on your network, and local recommendations.
 
 ## Build and test
 Requires an Apple silicon Mac with macOS 27.2.1 or later and Xcode Command Line Tools.
@@ -24,12 +24,12 @@ The specification is a draft. Items marked `TBD` must not be guessed by an imple
 ## Documentation hierarchy
 - `AGENTS.md`: instructions for coding agents.
 - `SPECIFICATION.md`: product-wide requirements.
-- `ARCHITECTURE.md`: intended technical boundaries; initially a placeholder.
+- `ARCHITECTURE.md`: modules, their boundaries and how they work.
 - `DECISIONS.md`: settled decisions and rationale.
 - `TASKS.md`: current implementation status.
 - `Specs/`: subsystem details.
 - `Schemas/`: machine-readable data contracts.
-- `Sources/`, `Resources/`: application code and bundle metadata.
+- `Sources/`, `Resources/`: application code and bundle metadata. `Resources/turn-record.svg` is the picture on the button that turns the record over; the app uses the file as it is, in one colour.
 - `Scripts/`: build, signing and test scripts, and toolchain setup.
 - `Tests/`: test fixtures and testing rules.
 - `ThirdParty/`: approved vendored source.

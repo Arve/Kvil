@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 and P6 part A complete. P6 part B paused after step 2, at the user's request (2026-12-25). Next: P8, vinyl. One hardware check is left for later.
+**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). Next, suggested but not confirmed: P6 part B, step 3. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -11,7 +11,7 @@
 - [x] P5 — Full pass (SHA-256, R128/ReplayGain, groove data), sidecar logs and normalization.
 - [ ] P6 — WiiM UPnP server/control point and device volume.
 - [ ] P7 — Local recommendations.
-- [ ] P8 — Metal vinyl rendering, including depth maps from groove data.
+- [x] P8 — Metal vinyl rendering, including depth maps from groove data. (Reviewed again before the public alpha.)
 - [ ] P9 — Hardening, privacy/security and packaging.
 
 ### Only the user joins artists
@@ -43,6 +43,7 @@
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
 
 ## P8 — Vinyl
+Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-074.
 - [x] **`vinyl-record`** (VIN-001 to VIN-009, VIN-011 to VIN-015, UI-010, UI-039): complete (2026-12-25).
   - [x] `MusicaVinyl`: layout, grooves, light, label and renderer, with still pictures of the user's albums.
   - [x] In the Full Window Player: turning, moving the light, a button and a setting for record or cover. The side changes with the track.
@@ -51,7 +52,11 @@ Do not begin a phase merely because it appears here. Confirm scope and dependenc
   - [x] The user's observations: slightly narrower gaps, none where tracks run together, a narrower runout, the lead-in of a real record, and nearly black outside the light (D-072).
   - [x] High processor use while playing, reported by the user: the position is no longer drawn by SwiftUI (D-073, `PositionSlider.swift`, 6 new tests). Not specific to the WiiM. Confirmed on the real WiiM.
   - [x] Monochrome sliders (UI-039).
-- [ ] **`vinyl-sides`** (VIN-010): turning over at the end of a side, and the option to wait there.
+- [x] **`vinyl-sides`** (VIN-010, WIIM-013): complete (2026-12-25).
+  - [x] The surface changes with the side, at the same angle and speed.
+  - [x] A setting, off by default, to wait at the end of a side, and a button that turns the record (D-074). 9 new tests, none changed.
+  - [x] The user's review: works as expected. The picture is a little fainter, and lies in `Resources/turn-record.svg` for a designer.
+  - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
 ## Paused: P6 part B, the media server
 Paused by the user on 2026-12-25. Until step 3 is done, Musica looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
@@ -63,6 +68,7 @@ Paused by the user on 2026-12-25. Until step 3 is done, Musica looks empty in th
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
 ## Before the public alpha
+Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
 - [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
 - [ ] **Accessibility review.** Before it, decide with the user about tooltips, such as for the button that turns the record over, which has no label.
 - [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.

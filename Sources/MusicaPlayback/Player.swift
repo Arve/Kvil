@@ -33,6 +33,12 @@ public final class Player {
     /// PLAY-007
     public private(set) var allowsSeeking: Bool
     public private(set) var normalization: Normalization
+    /// Playback waits at the end of each side of a record until `turnOver` (VIN-010).
+    public private(set) var pausesBetweenSides: Bool
+    /// The side has ended, and the next one waits for the user. The last track stays current.
+    public private(set) var isWaitingToTurn = false
+    /// The last track of each side of an album, except the last side.
+    @ObservationIgnored public var sideEnds: ((PlayableAlbum) -> Set<Int>)?
     /// Changes when the position jumps, for whoever shows it without asking all the time.
     public private(set) var positionJumps = 0
     /// Something the user should know, shown inside the app (AUD-014).
@@ -51,7 +57,10 @@ public final class Player {
     private let devices: any AudioDeviceSource
     private let defaults: UserDefaults
     private let settleTime: Duration
-    private var run = 0
+    /// Whatever starts or stops the music also ends the wait for the other side.
+    private var run = 0 {
+        didSet { if isWaitingToTurn { isWaitingToTurn = false } }
+    }
     /// Where the run began, shown until sound is ready.
     @ObservationIgnored private var startSeconds = 0.0
     public private(set) var outputName = "The output"
@@ -67,6 +76,7 @@ public final class Player {
         static let switchesSampleRate = "switchesSampleRate"
         static let disablesSeeking = "disablesSeeking"
         static let normalization = "normalization"
+        static let pausesBetweenSides = "pausesBetweenSides"
         static let loudnessTarget = "loudnessTarget"
         static let peakProtection = "peakProtection"
     }
@@ -88,6 +98,7 @@ public final class Player {
         self.settleTime = settleTime
         switchesSampleRate = defaults.bool(forKey: Key.switchesSampleRate)
         allowsSeeking = !defaults.bool(forKey: Key.disablesSeeking)
+        pausesBetweenSides = defaults.bool(forKey: Key.pausesBetweenSides)
         normalization = Normalization(
             mode: defaults.string(forKey: Key.normalization).flatMap(Normalization.Mode.init) ?? .off,
             target: defaults.object(forKey: Key.loudnessTarget) as? Double ?? -16,
@@ -131,8 +142,9 @@ public final class Player {
     /// Queues a whole album. Returns false for singles (QUE-001).
     @discardableResult
     public func addToQueue(_ album: PlayableAlbum) -> Bool {
-        guard queue.add(album), let entry = queue.upcoming.last else { return false }
-        if state != .stopped { sink.append(run: run, items: leveled(PlaybackQueue.items(entry))) }
+        let before = wanted
+        guard queue.add(album) else { return false }
+        if state != .stopped { sendMore(than: before) }
         return true
     }
 
@@ -146,6 +158,7 @@ public final class Player {
             state = .paused
             sink.pause()
         case .paused:
+            if isWaitingToTurn { return turnOver() }
             state = .playing
             sink.resume()
         case .stopped:
@@ -167,11 +180,65 @@ public final class Player {
         startCurrent()
     }
 
+    // MARK: - Sides
+
+    /// Plays the next side after a wait.
+    public func turnOver() {
+        guard isWaitingToTurn else { return }
+        next()
+    }
+
+    public func setPausesBetweenSides(_ value: Bool) {
+        guard value != pausesBetweenSides else { return }
+        let before = wanted
+        pausesBetweenSides = value
+        defaults.set(value, forKey: Key.pausesBetweenSides)
+        guard state != .stopped, !isWaitingToTurn else { return }
+        if value { restart(insteadOf: before) } else { sendMore(than: before) }
+    }
+
+    /// What the output should play: everything that is left, or only up to the end of the side.
+    private var wanted: [SinkItem] {
+        let items = queue.remaining
+        guard let end = items.firstIndex(where: { isSideEnd($0.position) }) else { return leveled(items) }
+        return leveled(Array(items[...end]))
+    }
+    private func isSideEnd(_ position: PlaybackQueue.Position) -> Bool {
+        guard pausesBetweenSides, let album = queue.album(position.entry) else { return false }
+        return sideEnds?(album).contains(position.track) == true
+    }
+
+    private func sendMore(than before: [SinkItem]) {
+        let items = wanted.dropFirst(before.count)
+        if !items.isEmpty { sink.append(run: run, items: Array(items)) }
+    }
+
+    /// Continues from the same place with other items.
+    private func restart(insteadOf before: [SinkItem]) {
+        let items = wanted
+        guard items != before else { return }
+        startSeconds = position
+        run += 1
+        heard = nil
+        if isOnNetwork { network?.setEarlier(queue.earlier) }
+        sink.seek(run: run, items: items, to: startSeconds, settings: settings)
+    }
+
+    /// The output has played all it was given, and that was the end of a side.
+    private func waitToTurn(after position: PlaybackQueue.Position) {
+        queue.move(to: position)  // The last tracks may have been skipped.
+        state = .paused
+        sink.pause()
+        isWaitingToTurn = true
+        positionJumps += 1
+    }
+
     // MARK: - Position
 
     /// Seconds into the current track, as heard. Not observable: it changes all the time.
     public var position: Double {
         guard state != .stopped, let current = queue.current else { return 0 }
+        if isWaitingToTurn { return queue.currentTrack?.duration ?? 0 }
         guard let clock = sink.clock, clock.run == run else { return startSeconds }
         guard clock.position == .init(entry: current.id, track: queue.trackIndex) else { return 0 }
         let seconds = clock.seconds(at: .now)
@@ -193,7 +260,7 @@ public final class Player {
         startSeconds = min(duration, max(0, seconds))
         positionJumps += 1
         if isOnNetwork { network?.setEarlier(queue.earlier) }
-        sink.seek(run: run, items: leveled(queue.remaining), to: startSeconds, settings: settings)
+        sink.seek(run: run, items: wanted, to: startSeconds, settings: settings)
     }
 
     public func setAllowsSeeking(_ value: Bool) {
@@ -206,18 +273,12 @@ public final class Player {
     /// Music that is playing continues from the same place at its new level.
     public func setNormalization(_ value: Normalization) {
         guard value != normalization else { return }
-        let before = leveled(queue.remaining)
+        let before = wanted
         normalization = value
         defaults.set(value.mode.rawValue, forKey: Key.normalization)
         defaults.set(value.target, forKey: Key.loudnessTarget)
         defaults.set(value.protection, forKey: Key.peakProtection)
-        let items = leveled(queue.remaining)
-        guard state != .stopped, items != before else { return }
-        startSeconds = position
-        run += 1
-        heard = nil
-        if isOnNetwork { network?.setEarlier(queue.earlier) }
-        sink.seek(run: run, items: items, to: startSeconds, settings: settings)
+        if state != .stopped, !isWaitingToTurn { restart(insteadOf: before) }
     }
 
     /// One gain for all tracks of an album, and none where the output does not allow it (WIIM-020).
@@ -253,13 +314,14 @@ public final class Player {
         guard outputID != oldID else { return }
         // The music continues at the same place on a different kind of output.
         if old !== sink { old.stop() }
+        if isWaitingToTurn { return sink.pause() }
         run += 1
         heard = nil
         startSeconds = seconds
         positionJumps += 1
         if state == .paused { sink.pause() } else { sink.resume() }
         if isOnNetwork { network?.setEarlier(queue.earlier) }
-        sink.seek(run: run, items: leveled(queue.remaining), to: seconds, settings: settings)
+        sink.seek(run: run, items: wanted, to: seconds, settings: settings)
     }
 
     /// True while the music comes from a renderer on the network.
@@ -346,7 +408,7 @@ public final class Player {
         }
         state = .playing
         if isOnNetwork { network?.setEarlier(queue.earlier) }
-        sink.start(run: run, items: leveled(queue.remaining), settings: settings)
+        sink.start(run: run, items: wanted, settings: settings)
         noteMissingLoudness()
     }
 
@@ -403,6 +465,7 @@ public final class Player {
             notice = "“\(title)” could not be played and was skipped."
         case .finished:
             if heard != nil { trackPlayed() }
+            if let end = wanted.last?.position, isSideEnd(end) { return waitToTurn(after: end) }
             // An album may have been queued just as the last one ended.
             if let next = queue.upcoming.first {
                 queue.move(to: .init(entry: next.id, track: 0))

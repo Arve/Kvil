@@ -37,6 +37,10 @@ For each task:
 7. Report unresolved issues and deviations.
 8. Update task status.
 
+### Work marked for the public alpha
+- When the user marks something for the public alpha, list it under "Before the public alpha" in `TASKS.md`. The current task then counts as complete without it.
+- Exception: if another task depends on it, mark that task in `TASKS.md` as blocked and by what, do not start it, and tell the user that there is work only they can do.
+
 ### Context management
 Do not assume previous conversation history is available.
 Treat repository documentation and source code as the persistent project context.
