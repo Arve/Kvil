@@ -1,17 +1,29 @@
 import MusicaLibrary
 import SwiftUI
 
-struct AlbumGrid: View {
+struct AlbumGrid<Header: View>: View {
     let albums: [LibraryAlbum]
     let session: AppSession
+    @ViewBuilder let header: Header
+
+    static var columns: [GridItem] { [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 20)] }
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 20)], spacing: 24) {
-                ForEach(albums) { AlbumTile(album: $0, session: session) }
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                LazyVGrid(columns: Self.columns, spacing: 24) {
+                    ForEach(albums) { AlbumTile(album: $0, session: session) }
+                }
             }
             .padding(20)
         }
+    }
+}
+
+extension AlbumGrid where Header == EmptyView {
+    init(albums: [LibraryAlbum], session: AppSession) {
+        self.init(albums: albums, session: session) { EmptyView() }
     }
 }
 
@@ -113,22 +125,45 @@ struct GroupsView: View {
     let groups: [AlbumGroup]
     let session: AppSession
 
-    private var selection: String? { session.browser.selectedGroup[section] ?? groups.first?.name }
+    /// Typing chooses by name, clicking by identity.
+    private func find(_ choice: String?) -> AlbumGroup? {
+        choice.flatMap { choice in
+            groups.first { $0.id == choice } ?? groups.first { $0.name == choice }
+        }
+    }
 
     var body: some View {
+        let choice = session.browser.selectedGroup[section]
+        let selected = choice == nil ? groups.first : find(choice)
         HStack(spacing: 0) {
             ScrollViewReader { scroll in
-                List(selection: Binding { selection } set: { session.browser.selectedGroup[section] = $0 }) {
-                    ForEach(groups) { Text($0.name).lineLimit(1).tag($0.name) }
+                List(selection: Binding { selected?.id } set: { session.browser.selectedGroup[section] = $0 }) {
+                    ForEach(groups) { group in
+                        HStack {
+                            Text(group.name).lineLimit(1)
+                            if let artist = group.artist, artist.isFavorite {
+                                Spacer()
+                                Image(systemName: "star.fill").font(.caption)
+                                    .foregroundStyle(.secondary).accessibilityLabel("Favorite")
+                            }
+                        }
+                        .contextMenu {
+                            if let artist = group.artist {
+                                ArtistCommands(artist: artist, session: session)
+                            }
+                        }
+                    }
                 }
-                .onChange(of: session.browser.selectedGroup[section]) { _, name in
-                    if let name { scroll.scrollTo(name) }
+                .onChange(of: choice) { _, new in
+                    if let id = find(new)?.id { scroll.scrollTo(id) }
                 }
             }
             .frame(width: 220)
             Divider()
-            AlbumGrid(albums: groups.first { $0.name == selection }?.albums ?? [], session: session)
-                .id(selection)
+            AlbumGrid(albums: selected?.albums ?? [], session: session) {
+                if section == .artists, let selected { ArtistHeader(group: selected, session: session) }
+            }
+            .id(selected?.id)
         }
         .onChange(of: groups.map(\.name), initial: true) { _, names in
             session.browser.groupNames = names

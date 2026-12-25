@@ -5,8 +5,11 @@ actor LibraryStore {
     let db: Database
 
     init(path: String) throws {
-        db = try Database(path: path)
+        let db = try Database(path: path)
         try Self.migrate(db)
+        // Artists of albums from before they had an identity.
+        try db.transaction { try Self.assignArtists(db) }
+        self.db = db
     }
 
     // MARK: - Schema
@@ -146,6 +149,24 @@ actor LibraryStore {
             seen_at REAL NOT NULL, digest TEXT, error TEXT
         );
         ALTER TABLE log_values ADD COLUMN fingerprint TEXT;
+        """,
+        // Artists with an identity of their own (D-063). `by_user` marks what the user decided: that
+        // a spelling, or one album, belongs to an artist. Nothing sets it yet (TBD-015).
+        """
+        CREATE TABLE artists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL);
+        CREATE TABLE artist_spellings (
+            spelling TEXT PRIMARY KEY,
+            artist_id INTEGER NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+            by_user INTEGER NOT NULL DEFAULT 0
+        ) WITHOUT ROWID;
+        CREATE INDEX artist_spellings_artist ON artist_spellings(artist_id);
+        CREATE TABLE favorite_artists (
+            artist_id INTEGER PRIMARY KEY REFERENCES artists(id) ON DELETE CASCADE,
+            added_at REAL NOT NULL
+        );
+        ALTER TABLE albums ADD COLUMN artist_id INTEGER REFERENCES artists(id) ON DELETE SET NULL;
+        ALTER TABLE albums ADD COLUMN artist_by_user INTEGER NOT NULL DEFAULT 0;
+        CREATE INDEX albums_artist ON albums(artist_id);
         """,
     ]
 
@@ -498,9 +519,17 @@ actor LibraryStore {
                     for table in ["favorites", "chosen_covers"] {
                         try db.run("UPDATE OR IGNORE \(table) SET album_id = ? WHERE album_id = ?", new, id)
                     }
+                    try db.run(
+                        """
+                        UPDATE albums SET artist_by_user = 1,
+                            artist_id = (SELECT artist_id FROM albums WHERE id = ?2)
+                        WHERE id = ?1 AND NOT artist_by_user
+                            AND (SELECT artist_by_user FROM albums WHERE id = ?2)
+                        """, new, id)
                 }
                 try db.run("DELETE FROM albums WHERE id = ?", id)
             }
+            try Self.assignArtists(db)
             if try suggestions() != result.suggestions {
                 try db.run("DELETE FROM suggestions")
                 for (index, suggestion) in result.suggestions.enumerated() {
@@ -675,7 +704,8 @@ actor LibraryStore {
                 a.has_number_clash, count(*),
                 min(CASE WHEN r.track_id IS NULL THEN t.date ELSE r.value END),
                 EXISTS (SELECT 1 FROM favorites f WHERE f.album_id = a.id), min(t.added_at),
-                min(CASE WHEN o.track_id IS NULL THEN t.original_date ELSE o.value END)
+                min(CASE WHEN o.track_id IS NULL THEN t.original_date ELSE o.value END),
+                a.artist_id
             FROM albums a JOIN tracks t ON t.album_id = a.id
                 LEFT JOIN track_corrections r ON r.track_id = t.id AND r.field = 'releaseYear'
                 LEFT JOIN track_corrections o ON o.track_id = t.id AND o.field = 'originalYear'
@@ -691,7 +721,7 @@ actor LibraryStore {
                 genres: (genres[$0.int64(0)] ?? []).sorted(), date: $0.optionalString(8),
                 isFavorite: $0.bool(9), lastPlayed: played[$0.int64(0)],
                 addedAt: Date(timeIntervalSince1970: $0.double(10)),
-                originalDate: $0.optionalString(11))
+                originalDate: $0.optionalString(11), artistID: $0.optionalInt64(12))
         }
     }
 

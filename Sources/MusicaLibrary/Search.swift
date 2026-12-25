@@ -1,15 +1,18 @@
 import Foundation
 
 public enum SearchHit: Equatable, Sendable, Identifiable {
-    case artist(String)
+    /// Without an ID if there is only a name, such as "Various Artists".
+    case artist(Int64?, name: String)
     case album(LibraryAlbum)
     case track(LibraryTrack)
 
-    public var id: String { key }
-    /// Identifies the hit in the search history.
+    public var id: String {
+        if case .artist(let id?, _) = self { "artist:#\(id)" } else { key }
+    }
+    /// Identifies the hit in the search history. For artists that is the name, as people type it.
     var key: String {
         switch self {
-        case .artist(let name): "artist:" + Search.fold(name)
+        case .artist(_, let name): "artist:" + Search.fold(name)
         case .album(let album): "album:\(album.id)"
         case .track(let track): "track:\(track.id)"
         }
@@ -60,14 +63,25 @@ struct SearchIndex: Sendable {
     var tracks: [Entry] = []
 
     @concurrent
-    static func build(_ albums: [LibraryAlbum], _ tracks: [LibraryTrack]) async -> SearchIndex {
+    static func build(
+        _ albums: [LibraryAlbum], _ tracks: [LibraryTrack], _ artists: [LibraryArtist] = []
+    ) async -> SearchIndex {
         var index = SearchIndex()
-        var artists: Set<String> = []
+        let names = Dictionary(uniqueKeysWithValues: artists.map { ($0.id, $0.name) })
+        var spellings: [Int64: Set<String>] = [:]
+        var others: Set<String> = []
         for album in albums {
-            if let artist = album.artist, artists.insert(Search.fold(artist)).inserted {
-                index.artists.append(Entry(.artist(artist), artist, [], bonus: 2))
+            if let id = album.artistID, names[id] != nil {
+                spellings[id, default: []].insert(album.artist ?? "")
+            } else if let artist = album.artist, others.insert(Search.fold(artist)).inserted {
+                index.artists.append(Entry(.artist(nil, name: artist), artist, [], bonus: 2))
             }
             index.albums.append(Entry(.album(album), album.title ?? "", [album.artist], bonus: 1))
+        }
+        for (id, used) in spellings.sorted(by: { $0.key < $1.key }) {
+            let name = names[id]!
+            index.artists.append(
+                Entry(.artist(id, name: name), name, used.subtracting([name]).sorted(), bonus: 2))
         }
         index.tracks = tracks.map {
             Entry(

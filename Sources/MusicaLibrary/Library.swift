@@ -205,6 +205,14 @@ public actor Library {
         revision += 1
     }
 
+    public func artists() async throws -> [LibraryArtist] { try await store.artists() }
+
+    /// UI-019
+    public func setFavorite(artist: Int64, _ isFavorite: Bool) async {
+        await attempt { try await store.setFavorite(artist: artist, isFavorite) }
+        revision += 1
+    }
+
     // MARK: Search
 
     /// SRCH-001 to SRCH-003. Throws `SearchError` for an invalid regular expression.
@@ -217,7 +225,7 @@ public actor Library {
         } else {
             let revision = revision
             index = await SearchIndex.build(
-                try await store.albums(filter), try await store.tracks(filter))
+                try await store.albums(filter), try await store.tracks(filter), try await store.artists())
             if revision == self.revision { searchIndex = (filter, index) }
         }
         return try await Search.run(

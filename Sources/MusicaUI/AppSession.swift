@@ -182,7 +182,7 @@ public final class AppSession {
     func choose(_ hit: SearchHit) {
         model.rememberChoice(hit, for: browser.searchText)
         switch hit {
-        case .artist(let name): browser.open(.artist(name))
+        case .artist(let id, let name): browser.open(id.map { .artistID($0) } ?? .artist(name))
         case .album(let album): browser.open(.album(album.id))
         case .track(let track):
             if let album = track.albumID { browser.open(.album(album, track: track.id)) }
