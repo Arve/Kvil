@@ -1,4 +1,5 @@
 import Foundation
+import MusicaNetwork
 import Observation
 
 /// Playback state and commands. Independent of the UI (AUD-005).
@@ -16,6 +17,16 @@ public final class Player {
     public private(set) var outputID: String?
     /// The app's own volume for the output in use, 0 to 1 (AUD-008).
     public private(set) var volume = 1.0
+    /// False until a WiiM has told its volume (WIIM-015).
+    public private(set) var isVolumeKnown = true
+    /// The most this output may be set to, 0 to 1 (WIIM-013). Always 1 for outputs of this Mac.
+    public private(set) var maximumVolume = 1.0
+    /// The WiiM devices among the outputs.
+    public private(set) var networkOutputs: [AudioOutput] = []
+    /// macOS does not let Musica look for devices on the network.
+    public private(set) var isNetworkBlocked = false
+    /// What a WiiM plays that did not come from Musica (WIIM-016).
+    public private(set) var otherPlayback: OtherPlayback?
     public private(set) var switchesSampleRate: Bool
     /// PLAY-007
     public private(set) var allowsSeeking: Bool
@@ -28,14 +39,20 @@ public final class Player {
     /// Called when a track has played to its end.
     @ObservationIgnored public var onTrackPlayed: ((PlayableTrack) -> Void)?
 
-    private let sink: any OutputSink
+    private let localSink: any OutputSink
+    private let network: (any NetworkOutput)?
+    private var sink: any OutputSink {
+        if isOnNetwork, let network { network } else { localSink }
+    }
+    /// A WiiM chosen before the last quit, until it is found or the user does something else.
+    private var awaitedOutput: String?
     private let devices: any AudioDeviceSource
     private let defaults: UserDefaults
     private let settleTime: Duration
     private var run = 0
     /// Where the run began, shown until sound is ready.
     @ObservationIgnored private var startSeconds = 0.0
-    private var outputName = "The output"
+    public private(set) var outputName = "The output"
     /// The queue entry whose missing loudness the user has been told about.
     private var notedEntry: Int?
     /// The track the output reported last, until something interrupts it.
@@ -43,6 +60,7 @@ public final class Player {
 
     private enum Key {
         static let volumes = "outputVolumes"
+        static let maximumVolumes = "maximumVolumes"
         static let output = "selectedOutput"
         static let switchesSampleRate = "switchesSampleRate"
         static let disablesSeeking = "disablesSeeking"
@@ -53,14 +71,16 @@ public final class Player {
 
     public convenience init() {
         let devices = SystemAudioDevices()
-        self.init(sink: LocalSink(devices: devices), devices: devices, defaults: .standard)
+        self.init(sink: LocalSink(devices: devices), devices: devices, defaults: .standard,
+            network: WiiMSink(directory: WiiMFinder()))
     }
 
     init(
         sink: any OutputSink, devices: any AudioDeviceSource, defaults: UserDefaults,
-        settleTime: Duration = .milliseconds(500)
+        settleTime: Duration = .milliseconds(500), network: (any NetworkOutput)? = nil
     ) {
-        self.sink = sink
+        localSink = sink
+        self.network = network
         self.devices = devices
         self.defaults = defaults
         self.settleTime = settleTime
@@ -70,13 +90,26 @@ public final class Player {
             mode: defaults.string(forKey: Key.normalization).flatMap(Normalization.Mode.init) ?? .off,
             target: defaults.object(forKey: Key.loudnessTarget) as? Double ?? -16,
             protection: defaults.double(forKey: Key.peakProtection))
-        outputs = devices.outputs()
+        listOutputs()
         let saved = defaults.string(forKey: Key.output)
         selectedOutputID = outputs.contains { $0.id == saved } ? saved : nil
+        if selectedOutputID == nil, let saved, saved.hasPrefix(WiiMFinder.prefix) {
+            awaitedOutput = saved
+        }
         use(selectedOutputID ?? devices.defaultOutputID())
-        let events = sink.events
-        Task { [weak self] in
-            for await event in events { self?.handle(event) }
+        for events in [sink.events, network?.events].compactMap({ $0 }) {
+            Task { [weak self] in
+                for await event in events { self?.handle(event) }
+            }
+        }
+        if let network {
+            let (reports, changes) = (network.reports, network.changes())
+            Task { [weak self] in
+                for await report in reports { self?.handle(report) }
+            }
+            Task { [weak self] in
+                for await _ in changes { self?.networkChanged() }
+            }
         }
         let changes = devices.changes()
         Task { [weak self] in
@@ -206,14 +239,58 @@ public final class Player {
     // MARK: - Output
 
     public func selectOutput(_ id: String?) {
+        awaitedOutput = nil
         selectedOutputID = id
         defaults.set(id, forKey: Key.output)
+        let (old, oldID, wasOnNetwork, seconds) = (sink, outputID, isOnNetwork, position)
         use(id ?? devices.defaultOutputID())
-        if state != .stopped { sink.change(settings) }
+        guard state != .stopped else { return }
+        guard wasOnNetwork || isOnNetwork else { return sink.change(settings) }
+        guard outputID != oldID else { return }
+        // The music continues at the same place on a different kind of output.
+        if old !== sink { old.stop() }
+        run += 1
+        heard = nil
+        startSeconds = seconds
+        positionJumps += 1
+        if state == .paused { sink.pause() } else { sink.resume() }
+        sink.seek(run: run, items: leveled(queue.remaining), to: seconds, settings: settings)
     }
 
+    /// True while the music comes from a renderer on the network.
+    public var isOnNetwork: Bool { outputID?.hasPrefix(WiiMFinder.prefix) == true }
+
+    /// WIIM-013
+    public func maximumVolume(of output: String) -> Double {
+        defaults.dictionary(forKey: Key.maximumVolumes)?[output] as? Double ?? 1
+    }
+
+    public func setMaximumVolume(_ value: Double, of output: String) {
+        var volumes = defaults.dictionary(forKey: Key.maximumVolumes) ?? [:]
+        volumes[output] = min(1, max(0, value))
+        defaults.set(volumes, forKey: Key.maximumVolumes)
+        guard output == outputID else { return }
+        maximumVolume = maximumVolume(of: output)
+        network?.setMaximumVolume(maximumVolume)
+        if isVolumeKnown, volume > maximumVolume { setVolume(maximumVolume) }
+    }
+
+    /// Pictures for the display of a WiiM, by album.
+    public func setCovers(_ covers: @escaping @Sendable (Int64) async -> Data?) {
+        network?.setCovers(covers)
+    }
+
+    /// Before Musica quits. A WiiM would otherwise wait for files that no longer come.
+    public func shutDown() async { await network?.shutDown() }
+
+    /// Changes the volume of the output, within its limit. Never the volume of macOS.
     public func setVolume(_ value: Double) {
-        volume = min(1, max(0, value))
+        guard isVolumeKnown else { return }
+        volume = min(maximumVolume, max(0, value))
+        if isOnNetwork {
+            network?.setVolume(volume)
+            return
+        }
         if let outputID {
             var volumes = defaults.dictionary(forKey: Key.volumes) ?? [:]
             volumes[outputID] = volume
@@ -250,6 +327,7 @@ public final class Player {
         startSeconds = 0
         positionJumps += 1
         notice = nil
+        awaitedOutput = nil
         guard queue.current != nil else {
             state = .stopped
             sink.stop()
@@ -260,9 +338,40 @@ public final class Player {
         noteMissingLoudness()
     }
 
+    private func listOutputs() {
+        networkOutputs = network?.outputs ?? []
+        isNetworkBlocked = network?.isBlocked ?? false
+        outputs = devices.outputs() + networkOutputs
+    }
+
+    private func networkChanged() {
+        listOutputs()
+        checkOutput()
+        guard let awaitedOutput, state == .stopped,
+            networkOutputs.contains(where: { $0.id == awaitedOutput })
+        else { return }
+        selectOutput(awaitedOutput)
+    }
+
+    private func handle(_ report: RendererReport) {
+        guard report.outputID == outputID else { return }
+        isVolumeKnown = true
+        volume = report.volume
+        otherPlayback = report.other
+    }
+
     private func use(_ id: String?) {
+        let isNew = outputID != id
         outputID = id
         if let name = outputs.first(where: { $0.id == id })?.name { outputName = name }
+        maximumVolume = isOnNetwork ? id.map(maximumVolume(of:)) ?? 1 : 1
+        if isNew {
+            otherPlayback = nil
+            isVolumeKnown = !isOnNetwork
+            network?.setMaximumVolume(maximumVolume)
+            network?.select(isOnNetwork ? id : nil)
+        }
+        guard !isOnNetwork else { return }
         volume = id.flatMap { defaults.dictionary(forKey: Key.volumes)?[$0] as? Double } ?? 1
     }
 
@@ -291,8 +400,14 @@ public final class Player {
             }
         case .folderUnavailable(let name):
             stop("The folder “\(name)” is not available. Playback stopped.")
+        case .paused: if state == .playing { state = .paused }
+        case .resumed: if state == .paused { state = .playing }
+        case .stopped: halt()
+        case .takenOver:
+            halt()
+            notice = "Something else is playing on \(outputName). Musica stopped."
         case .outputFailed:
-            outputs = devices.outputs()
+            listOutputs()
             if outputs.contains(where: { $0.id == outputID }) {
                 stop("\(outputName) could not be started. Playback stopped.")
             } else {
@@ -301,11 +416,15 @@ public final class Player {
         }
     }
 
-    private func stop(_ reason: String) {
+    private func halt() {
         run += 1
         heard = nil
         state = .stopped
         sink.stop()
+    }
+
+    private func stop(_ reason: String) {
+        halt()
         notice = reason
     }
 
@@ -336,8 +455,9 @@ public final class Player {
     }
 
     /// Returns true if the output in use has disappeared.
+    @discardableResult
     private func checkOutput() -> Bool {
-        outputs = devices.outputs()
+        listOutputs()
         guard let outputID, !outputs.contains(where: { $0.id == outputID }) else { return false }
         outputLost()
         return true

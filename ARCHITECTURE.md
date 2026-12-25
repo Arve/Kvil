@@ -7,6 +7,7 @@ Swift package, defined in `Package.swift`:
 - `MusicaApp`: executable entry point and scenes only.
 - `MusicaUI`: views and app lifecycle. Uses `Library` only through its public interface.
 - `MusicaPlayback`: queue, decoding, outputs and volume. No UI, and no dependency on the library.
+- `MusicaNetwork`: finds and controls WiiM devices and serves files to them. Knows nothing about the queue or the library.
 - `MusicaLibrary`: roots, scanning, metadata, album grouping and the database. No UI.
 
 Add other modules when their phase begins.
@@ -64,7 +65,7 @@ Grouping always runs over the whole library, but only differences are written. A
 - `Player` (main actor): the public interface. Owns the queue, output selection, volumes and notices.
 - `Normalization`: turns an album's loudness into one gain (section 8).
 - `PlaybackQueue`: value type with the album and queue rules.
-- `OutputSink`: protocol that plays a list of tracks and declares capabilities. It works at track level, so WiiM can be a sink in P6.
+- `OutputSink`: protocol that plays a list of tracks and declares capabilities. It works at track level, so a WiiM is a sink too.
 - `LocalSink`: plays on this Mac. Each start decodes on its own dispatch queue, so slow reads never delay controls. Up to 20 seconds are held in memory.
 - `SinkClock`: where playback is, as heard. An output sets it at every buffer and it moves by itself in between, so nothing has to report time. `Player.position` reads it when a view asks.
 - Seeking starts a new run partway into the current track, with the rest of the queue behind it. Events and clock readings of the old run are then ignored.
@@ -73,5 +74,14 @@ Grouping always runs over the whole library, but only differences are written. A
 - `AudioDeviceSource`: lists outputs and reports changes. Faked in tests.
 
 When headphones are unplugged, macOS can change the default output before removing the old one. `Player` waits 0.5 seconds before following the default, so music does not jump to the speakers.
+
+## WiiM output
+- `WiiMFinder`: finds devices with Bonjour. `WiiMDirectory` is its protocol, faked in tests.
+- `WiiMDevice`: control point for one device. UPnP plays; the WiiM API gives status and volume (D-054).
+- `MediaServer`: serves the original files, read-only. It runs only while a WiiM is chosen, and only for tracks handed to the device, under random addresses.
+- `NetworkOutput`: an `OutputSink` with devices, a volume of its own and reports about what else it plays.
+- `WiiMSink`: commands only note what is wanted. One worker compares that with the device and sends one request at a time.
+- `Player` uses the local sink or the network output, depending on the chosen output. Changing between them starts a new run at the same place.
+- A WiiM in use stays listed when Bonjour loses sight of it. It counts as lost when it has not answered for 6 seconds.
 
 Other subsystem design remains to be documented.

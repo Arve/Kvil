@@ -121,7 +121,10 @@ public struct PlaybackQueue: Equatable, Sendable {
 
     static func items(_ entry: Entry) -> [SinkItem] {
         entry.album.tracks.enumerated().map {
-            SinkItem(position: Position(entry: entry.id, track: $0.offset), track: $0.element)
+            SinkItem(
+                position: Position(entry: entry.id, track: $0.offset), track: $0.element,
+                album: .init(
+                    id: entry.album.id, title: entry.album.title, artist: entry.album.artist))
         }
     }
 

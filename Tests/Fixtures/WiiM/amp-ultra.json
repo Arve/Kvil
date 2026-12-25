@@ -1,0 +1,970 @@
+{
+  "services": {
+    "AVTransport": {
+      "GetCurrentTransportActions": [
+        "in InstanceID",
+        "out Actions"
+      ],
+      "GetDeviceCapabilities": [
+        "in InstanceID",
+        "out PlayMedia",
+        "out RecMedia",
+        "out RecQualityModes"
+      ],
+      "GetMediaInfo": [
+        "in InstanceID",
+        "out NrTracks",
+        "out MediaDuration",
+        "out CurrentURI",
+        "out CurrentURIMetaData",
+        "out NextURI",
+        "out NextURIMetaData",
+        "out TrackSource",
+        "out PlayMedium",
+        "out PreSwitchMode",
+        "out RecordMedium",
+        "out WriteStatus"
+      ],
+      "GetPositionInfo": [
+        "in InstanceID",
+        "out Track",
+        "out TrackDuration",
+        "out TrackMetaData",
+        "out TrackURI",
+        "out RelTime",
+        "out AbsTime",
+        "out RelCount",
+        "out AbsCount"
+      ],
+      "GetTransportInfo": [
+        "in InstanceID",
+        "out CurrentTransportState",
+        "out CurrentTransportStatus",
+        "out CurrentSpeed"
+      ],
+      "GetTransportSettings": [
+        "in InstanceID",
+        "out PlayMode",
+        "out RecQualityMode"
+      ],
+      "Next": [
+        "in InstanceID"
+      ],
+      "Pause": [
+        "in InstanceID"
+      ],
+      "Play": [
+        "in InstanceID",
+        "in Speed"
+      ],
+      "Previous": [
+        "in InstanceID"
+      ],
+      "Seek": [
+        "in InstanceID",
+        "in Unit",
+        "in Target"
+      ],
+      "SetAVTransportURI": [
+        "in InstanceID",
+        "in CurrentURI",
+        "in CurrentURIMetaData"
+      ],
+      "Stop": [
+        "in InstanceID"
+      ],
+      "SetNextAVTransportURI": [
+        "in InstanceID",
+        "in NextURI",
+        "in NextURIMetaData"
+      ],
+      "GetPlayType": [
+        "in InstanceID",
+        "out PlayType"
+      ],
+      "GetInfoEx": [
+        "in InstanceID",
+        "out CurrentTransportState",
+        "out CurrentTransportStatus",
+        "out CurrentSpeed",
+        "out Track",
+        "out TrackDuration",
+        "out TrackMetaData",
+        "out TrackURI",
+        "out RelTime",
+        "out AbsTime",
+        "out RelCount",
+        "out AbsCount",
+        "out LoopMode",
+        "out PlayType",
+        "out PreSwitchMode",
+        "out CurrentVolume",
+        "out CurrentMute",
+        "out CurrentChannel",
+        "out SlaveFlag",
+        "out MasterUUID",
+        "out SlaveList",
+        "out PlayMedium",
+        "out TrackSource",
+        "out InternetAccess",
+        "out VerUpdateFlag",
+        "out VerUpdateStatus",
+        "out BatteryFlag",
+        "out BatteryPercent",
+        "out AlarmFlag",
+        "out TimeStamp",
+        "out SubNum",
+        "out SpotifyActive"
+      ],
+      "SetPlayMode": [
+        "in InstanceID",
+        "in NewPlayMode"
+      ],
+      "SeekForward": [
+        "in InstanceID"
+      ],
+      "SeekBackward": [
+        "in InstanceID"
+      ]
+    },
+    "ConnectionManager": {
+      "GetCurrentConnectionIDs": [
+        "out ConnectionIDs"
+      ],
+      "GetCurrentConnectionInfo": [
+        "in ConnectionID",
+        "out RcsID",
+        "out AVTransportID",
+        "out ProtocolInfo",
+        "out PeerConnectionManager",
+        "out PeerConnectionID",
+        "out Direction",
+        "out Status"
+      ],
+      "GetProtocolInfo": [
+        "out Source",
+        "out Sink"
+      ]
+    },
+    "RenderingControl": {
+      "GetMute": [
+        "in InstanceID",
+        "in Channel",
+        "out CurrentMute"
+      ],
+      "GetVolume": [
+        "in InstanceID",
+        "in Channel",
+        "out CurrentVolume"
+      ],
+      "StreamServicesCapability": [
+        "in InstanceID",
+        "in AppVersion",
+        "out StreamCapability"
+      ],
+      "SetStreamServicesCapability": [
+        "in Command"
+      ],
+      "GetChannel": [
+        "in InstanceID",
+        "in Channel",
+        "out CurrentChannel"
+      ],
+      "GetEqualizer": [
+        "in InstanceID",
+        "in Channel",
+        "out CurrentEqualizer"
+      ],
+      "ListPresets": [
+        "in InstanceID",
+        "out CurrentPresetNameList"
+      ],
+      "SelectPreset": [
+        "in InstanceID",
+        "in PresetName"
+      ],
+      "SetMute": [
+        "in InstanceID",
+        "in Channel",
+        "in DesiredMute"
+      ],
+      "SetVolume": [
+        "in InstanceID",
+        "in Channel",
+        "in DesiredVolume"
+      ],
+      "SetChannel": [
+        "in InstanceID",
+        "in Channel",
+        "in DesiredChannel"
+      ],
+      "SetEqualizer": [
+        "in InstanceID",
+        "in Channel",
+        "in DesiredEqualizer"
+      ],
+      "GetSimpleDeviceInfo": [
+        "in InstanceID",
+        "out MultiType",
+        "out SlaveMask",
+        "out PlayMode",
+        "out Name",
+        "out CurrentVolume",
+        "out CurrentChannel",
+        "out SlaveList"
+      ],
+      "GetControlDeviceInfo": [
+        "in InstanceID",
+        "out MultiType",
+        "out PlayMode",
+        "out Router",
+        "out Ssid",
+        "out SlaveMask",
+        "out CurrentVolume",
+        "out CurrentMute",
+        "out CurrentChannel",
+        "out SlaveList",
+        "out Status"
+      ],
+      "MultiRoomJoinGroup": [
+        "in InstanceID",
+        "in MasterInfo"
+      ],
+      "MultiRoomLeaveGroup": [
+        "in InstanceID"
+      ],
+      "SetAlarmQueue": [
+        "in AlarmContext"
+      ],
+      "GetAlarmQueue": [
+        "in AlarmName",
+        "out AlarmContext"
+      ],
+      "DeleteAlarmQueue": [
+        "in AlarmName"
+      ],
+      "SetDeviceName": [
+        "in Name"
+      ],
+      "AirplayAutoSyncDelay": [
+        "in Name",
+        "in SyncVersion"
+      ],
+      "AutoSyncDelaySub": [
+        "in Name"
+      ]
+    },
+    "PlayQueue": {
+      "CreateQueue": [
+        "in QueueContext"
+      ],
+      "ReplaceQueue": [
+        "in QueueContext"
+      ],
+      "DeleteQueue": [
+        "in QueueName"
+      ],
+      "BackUpQueue": [
+        "in QueueContext"
+      ],
+      "AppendQueue": [
+        "in QueueContext"
+      ],
+      "BrowseQueue": [
+        "in QueueName",
+        "out QueueContext"
+      ],
+      "BrowseQueueEx": [
+        "in QueueName",
+        "in TrackIndex",
+        "in TrackNums",
+        "out QueueContext"
+      ],
+      "SetQueueLoopMode": [
+        "in LoopMode"
+      ],
+      "GetQueueLoopMode": [
+        "out LoopMode"
+      ],
+      "SetQueuePolicy": [
+        "in QueueName"
+      ],
+      "PlayQueueWithIndex": [
+        "in QueueName",
+        "in Index"
+      ],
+      "AppendTracksInQueue": [
+        "in QueueContext"
+      ],
+      "RemoveTracksInQueue": [
+        "in QueueName",
+        "in RangStart",
+        "in RangEnd",
+        "in Action"
+      ],
+      "MoveTracksInQueue": [
+        "in QueueName",
+        "in IndexList",
+        "in ToIndex"
+      ],
+      "AppendTracksInQueueEx": [
+        "in QueueContext",
+        "in Direction",
+        "in StartIndex",
+        "in Play",
+        "in Action"
+      ],
+      "SetKeyMapping": [
+        "in QueueContext"
+      ],
+      "GetKeyMapping": [
+        "out QueueContext"
+      ],
+      "GetQueueOnline": [
+        "in QueueName",
+        "in QueueID",
+        "in QueueType",
+        "in Queuelimit",
+        "in QueueAutoInsert",
+        "out QueueContext"
+      ],
+      "SearchQueueOnline": [
+        "in QueueName",
+        "in SearchKey",
+        "in Queuelimit",
+        "out QueueContext"
+      ],
+      "SetQueueRecord": [
+        "in QueueName",
+        "in QueueID",
+        "in Action"
+      ],
+      "SetSongsRecord": [
+        "in QueueName",
+        "in SongID",
+        "in Action"
+      ],
+      "UserRegister": [
+        "in QueueName",
+        "in UserName",
+        "in PassWord",
+        "out Result"
+      ],
+      "UserLogin": [
+        "in AccountSource",
+        "in UserName",
+        "in PassWord",
+        "in SavePass",
+        "in Code",
+        "in Proxy",
+        "out Result"
+      ],
+      "UserLogout": [
+        "in AccountSource",
+        "out Result"
+      ],
+      "GetUserInfo": [
+        "in AccountSource",
+        "in RefreshToken",
+        "out Result"
+      ],
+      "GetUserAccountHistory": [
+        "in AccountSource",
+        "in Number",
+        "out Result"
+      ],
+      "SetUserFavorites": [
+        "in AccountSource",
+        "in Action",
+        "in MediaType",
+        "in MediaID",
+        "in MediaContext",
+        "out Result"
+      ],
+      "GetUserFavorites": [
+        "in AccountSource",
+        "in MediaType",
+        "in Filter",
+        "out Result"
+      ],
+      "GetQueueIndex": [
+        "in QueueName",
+        "out CurrentIndex",
+        "out PreloadingIndex",
+        "out CurrentPage",
+        "out TrackNums"
+      ],
+      "SetSpotifyPreset": [
+        "in KeyIndex",
+        "out Result"
+      ],
+      "DeleteActionQueue": [
+        "in PressType"
+      ],
+      "GetBasicUserInfo": [
+        "out Result"
+      ],
+      "TakePlayControl": [
+        "out Result"
+      ],
+      "SetRating": [
+        "in Source",
+        "in TrackID",
+        "in Rating",
+        "out Result"
+      ]
+    },
+    "QPlay": {
+      "InsertTracks": [
+        "in QueueID",
+        "in StartingIndex",
+        "in TracksMetaData",
+        "out NumberOfSuccess"
+      ],
+      "RemoveTracks": [
+        "in QueueID",
+        "in StartingIndex",
+        "in NumberOfTracks",
+        "out NumberOfSuccess"
+      ],
+      "RemoveAllTracks": [
+        "in QueueID",
+        "out NumberOfSuccess"
+      ],
+      "GetTracksInfo": [
+        "in StartingIndex",
+        "in NumberOfTracks",
+        "out TracksMetaData"
+      ],
+      "SetTracksInfo": [
+        "in QueueID",
+        "in StartingIndex",
+        "in NextIndex",
+        "in TracksMetaData",
+        "out NumberOfTracks"
+      ],
+      "GetTracksCount": [
+        "out NrTracks"
+      ],
+      "GetMaxTracks": [
+        "out MaxTracks"
+      ],
+      "QPlayAuth": [
+        "in Seed",
+        "out Code",
+        "out MID",
+        "out DID"
+      ],
+      "SetNetwork": [
+        "in SSID",
+        "in Key",
+        "in AuthAlgo",
+        "in CipherAlgo"
+      ],
+      "GetSocketParams": [
+        "out SocketParams"
+      ]
+    }
+  },
+  "answers": {
+    "GetTransportInfo": {
+      "CurrentTransportState": "PLAYING",
+      "CurrentTransportStatus": "OK",
+      "CurrentSpeed": "1"
+    },
+    "GetPositionInfo": {
+      "Track": "2",
+      "TrackDuration": "00:07:11",
+      "TrackMetaData": "removed",
+      "TrackURI": "removed",
+      "RelTime": "00:00:12",
+      "AbsTime": "NOT_IMPLEMENTED",
+      "RelCount": "2147483647",
+      "AbsCount": "2147483647"
+    },
+    "GetMediaInfo": {
+      "NrTracks": "0",
+      "MediaDuration": "00:07:11",
+      "CurrentURI": "",
+      "CurrentURIMetaData": "removed",
+      "NextURI": "",
+      "NextURIMetaData": "",
+      "TrackSource": "UPnPServer",
+      "PlayMedium": "SONGLIST-NETWORK",
+      "PreSwitchMode": "removed",
+      "RecordMedium": "NOT_IMPLEMENTED",
+      "WriteStatus": "NOT_IMPLEMENTED"
+    },
+    "GetTransportSettings": {
+      "PlayMode": "NORMAL",
+      "RecQualityMode": "NOT_IMPLEMENTED"
+    },
+    "GetCurrentTransportActions": {
+      "Actions": "Stop,Seek,X_DLNA_SeekTime,Pause"
+    },
+    "GetDeviceCapabilities": {
+      "PlayMedia": "NONE,STATION-NETWORK,SONGLIST-NETWORK,SONGLIST-LOCAL,SONGLIST-LOCAL_TF,THIRD-DLNA,AIRPLAY,UNKNOWN",
+      "RecMedia": "NOT_IMPLEMENTED",
+      "RecQualityModes": "NOT_IMPLEMENTED"
+    },
+    "GetProtocolInfo": {
+      "Source": "",
+      "Sink": "http-get:*:audio/wav:DLNA.ORG_PN=LPCM,http-get:*:audio/x-wav:DLNA.ORG_PN=LPCM,http-get:*:audio/mpeg:DLNA.ORG_PN=MP3,http-get:*:audio/mpeg:DLNA.ORG_PN=MP3X,http-get:*:audio/x-ms-wma:DLNA.ORG_PN=WMABASE,http-get:*:audio/x-ms-wma:DLNA.ORG_PN=WMAFULL,http-get:*:audio/x-ms-wma:DLNA.ORG_PN=WMAPRO,http-get:*:audio/mpeg:DLNA.ORG_PN=MP2_MPS,http-get:*:audio/mp3:*,http-get:*:audio/wma:*,http-get:*:audio/mpeg:*,http-get:*:audio/vnd.dlna.adts:DLNA.ORG_PN=AAC_ADTS,http-get:*:audio/vnd.dlna.adts:DLNA.ORG_PN=AAC_ADTS_320,http-get:*:audio/m4a:DLNA.ORG_PN=AAC_ISO,http-get:*:audio/aac:DLNA.ORG_PN=AAC_ISO,http-get:*:audio/ac3:DLNA.ORG_PN=AC3,http-get:*:audio/ogg:*,http-get:*:audio/ape:*,http-get:*:audio/x-ape:*,http-get:*:audio/flac:*,http-get:*:audio/x-dsd:*"
+    },
+    "GetVolume": {
+      "CurrentVolume": "25"
+    },
+    "GetMute": {
+      "CurrentMute": "0"
+    }
+  },
+  "errors": {},
+  "descriptionPort": 49152,
+  "descriptionPath": "/description.xml",
+  "description": [
+    [
+      "major",
+      "1"
+    ],
+    [
+      "minor",
+      "0"
+    ],
+    [
+      "X_DLNADOC",
+      "removed"
+    ],
+    [
+      "deviceType",
+      "urn:schemas-upnp-org:device:MediaRenderer:1"
+    ],
+    [
+      "friendlyName",
+      "removed"
+    ],
+    [
+      "manufacturer",
+      "Linkplay Technology Inc."
+    ],
+    [
+      "manufacturerURL",
+      "removed"
+    ],
+    [
+      "modelDescription",
+      "WiiM Amp Ultra"
+    ],
+    [
+      "modelName",
+      "WiiM Amp Ultra"
+    ],
+    [
+      "modelURL",
+      "removed"
+    ],
+    [
+      "UDN",
+      "removed"
+    ],
+    [
+      "modelNumber",
+      "V01-Oct 28 2026"
+    ],
+    [
+      "serialNumber",
+      "removed"
+    ],
+    [
+      "ssidName",
+      "removed"
+    ],
+    [
+      "uuid",
+      "removed"
+    ],
+    [
+      "X_QPlay_SoftwareCapability",
+      "removed"
+    ],
+    [
+      "mimetype",
+      "removed"
+    ],
+    [
+      "width",
+      "removed"
+    ],
+    [
+      "height",
+      "removed"
+    ],
+    [
+      "depth",
+      "removed"
+    ],
+    [
+      "url",
+      "removed"
+    ],
+    [
+      "mimetype",
+      "removed"
+    ],
+    [
+      "width",
+      "removed"
+    ],
+    [
+      "height",
+      "removed"
+    ],
+    [
+      "depth",
+      "removed"
+    ],
+    [
+      "url",
+      "removed"
+    ],
+    [
+      "mimetype",
+      "removed"
+    ],
+    [
+      "width",
+      "removed"
+    ],
+    [
+      "height",
+      "removed"
+    ],
+    [
+      "depth",
+      "removed"
+    ],
+    [
+      "url",
+      "removed"
+    ],
+    [
+      "mimetype",
+      "removed"
+    ],
+    [
+      "width",
+      "removed"
+    ],
+    [
+      "height",
+      "removed"
+    ],
+    [
+      "depth",
+      "removed"
+    ],
+    [
+      "url",
+      "removed"
+    ],
+    [
+      "serviceType",
+      "urn:schemas-upnp-org:service:AVTransport:1"
+    ],
+    [
+      "serviceId",
+      "urn:upnp-org:serviceId:AVTransport"
+    ],
+    [
+      "SCPDURL",
+      "/upnp/rendertransportSCPD.xml"
+    ],
+    [
+      "controlURL",
+      "/upnp/control/rendertransport1"
+    ],
+    [
+      "eventSubURL",
+      "/upnp/event/rendertransport1"
+    ],
+    [
+      "serviceType",
+      "urn:schemas-upnp-org:service:ConnectionManager:1"
+    ],
+    [
+      "serviceId",
+      "urn:upnp-org:serviceId:ConnectionManager"
+    ],
+    [
+      "SCPDURL",
+      "/upnp/renderconnmgrSCPD.xml"
+    ],
+    [
+      "controlURL",
+      "/upnp/control/renderconnmgr1"
+    ],
+    [
+      "eventSubURL",
+      "/upnp/event/renderconnmgr1"
+    ],
+    [
+      "serviceType",
+      "urn:schemas-upnp-org:service:RenderingControl:1"
+    ],
+    [
+      "serviceId",
+      "urn:upnp-org:serviceId:RenderingControl"
+    ],
+    [
+      "SCPDURL",
+      "/upnp/rendercontrolSCPD.xml"
+    ],
+    [
+      "controlURL",
+      "/upnp/control/rendercontrol1"
+    ],
+    [
+      "eventSubURL",
+      "/upnp/event/rendercontrol1"
+    ],
+    [
+      "serviceType",
+      "urn:schemas-wiimu-com:service:PlayQueue:1"
+    ],
+    [
+      "serviceId",
+      "urn:wiimu-com:serviceId:PlayQueue"
+    ],
+    [
+      "SCPDURL",
+      "/upnp/PlayQueueSCPD.xml"
+    ],
+    [
+      "controlURL",
+      "/upnp/control/PlayQueue1"
+    ],
+    [
+      "eventSubURL",
+      "/upnp/event/PlayQueue1"
+    ],
+    [
+      "serviceType",
+      "urn:schemas-tencent-com:service:QPlay:1"
+    ],
+    [
+      "serviceId",
+      "urn:tencent-com:serviceId:QPlay"
+    ],
+    [
+      "SCPDURL",
+      "/upnp/QPlaySCPD.xml"
+    ],
+    [
+      "controlURL",
+      "/upnp/control/QPlay1"
+    ],
+    [
+      "eventSubURL",
+      "/upnp/event/QPlay1"
+    ]
+  ],
+  "api": {
+    "scheme": "https",
+    "answers": {
+      "getStatusEx": {
+        "language": "removed",
+        "ssid": "removed",
+        "hideSSID": "removed",
+        "firmware": "Linkplay.5.2.833833",
+        "build": "release",
+        "tp_type": "removed",
+        "project": "WiiM_Amp_Ultra",
+        "priv_prj": "WiiM_Amp_Ultra",
+        "project_build_name": "removed",
+        "Release": "20261028",
+        "FW_Release_version": "",
+        "PCB_version": "removed",
+        "cast_enable": "removed",
+        "cast_usage_report": "removed",
+        "group": "0",
+        "wmrm_version": "removed",
+        "wmrm_sub_ver": "removed",
+        "wmrm_capability": "removed",
+        "expired": "removed",
+        "internet": "removed",
+        "uuid": "removed",
+        "MAC": "removed",
+        "BTMAC": "removed",
+        "InitialConfiguration": "removed",
+        "temperature_power_control": "removed",
+        "temperature_cpu": "removed",
+        "temperature_tmp102": "removed",
+        "AP_MAC": "removed",
+        "date": "removed",
+        "time": "removed",
+        "netstat": "2",
+        "essid": "removed",
+        "apcli0": "removed",
+        "eth0": "removed",
+        "eth2": "removed",
+        "ETH_MAC": "removed",
+        "hardware": "AmlogicA113",
+        "ota_api_ver": "removed",
+        "VersionUpdate": "removed",
+        "NewVer": "removed",
+        "mcu_ver": "0",
+        "mcu_ver_new": "removed",
+        "hdmi_ver": "removed",
+        "hdmi_ver_new": "",
+        "update_check_count": "removed",
+        "BleRemote_update_checked_counter": "removed",
+        "ra0": "removed",
+        "temp_uuid": "removed",
+        "cap1": "removed",
+        "capability": "0x20084808",
+        "languages": "removed",
+        "prompt_status": "removed",
+        "alexa_ver": "removed",
+        "alexa_beta_enable": "removed",
+        "alexa_force_beta_cfg": "removed",
+        "dsp_ver": "removed",
+        "ModuleColorNumber": "removed",
+        "ModuleColorString": "",
+        "ble_active": "removed",
+        "dsp_ver_new": "",
+        "uboot_verinfo": "removed",
+        "silence_ota_flag": "removed",
+        "ota_interface_ver": "removed",
+        "streams_all": "removed",
+        "streams": "removed",
+        "region": "removed",
+        "volume_control": "0",
+        "external": "removed",
+        "preset_key": "removed",
+        "plm_support": "removed",
+        "mqtt_support": "removed",
+        "lbc_support": "removed",
+        "WifiChannel": "removed",
+        "RSSI": "removed",
+        "BSSID": "removed",
+        "wlanSnr": "removed",
+        "wlanNoise": "removed",
+        "wlanFreq": "removed",
+        "wlanDataRate": "removed",
+        "battery": "removed",
+        "battery_percent": "removed",
+        "securemode": "removed",
+        "upnp_version": "1005",
+        "upnp_uuid": "removed",
+        "uart_pass_port": "removed",
+        "communication_port": "8819",
+        "web_firmware_update_hide": "removed",
+        "new_tunein_preset_and_alarm": "removed",
+        "new_iheart_podcast": "removed",
+        "tidal_version": "removed",
+        "service_version": "removed",
+        "HiFiSRC_version": "removed",
+        "EQ_support": "removed",
+        "EQVersion": "removed",
+        "audio_channel_config": "removed",
+        "app_timezone_id": "removed",
+        "avs_timezone_id": "removed",
+        "tz_info_ver": "removed",
+        "tz": "removed",
+        "max_volume": "removed",
+        "power_mode": "removed",
+        "security": "removed",
+        "security_version": "removed",
+        "security_capabilities": "removed",
+        "public_https_version": "removed",
+        "BleRemoteControl": "removed",
+        "BleRemoteConnected": "removed",
+        "BleRemoteException": "removed",
+        "BleRemoteVersion": "removed",
+        "BleRemoteBatterylevel": "removed",
+        "BleRemote_has_new": "removed",
+        "BleRemoteNewVersion": "",
+        "BleRemoteRSSI": "removed",
+        "BleRemote_power_status": "removed",
+        "BleRemote_dev_state": "removed",
+        "udisk": "removed",
+        "umount": "removed",
+        "udisk_features": "removed",
+        "autoSenseVersion": "removed",
+        "audiocast": "removed",
+        "set_play_mode_enable": "removed",
+        "set_play_mode_gain": "removed",
+        "audioOutputModeVer": "removed",
+        "audioInputModeVer": "removed",
+        "deviceSettingVer": "removed",
+        "product_quality_test_ver": "removed",
+        "passthrough_support_ver": "removed",
+        "privacy_mode": "removed",
+        "DeviceName": "removed",
+        "GroupName": "removed"
+      },
+      "getPlayerStatus": {
+        "type": "0",
+        "ch": "0",
+        "mode": "10",
+        "loop": "4",
+        "eq": "0",
+        "vendor": "UPnPServer",
+        "status": "play",
+        "curpos": "13106",
+        "offset_pts": "13136",
+        "totlen": "431133",
+        "Title": "removed",
+        "Artist": "removed",
+        "Album": "removed",
+        "alarmflag": "removed",
+        "plicount": "0",
+        "plicurr": "0",
+        "vol": "25",
+        "mute": "0"
+      },
+      "getPlayerStatusEx": {
+        "type": "0",
+        "ch": "0",
+        "mode": "10",
+        "loop": "4",
+        "eq": "0",
+        "vendor": "UPnPServer",
+        "status": "play",
+        "curpos": "13240",
+        "offset_pts": "13240",
+        "totlen": "431133",
+        "Title": "removed",
+        "Artist": "removed",
+        "Album": "removed",
+        "alarmflag": "removed",
+        "plicount": "0",
+        "plicurr": "0",
+        "vol": "25",
+        "mute": "0"
+      },
+      "getMetaInfo": {
+        "metaData": {
+          "album": "removed",
+          "title": "removed",
+          "subtitle": "removed",
+          "artist": "removed",
+          "albumArtURI": "removed",
+          "sampleRate": "44100",
+          "bitDepth": "16",
+          "bitRate": "1009",
+          "trackId": "removed"
+        }
+      }
+    }
+  },
+  "bonjour": {
+    "port": 59152,
+    "fields": [
+      "uuid",
+      "MAC",
+      "security",
+      "upnp",
+      "bootid"
+    ]
+  }
+}

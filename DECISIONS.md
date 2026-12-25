@@ -260,3 +260,15 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-25)
 - **Decision:** Unsupported formats are skipped, never converted. The maximum volume starts at 100%. Musica gives way when another source takes over. A lost WiiM is a lost output. The Mac stays awake while playing to a WiiM.
 - **Requirements:** WIIM-024 to WIIM-028
+
+## D-056 — A WiiM is offered every format
+- **Status:** Accepted (2026-12-25), to be confirmed on hardware
+- **Decision:** Musica offers the device each original file and skips it only if the device refuses it or has not started it after 12 seconds. The device's own format list is not used.
+- **Rationale:** The list of a WiiM Amp Ultra (firmware 5.2.833833) has neither ALAC nor AIFF. Going by it would skip nearly the whole library, which is ALAC.
+- **Requirements:** WIIM-009, WIIM-010, WIIM-024, TBD-008
+
+## D-057 — Musica polls the WiiM and uses its own small HTTP layer
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Status and position are read once a second while playing and every three seconds otherwise. UPnP events are not used. HTTP is built on Apple's Network framework, for serving files and for requests. The device's certificate is not verified, because it signs its own. Nothing secret is sent.
+- **Rationale:** WIIM-012 asks for polling anyway. The Network framework needs no exception to the app's transport security. No dependency is added (TECH-005).
+- **Requirements:** WIIM-002, WIIM-007, WIIM-012

@@ -23,6 +23,13 @@ Coverage of the WiiM Ultra and Amp Ultra is unconfirmed. Check it before relying
 
 Musica uses UPnP to play and the HTTP API for status and volume (D-054).
 
+## How it behaves
+- Changes made on the WiiM show within about a second. Seeking is in whole seconds.
+- The next track is sent as soon as the current one plays. If the device does not continue by itself, Musica starts the next track, with a gap.
+- If three tracks in a row do not start, Musica stops.
+- Pausing for so long that the device lets go of the track is not a stop. Play then loads it again at the same place.
+- Not handled: a WiiM set to repeat one track. Musica does not change the repeat setting of the device.
+
 ## Testing
 `Scripts/wiim-check.py` is run by a human. It only reads, and leaves out private values.
 
