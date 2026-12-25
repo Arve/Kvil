@@ -94,16 +94,16 @@ struct RecordView: View {
         let (tracks, speed) = Self.side(album, playing: track)
         let id = sideID
         let levels = await session.model.grooves(tracks.map(\.id))
-        let cover = await session.model.cover(album.id, .grid)?
+        let cover = await session.model.cover(album.id, .large)?
             .cgImage(forProposedRect: nil, context: nil, hints: nil)
         let (title, artist) = (album.title, album.artist ?? "")
         let plain = Self.plainInks(title + artist)
         let renderer = await Task.detached(priority: .userInitiated) {
-            let inks = cover.flatMap(VinylLabel.inks) ?? plain
             let side = VinylSide(
                 tracks.map { VinylTrack(duration: $0.duration ?? 0, levels: levels[$0.id] ?? Data()) },
                 speed: speed,
-                label: VinylLabel(title: title, artist: artist, upper: inks.upper, lower: inks.lower))
+                label: VinylLabel(
+                    cover: cover, title: title, artist: artist, upper: plain.upper, lower: plain.lower))
             let renderer = VinylRenderer()
             renderer?.show(side)
             return renderer

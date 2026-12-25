@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.24.0  
+**Version:** 0.25.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -386,7 +386,7 @@ The application SHOULD import these as temporary values.
 | VIN-011 | Groove rendering SHOULD use a depth map or similar derived from the stored groove data (section 9.2). |
 | VIN-012 | The user MUST be able to place the spotlight by clicking or dragging on the record. The light comes from the direction of the point. The further the point is from the centre, the lower the light, down to almost parallel with the record. This is an indication of the wanted look and MUST NOT be a linear or physical mapping. The choice MUST be kept between launches. |
 | VIN-013 | The record takes the place of the cover in the Full Window Player. A button there and a setting MUST let the user show the cover instead (UI-010). The record is the default. |
-| VIN-014 | The label MUST show the title and artist on two colours taken from the album cover. There is no tonearm or turntable. |
+| VIN-014 | The label MUST be the album cover. Only an album without a cover has a label with its title and artist on two colours. There is no tonearm or turntable. |
 | VIN-015 | There MUST be no visible gap between tracks where the music goes on without a pause. |
 
 Only 12-inch record representations are permitted.

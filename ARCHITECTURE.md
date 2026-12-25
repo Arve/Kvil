@@ -99,5 +99,5 @@ Other subsystem design remains to be documented.
 ## Vinyl
 - `VinylLayout`: speed and sides. `VinylGrooves`: turns the stored levels into a surface: one row of levels for each turn, and a profile from the centre to the edge.
 - `VinylShader`: finds the turn of the music under each pixel, so louder passages look rougher. The light stands still while the record turns.
-- `VinylLight`: where the user points, as direction and height. `VinylLabel`: colours of the cover and the text.
+- `VinylLight`: where the user points, as direction and height. `VinylLabel`: the cover, or colours and text.
 - `VinylDisplay`: the view on screen. It draws only while something moves. `RecordView` in `MusicaUI` gives it the playing side and the light.

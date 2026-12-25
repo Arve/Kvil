@@ -1,8 +1,8 @@
 import AppKit
 import CoreText
 
-/// The paper in the middle: two colours of the cover, with the title above and the artist below, as in
-/// `Mockups/p4a-now-playing.png`.
+/// The paper in the middle: the album cover (VIN-014). Without one: two colours, with the title above
+/// and the artist below, as in `Mockups/p4a-now-playing.png`.
 public struct VinylLabel: Equatable, Sendable {
     public struct Ink: Equatable, Sendable {
         public var red, green, blue: Double
@@ -11,72 +11,18 @@ public struct VinylLabel: Equatable, Sendable {
         }
         var brightness: Double { 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue) }
         private func linear(_ value: Double) -> Double { pow(value, 2.2) }
-        func distance(_ other: Ink) -> Double {
-            let (r, g, b) = (red - other.red, green - other.green, blue - other.blue)
-            return (r * r + g * g + b * b).squareRoot()
-        }
-        var saturation: Double {
-            let top = max(red, green, blue)
-            return top > 0 ? (top - min(red, green, blue)) / top : 0
-        }
-        func scaled(_ factor: Double) -> Ink { Ink(red * factor, green * factor, blue * factor) }
         var cg: CGColor { CGColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
     }
+    var cover: CGImage?
     public var title: String
     public var artist: String
     public var upper: Ink
     public var lower: Ink
 
-    public init(title: String, artist: String, upper: Ink, lower: Ink) {
+    /// - Parameter cover: Fills the label. The rest is used only without it.
+    public init(cover: CGImage? = nil, title: String, artist: String, upper: Ink, lower: Ink) {
+        self.cover = cover
         (self.title, self.artist, self.upper, self.lower) = (title, artist, upper, lower)
-    }
-
-    /// The two colours that say most about a cover. Nil if it cannot be read.
-    public static func inks(of cover: CGImage) -> (upper: Ink, lower: Ink)? {
-        let size = 48
-        var pixels = [UInt8](repeating: 0, count: size * size * 4)
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-            let context = CGContext(
-                data: &pixels, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4,
-                space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-        else { return nil }
-        context.interpolationQuality = .medium
-        context.draw(cover, in: CGRect(x: 0, y: 0, width: size, height: size))
-
-        var groups: [Int: (count: Double, red: Double, green: Double, blue: Double)] = [:]
-        for pixel in 0..<(size * size) {
-            let (r, g, b) = (pixels[pixel * 4], pixels[pixel * 4 + 1], pixels[pixel * 4 + 2])
-            let key = Int(r >> 5) << 6 | Int(g >> 5) << 3 | Int(b >> 5)
-            var group = groups[key] ?? (0, 0, 0, 0)
-            group.count += 1
-            group.red += Double(r) / 255
-            group.green += Double(g) / 255
-            group.blue += Double(b) / 255
-            groups[key] = group
-        }
-        let inks = groups.sorted { $0.key < $1.key }.map { _, group in
-            let ink = Ink(group.red / group.count, group.green / group.count, group.blue / group.count)
-            // Strong colours stand out, even where they cover little.
-            return (ink, group.count.squareRoot() * (0.25 + ink.saturation * max(ink.red, ink.green, ink.blue)))
-        }
-        guard let first = inks.max(by: { $0.1 < $1.1 })?.0 else { return nil }
-        let second = inks.max { $0.1 * min(0.6, $0.0.distance(first)) < $1.1 * min(0.6, $1.0.distance(first)) }?.0
-        let one = printed(first)
-        var two = printed(second ?? first)
-        if one.distance(two) < 0.15 { two = one.scaled(one.brightness > 0.1 ? 0.6 : 1.7) }
-        return (one, two)
-    }
-
-    /// Not so dark that the label disappears in the record, or so bright that it glares.
-    private static func printed(_ ink: Ink) -> Ink {
-        let top = max(ink.red, ink.green, ink.blue)
-        if top < 0.28 { return Ink(ink.red + 0.28 - top, ink.green + 0.28 - top, ink.blue + 0.28 - top) }
-        // The white stripe has to stand out from the paper.
-        let palest = 0.45
-        if ink.brightness > palest, ink.saturation < 0.35 {
-            return ink.scaled(pow(palest / ink.brightness, 1 / 2.2))
-        }
-        return top > 0.92 ? ink.scaled(0.92 / top) : ink
     }
 
     /// Square, with the label touching the sides.
@@ -87,6 +33,18 @@ public struct VinylLabel: Equatable, Sendable {
                 space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
         else { return nil }
         let full = CGFloat(size)
+        if let cover, cover.width > 0, cover.height > 0 {
+            // Fills the square. What sticks out on the longer side is cut off.
+            let scale = full / CGFloat(min(cover.width, cover.height))
+            let (width, height) = (CGFloat(cover.width) * scale, CGFloat(cover.height) * scale)
+            context.interpolationQuality = .high
+            context.setFillColor(CGColor(gray: 1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: full, height: full))
+            context.draw(
+                cover,
+                in: CGRect(x: (full - width) / 2, y: (full - height) / 2, width: width, height: height))
+            return context.makeImage()
+        }
         let stripe = full * 0.07
         context.setFillColor(lower.cg)
         context.fill(CGRect(x: 0, y: 0, width: full, height: full / 2))

@@ -144,24 +144,32 @@ struct VinylPictureTests {
         }
     }
 
-    @Test("VIN-014: the label has two colours of the cover")
+    @Test("VIN-014: the cover is the label, and text and stripes are only for albums without one")
     func label() throws {
         let context = try #require(CGContext(
-            data: nil, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+            data: nil, width: 200, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-        context.setFillColor(CGColor(srgbRed: 0.8, green: 0.1, blue: 0.1, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 100, height: 60))
-        context.setFillColor(CGColor(srgbRed: 0.1, green: 0.2, blue: 0.8, alpha: 1))
-        context.fill(CGRect(x: 0, y: 60, width: 100, height: 40))
+        // Blue above red, with green at the sides, which are cut off.
+        context.setFillColor(CGColor(srgbRed: 0, green: 1, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+        context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 40, y: 0, width: 120, height: 50))
+        context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 40, y: 50, width: 120, height: 50))
         let cover = try #require(context.makeImage())
-        let inks = try #require(VinylLabel.inks(of: cover))
-        #expect(inks.upper.red > 0.6 && inks.lower.blue > 0.6)
-        context.setFillColor(CGColor(gray: 0, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
-        let black = try #require(context.makeImage())
-        let dark = try #require(VinylLabel.inks(of: black))
-        #expect(dark.upper.distance(dark.lower) > 0.05 && dark.upper.red > 0.2)
-        let long = VinylLabel(title: String(repeating: "Very long ", count: 40), artist: "", upper: inks.upper, lower: inks.lower)
-        #expect(long.image(size: 256)?.width == 256)
+        var label = VinylLabel(
+            cover: cover, title: "Title", artist: "Artist", upper: .init(1, 1, 1), lower: .init(1, 1, 1))
+        func colour(_ x: Int, _ y: Int) throws -> [Int] {
+            let image = try #require(label.image(size: 256))
+            let colour = try #require(NSBitmapImageRep(cgImage: image).colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+            return [colour.redComponent, colour.greenComponent, colour.blueComponent].map { Int($0.rounded()) }
+        }
+        for x in [5, 128, 250] {
+            #expect(try colour(x, 60) == [0, 0, 1] && colour(x, 128 + 60) == [1, 0, 0])
+        }
+        label.cover = nil
+        #expect(try colour(5, 60) == [1, 1, 1])
+        label.title = String(repeating: "Very long ", count: 40)
+        #expect(label.image(size: 256)?.width == 256)
     }
 }

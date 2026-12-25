@@ -350,7 +350,7 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-070 — How the vinyl record looks and behaves
 - **Status:** Accepted (2026-12-25)
-- **Decision:** Clicking or dragging on the record places the spotlight: the angle gives the direction, and the distance from the centre how low the light is. The record is turned by hand only if the user has chosen to pause between sides, with a button that shows only during that pause. The label has two colours from the cover, as in the mockup. A setting chooses between record and cover. No tonearm.
+- **Decision:** Clicking or dragging on the record places the spotlight: the angle gives the direction, and the distance from the centre how low the light is. The record is turned by hand only if the user has chosen to pause between sides, with a button that shows only during that pause. The label is the album cover, cut to a circle. Only albums without one get two colours with title and artist, as in the mockup (corrected by the user, who had not meant a label in the colours of the cover). A setting chooses between record and cover. No tonearm.
 - **Rationale:** Decided by the user. A click can mean only one thing, and turning the record matters only when the music waits for it.
 - **Consequences:** The shader is compiled from source when the first record is shown, so building needs no Metal compiler. A disc may hold up to 52 minutes, because the specification says "approximately 50".
 - **Requirements:** VIN-010, VIN-012 to VIN-014, UI-010
