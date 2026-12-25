@@ -602,8 +602,14 @@ private actor Worker {
             current.stoppedSince = nil
             // After a seek, the old position can still be reported for a moment. The two answers
             // can also be from different tracks. The position belongs with the address.
-            let seconds = abs(status.seconds - place.seconds) < 2 ? status.seconds : place.seconds
-            if isSettled || abs(seconds - expected(current)) < 2.5 {
+            let agrees = abs(status.seconds - place.seconds) < 2
+            let seconds = agrees ? status.seconds : place.seconds
+            // Back at the start while about to end: the track ended between the two answers.
+            // Believing it would hide the end when the device stops.
+            let hasJustEnded = !agrees && seconds < 2 && isAtEnd(current, .now)
+            if hasJustEnded {
+                isDoubtful = true
+            } else if isSettled || abs(seconds - expected(current)) < 2.5 {
                 (current.place, current.placeAt) = (seconds, .now)
             }
             if isSettled, current.isPaused != (status.state == .paused) {

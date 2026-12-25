@@ -201,6 +201,20 @@ struct WiiMTests {
         #expect(player.state == .playing)
     }
 
+    @Test("AUD-003, WIIM-007: a track that ends between two answers from the device has ended")
+    func endsBetweenAnswers() async throws {
+        let s = try await Living()
+        s.wiim.change { $0.refusesMore = true }
+        #expect(await s.starts(try s.album(1, ["a.flac"])))
+        s.wiim.change { $0.seconds = 49 }
+        #expect(await eventually { s.player.position >= 49 })
+        s.player.addToQueue(try s.album(2, ["a.flac"]))
+        await s.settle()
+        s.wiim.change { $0.endsAfterStatus = true }
+        #expect(await eventually { s.wiim.now.track?.title == "2-0" && s.wiim.now.status == "play" })
+        #expect(s.player.state == .playing)
+    }
+
     @Test("WIIM-011, WIIM-012, WIIM-015: the volume is read from the device and followed")
     func volume() async throws {
         let s = try await Living(selects: false)

@@ -34,6 +34,8 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         var skipsUnplayable = false
         var refusesMore = false
         var repeats = false
+        /// The track ends right after the next answer about the status.
+        var endsAfterStatus = false
         var hidesAddress = false
         /// Where to report changes, and how often the device was asked for its status.
         var listeners: [String] = []
@@ -160,6 +162,12 @@ final class FakeWiiM: WiiMDirectory, Sendable {
                 return "OK"
             }
             if command == "getPlayerStatusEx" { $0.questions += 1 }
+            defer {
+                if command == "getPlayerStatusEx", $0.endsAfterStatus {
+                    $0.endsAfterStatus = false
+                    $0.play($0.index + 1)
+                }
+            }
             if command == "getMetaInfo" {
                 return "{\"metaData\":{\"title\":\"\($0.track?.title ?? "unknow")\",\"artist\":\"Them\"}}"
             }
