@@ -23,6 +23,9 @@ Do not begin a phase merely because it appears here. Confirm scope and dependenc
   - Tests: the "AC/DC" spellings, "ACDC" and "AC-DC" kept apart, an artist whose name changes, the user's choice kept, same-named artists kept apart, versions of one album kept apart, and existing favorites kept.
 - [ ] **Joining and separating artists by hand** (TBD-015). Needs a design first, then an extension of the interface.
 
+## Before the public alpha
+- [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. Needs the user's test on the real device.
+
 ## Checks for later
 Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9 at the latest.
 - [ ] **P3 check 5, losing the output while playing (AUD-014):** playback stops, nothing comes from the speakers, and a notice shows. Steps are in `/Volumes/Music/Musica-tests/README.txt`, using an aggregate device in Audio MIDI Setup. Musica's own reaction is automated; what is not verified is how Core Audio reports the loss.
@@ -186,8 +189,8 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Third check by the user (2026-12-25):**
   - The response is good now.
   - 2b: 352.8 and 384 kHz play, 705.6 and 768 kHz do not. Changed since: these two are refused (D-062, TBD-014). Checked by the user: only the two up to 384 kHz are left in the library.
-  - H: Musica stops correctly. Changed since: the notice tells a lost network from a WiiM that does not answer, and tracks are not reported as skipped (D-061). To be checked again.
-  - A queued album follows, but with a gap of about 4 seconds. The WiiM refused to add it to its playlist. Changed since: about 2.5 seconds less. **Open:** find the format the WiiM accepts, so that albums join without a gap (`Specs/UPnP.md`).
+  - H: Musica stops correctly. Changed since: the notice tells a lost network from a WiiM that does not answer, and tracks are not reported as skipped (D-061). Checked by the user: works. Wished for: coming back by itself (WIIM-029).
+  - A queued album follows, but with a gap of about 4 seconds. The WiiM refused to add it to its playlist. Changed since: about 2.5 seconds less. The WiiM gives the reason as error 501, "AddTracksInQueue error". When Musica had to send a new playlist anyway, with both albums in it, the WiiM went from one album to the next by itself. **Open:** find the format the WiiM accepts, so that albums join without a gap (`Specs/UPnP.md`).
 - **Tests:** `Scripts/test.sh`, 235 pass (36 new). No test from before P6 was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
 - **Also fixed:** on pages without albums, the playback bar floated in the middle of the window (UI-037, reported by the user).
 - **Decisions:** D-054 to D-062.

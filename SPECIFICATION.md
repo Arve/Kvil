@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.16.0  
+**Version:** 0.17.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -216,6 +216,7 @@ Initial explicit targets: WiiM Ultra and WiiM Amp Ultra.
 | WIIM-026 | If another source takes over the renderer, Musica MUST stop, show what is playing, and not take the renderer back. |
 | WIIM-027 | A renderer that disappears MUST be treated like any other lost output (AUD-014). The notice MUST tell a renderer that stopped responding from a Mac without a network. |
 | WIIM-028 | While Musica plays to a WiiM, the Mac MUST NOT go to sleep by itself. The display MAY. Quitting Musica MUST stop the music. |
+| WIIM-029 | (Before the public alpha) When the device running Musica loses its network while a renderer plays, Musica SHOULD assume that playback goes on, say so in an unobtrusive overlay, and synchronise with the renderer when the network is back. It MUST give the renderer up only if the network is available and the renderer does not answer. Until this is built, playback stops as in WIIM-027. See TBD-016. |
 
 The original audio stream is sent without application-applied normalization gain. Renderer volume control is separate from digital stream normalization.
 
@@ -470,6 +471,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-013 | The mockup for UI-027 shows a repeat control, but QUE-002 forbids repeat. **Resolved: not intended. There is no repeat (D-046).** |
 | TBD-014 | Should 705.6 and 768 kHz be supported, at least for local outputs? A WiiM Amp Ultra does not play them. Until decided they are refused (AUD-017). |
 | TBD-015 | How does the user join two artists, such as "FooBar" and "Foo Bar", undo that, and separate two artists with the same name? To be designed as a later addition to the interface. The database allows it from the start (META-021). |
+| TBD-016 | Details of WIIM-029: how long Musica waits for the network, what it shows for the position meanwhile, and what it does if the renderer has stopped, moved on or been taken over when the network returns. A renderer can only play what it has already fetched. |
 
 ## 16. Agent implementation rules
 
