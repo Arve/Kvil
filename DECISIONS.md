@@ -304,3 +304,9 @@ Record settled product and technical decisions here. Each decision should have a
 - **Decision:** Files above 384 kHz are listed under the files that could not be read, with the reason, and are not indexed or played on any output. Files indexed before are read again by the next scan. Other files are not.
 - **Rationale:** The user's WiiM does not play them, and the user is fine with refusing them. Whether to support them stays open (TBD-014).
 - **Requirements:** AUD-017
+
+## D-063 — Artists have an identity of their own
+- **Status:** Accepted (2026-12-25), not built yet
+- **Decision:** Each artist is a row with an ID, and has a list of spellings. Each album refers to its artist by ID. That reference is what counts; spellings only choose the artist of an album that has none yet. The database records whether a spelling or an album was assigned by Musica or by the user, and Musica never changes the user's choice. The name shown is the spelling that most of the artist's albums use. Favorites can be albums or artists, by ID. "Unknown artist" and "Various Artists" are not artists.
+- **Rationale:** The same artist can be written in several ways, such as "AC/DC", "AC / DC" and with other slash characters, and two artists can share a name. Requested by the user. Joining artists by hand can then be added without changing the database (TBD-015).
+- **Requirements:** META-019 to META-022, UI-019

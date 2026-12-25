@@ -16,6 +16,13 @@
 
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
 
+## Planned additions
+- [ ] **Artist identity and favorite artists** (META-019 to META-022, UI-019, UI-030, D-063). On a branch of its own, after P6 part A is merged. No rescan needed.
+  - Tables for artists, their spellings and favorite artists, and an artist ID on each album.
+  - Star on an artist's page and in the Artists list; artists above albums in Favorites and first in the Favorites row of Home.
+  - Tests: the "AC/DC" spellings, "ACDC" and "AC-DC" kept apart, an artist whose name changes, the user's choice kept, same-named artists kept apart, versions of one album kept apart, and existing favorites kept.
+- [ ] **Joining and separating artists by hand** (TBD-015). Needs a design first, then an extension of the interface.
+
 ## Checks for later
 Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9 at the latest.
 - [ ] **P3 check 5, losing the output while playing (AUD-014):** playback stops, nothing comes from the speakers, and a notice shows. Steps are in `/Volumes/Music/Musica-tests/README.txt`, using an aggregate device in Audio MIDI Setup. Musica's own reaction is automated; what is not verified is how Core Audio reports the loss.

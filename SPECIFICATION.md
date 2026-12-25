@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.15.0  
+**Version:** 0.16.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -86,6 +86,10 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-016 | The database MUST record the tagging fidelity of each track (`tagged`, `inferred` or `low`) with the reason. |
 | META-017 | The original release year and the year of this release MUST be kept apart. Both are read from tags where present and can be corrected. If only one is known, it is shown as it is. A reissue shows both. |
 | META-018 | Clearing a field MUST mark it as unknown: the tag is hidden, and nothing is put in its place. Rules that work without a tag, such as inferred albums (5.2.2), then apply. Each field MUST show its original tag, and offer both Use Tag, which trusts the tag again, and Clear. |
+| META-019 | An artist MUST have an identity of its own in the database, separate from any name. Albums, favorites and links to an artist MUST refer to that identity. Names only suggest which artist a new album belongs to. |
+| META-020 | An artist MAY have several spellings. Spellings that differ only in case, in spaces (also around a slash) or in the character used as a slash MUST count as one artist. Other differences MUST NOT join artists automatically. |
+| META-021 | The database MUST allow the user to decide which artist a spelling or an album belongs to, so that artists with different names can be joined and artists with the same name kept apart. Such a decision MUST take precedence and survive rescans (META-002). The controls for this come later (TBD-015). |
+| META-022 | An album MUST NOT be identified by its title and artist. Versions of one album, such as other masters or collections, stay separate (META-014). |
 
 #### 5.2.1 Multi-disc grouping
 
@@ -465,6 +469,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-012 | Do Cmd-Left and Cmd-Right move within the track or between tracks? Do Space and the plain arrows remain? **Resolved: they skip tracks. Space remains; plain arrows do not change the volume (D-046).** |
 | TBD-013 | The mockup for UI-027 shows a repeat control, but QUE-002 forbids repeat. **Resolved: not intended. There is no repeat (D-046).** |
 | TBD-014 | Should 705.6 and 768 kHz be supported, at least for local outputs? A WiiM Amp Ultra does not play them. Until decided they are refused (AUD-017). |
+| TBD-015 | How does the user join two artists, such as "FooBar" and "Foo Bar", undo that, and separate two artists with the same name? To be designed as a later addition to the interface. The database allows it from the start (META-021). |
 
 ## 16. Agent implementation rules
 
@@ -505,7 +510,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-027 | Now Playing and the album view MUST have large playback controls to the right of the cover, as in `Mockups/p4a-now-playing.png`. The mockup's "Cover Art" and repeat controls are not part of the design. On an album page these controls appear only while that album is playing; otherwise there is a Play button. |
 | UI-028 | The playback controls at the bottom of the window MUST use Liquid Glass and show the album cover. |
 | UI-029 | The content area SHOULD resemble `Mockups/p4a-apple-music.png`. The sidebar MUST offer what this specification defines, not Apple Music's sections. |
-| UI-030 | A Home view MUST show rows of albums, as in `Mockups/p4a-apple-music-home-view.png`: recently played, recently added and favorite albums, and recommendations once they exist (UI-005). |
+| UI-030 | A Home view MUST show rows of albums, as in `Mockups/p4a-apple-music-home-view.png`: recently played, recently added and favorite albums, with favorite artists before the favorite albums, and recommendations once they exist (UI-005). |
 | UI-031 | Preferences MUST offer light and dark appearance regardless of the system setting. The system setting is the default. Now Playing is always dark (UI-026). |
 | UI-032 | An album counts as added when its first track entered the library. |
 | UI-033 | The application MUST open at the section and page it was left at, and on Home the first time. The queue and Now Playing are not restored (QUE-003). |
@@ -513,7 +518,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-035 | Automatic grouping MUST undo the user's decisions about the chosen folders. Other folders of a shared decision keep it, and rejected suggestions may be asked again. |
 | UI-036 | Track and album menus MUST offer Edit Info, for one track, several tracks or a whole album. Album menus MUST lead to the album's folders in the file browser. |
 | UI-037 | Controls that are used often, such as the playback controls, MUST stay in a fixed place in the window, whatever a page contains. |
-| UI-019 | Favorites apply to albums only and MUST be available from the media browser. There are no ratings. |
+| UI-019 | Favorites apply to albums and artists, and MUST be available from the media browser. A favorite artist does not make its albums favorites. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
 | QUE-003 | Queued items MUST NOT be removable, the queue MUST NOT be clearable, and it MUST NOT survive an app restart. The one concession: the user MAY restart the current album or mixtape. |
