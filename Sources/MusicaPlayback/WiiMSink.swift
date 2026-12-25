@@ -133,6 +133,7 @@ final class WiiMSink: NetworkOutput {
     var isBlocked: Bool { directory.isBlocked }
     var search: DeviceSearch { directory.search }
     func scan() { directory.scan() }
+    func addresses() async -> [String: String] { await directory.addresses() }
     var hasLostNetwork: Bool { wish.withLock { $0.hasLostNetwork } }
     func changes() -> AsyncStream<Void> { directory.changes() }
 

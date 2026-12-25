@@ -5,7 +5,7 @@
 ## Current modules
 Swift package, defined in `Package.swift`:
 - `MusicaApp`: executable entry point and scenes only.
-- `MusicaUI`: views and app lifecycle. Uses `Library` only through its public interface.
+- `MusicaUI`: views and app lifecycle. Uses `Library` only through its public interface, and `MusicaNetwork` only for the media server.
 - `MusicaPlayback`: queue, decoding, outputs and volume. No UI, and no dependency on the library.
 - `MusicaNetwork`: finds and controls WiiM devices and serves files to them. Knows nothing about the queue or the library.
 - `MusicaLibrary`: roots, scanning, metadata, album grouping and the database. No UI.
@@ -83,5 +83,14 @@ When headphones are unplugged, macOS can change the default output before removi
 - `WiiMSink`: commands only note what is wanted. One worker compares that with the device and sends one request at a time.
 - `Player` uses the local sink or the network output, depending on the chosen output. Changing between them starts a new run at the same place.
 - A WiiM in use stays listed when Bonjour loses sight of it. When it counts as lost is in D-060.
+
+## Media server for other players
+Separate from `MediaServer`, which lends files to a WiiM that Musica controls.
+- `LibraryServer`: runs the server and applies the rules. `LibrarySharing` is its protocol, faked in tests.
+- `SharingPolicy`: the rules as a value: where the server is open (D-067). WiiM devices come from `Player`.
+- `DeviceAccess`, `Neighbours`: ask once about other devices, remember the answer, and recognise and name devices (D-069).
+- `SearchSocket`, `ServerSearch`: hear searches on UDP port 1900 and answer them.
+- `ServerDescription`: the UPnP documents and actions. The library is still empty there.
+- `SharingModel`, `SharingPrompt`: the switch in Settings, and the dialog about a new device.
 
 Other subsystem design remains to be documented.

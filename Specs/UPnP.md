@@ -5,7 +5,7 @@ Refer to section 7 of `../SPECIFICATION.md`.
 Key invariants:
 - Implement both UPnP Media Server and Control Point.
 - Discover WiiM devices using Bonjour, and only on known networks or on request (WIIM-030, D-066).
-- The Media Server is off unless turned on for the network, and answers approved devices only (SRV-002, SRV-003).
+- The Media Server is off unless turned on for the network, and lets other devices than known WiiM devices browse only after the user has allowed them (SRV-002, SRV-003).
 - No simultaneous renderer playback or grouping in the initial scope.
 - Do not transcode.
 - Preserve source format when supported.
@@ -37,6 +37,7 @@ Musica uses WiiM's playlist service to play (D-058), UPnP for pause, seek, stop 
 - If the device repeats the playlist, Musica stops it (QUE-002). Not handled: a WiiM set to repeat one track. Musica does not change the repeat setting of the device.
 
 ## Finding faults
+Searches and requests to the media server are logged under the category `server`, without addresses.
 What the device reports, and every file it fetches, is in the log of this Mac, without names of music:
 `/usr/bin/log show --last 1h --predicate 'subsystem == "local.musica.app" AND category == "wiim"'`
 

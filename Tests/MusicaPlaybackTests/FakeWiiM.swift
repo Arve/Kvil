@@ -110,6 +110,9 @@ final class FakeWiiM: WiiMDirectory, Sendable {
     func changes() -> AsyncStream<Void> { stream.stream }
     func forget(_ id: String) { list([]) }
     func hasNetwork(from address: String?) -> Bool { now.hasNetwork }
+    func addresses() async -> [String: String] {
+        Dictionary(uniqueKeysWithValues: now.devices.map { ("127.0.0.1", $0.name) })
+    }
     func hasMoved(from address: String) -> Bool { now.hasMoved }
     func list(_ devices: [FoundWiiM]) {
         change { $0.devices = devices }

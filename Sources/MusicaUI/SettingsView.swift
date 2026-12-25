@@ -21,7 +21,7 @@ public struct SettingsView: View {
                     "Keep the display on while Now Playing is in full screen",
                     isOn: $session.keepsDisplayAwake)
             }
-            NetworkSettings(player: session.player)
+            NetworkSettings(player: session.player, sharing: session.sharing)
             NormalizationSettings(player: session.player)
             Section("Appearance") {
                 Picker("Appearance", selection: $session.appearance) {
@@ -40,14 +40,16 @@ public struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // Scrolls, because everything at once is taller than the screen of a small Mac.
         .frame(width: 440)
-        .fixedSize()
+        .frame(minHeight: 640, idealHeight: 720, maxHeight: .infinity)
     }
 }
 
 /// WIIM-013
 private struct NetworkSettings: View {
     let player: Player
+    let sharing: SharingModel?
 
     var body: some View {
         if player.isNetworkBlocked {
@@ -82,6 +84,7 @@ private struct NetworkSettings: View {
                 if !player.networkOutputs.isEmpty {
                     Text("Musica never turns the device up beyond this. Volume normalization does not apply to a WiiM.")
                         .font(.caption).foregroundStyle(.secondary)
+                    if let sharing { SharingSettings(sharing: sharing) }
                 }
             }
         }

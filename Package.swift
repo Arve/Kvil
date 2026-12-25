@@ -15,7 +15,8 @@ let package = Package(
             linkerSettings: [.linkedLibrary("sqlite3")]),
         .target(name: "MusicaNetwork"),
         .target(name: "MusicaPlayback", dependencies: ["MusicaNetwork"]),
-        .target(name: "MusicaUI", dependencies: ["MusicaLibrary", "MusicaPlayback"]),
+        .target(
+            name: "MusicaUI", dependencies: ["MusicaLibrary", "MusicaNetwork", "MusicaPlayback"]),
         .executableTarget(name: "MusicaApp", dependencies: ["MusicaPlayback", "MusicaUI"]),
         .testTarget(name: "MusicaLibraryTests", dependencies: ["MusicaLibrary"]),
         .testTarget(
@@ -24,6 +25,6 @@ let package = Package(
         .testTarget(
             name: "MusicaIntegrationTests",
             dependencies: ["MusicaLibrary", "MusicaPlayback", "MusicaUI"]),
-        .testTarget(name: "MusicaUITests", dependencies: ["MusicaUI"]),
+        .testTarget(name: "MusicaUITests", dependencies: ["MusicaNetwork", "MusicaUI"]),
     ]
 )
