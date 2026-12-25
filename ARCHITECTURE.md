@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** The app shell exists. Do not treat the suggested subsystem boundaries below as approved module names.
+**Status:** Describes what is built. Recommendations have no module yet; do not treat the suggested subsystem boundaries below as approved module names.
 
 ## Current modules
 Swift package, defined in `Package.swift`:
