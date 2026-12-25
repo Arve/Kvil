@@ -89,7 +89,7 @@ private struct BrowserView: View {
             case .home: HomeView(session: session)
             case .albums: grid(albums, empty: "No albums to show")
             case .artists:
-                GroupsView(section: .artists, groups: AlbumGroup.artists(albums), session: session)
+                GroupsView(section: .artists, groups: session.model.artistGroups, session: session)
             case .genres:
                 GroupsView(section: .genres, groups: AlbumGroup.genres(albums), session: session)
             case .recentlyPlayed:
@@ -97,7 +97,7 @@ private struct BrowserView: View {
                     albums.recentlyPlayed,
                     empty: "Albums appear here once a track has played to its end")
             case .favorites:
-                grid(albums.favorites, empty: "Add an album to Favorites to see it here")
+                FavoritesView(session: session)
             case .folders: FolderBrowserView(session: session, addFolders: addFolders)
             case nil: ContentUnavailableView("Choose a section", systemImage: "opticaldisc")
             }
@@ -122,13 +122,20 @@ private struct BrowserView: View {
                 ContentUnavailableView(
                     "This album is hidden or no longer in the library", systemImage: "opticaldisc")
             }
-        case .artist(let name):
-            AlbumGrid(
-                albums: AlbumGroup.artists(albums)
-                    .first { $0.name.lowercased() == name.lowercased() }?.albums ?? [],
-                session: session
-            )
-            .navigationTitle(name)
+        case .artistID(let id): artist { $0.artist?.id == id }
+        case .artist(let name): artist { $0.name.lowercased() == name.lowercased() }
+        }
+    }
+
+    @ViewBuilder private func artist(_ isWanted: (AlbumGroup) -> Bool) -> some View {
+        if let group = session.model.artistGroups.first(where: isWanted) {
+            AlbumGrid(albums: group.albums, session: session) {
+                ArtistHeader(group: group, session: session)
+            }
+            .navigationTitle(group.name)
+        } else {
+            ContentUnavailableView(
+                "This artist is hidden or no longer in the library", systemImage: "opticaldisc")
         }
     }
 }

@@ -57,7 +57,7 @@ struct SearchView: View {
         Button { session.choose(hit) } label: {
             HStack {
                 switch hit {
-                case .artist(let name):
+                case .artist(_, let name):
                     Image(systemName: "music.microphone").frame(width: 36, height: 36)
                     Text(name)
                 case .album(let album):
@@ -76,7 +76,10 @@ struct SearchView: View {
         .buttonStyle(.plain)
         .contextMenu {
             switch hit {
-            case .artist: EmptyView()
+            case .artist(let id, _):
+                if let artist = session.model.artists.first(where: { $0.id == id }) {
+                    ArtistCommands(artist: artist, session: session)
+                }
             case .album(let album): AlbumCommands(album: album, session: session)
             case .track(let track): TrackCommands(tracks: [track], session: session)
             }

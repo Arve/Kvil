@@ -9,6 +9,8 @@ struct CoverView: View {
     let artist: String
     let size: CoverStore.Size
     let model: LibraryModel
+    /// For an artist: round, with initials if there is no cover.
+    var isPortrait = false
     @ViewState private var image: NSImage?
 
     var body: some View {
@@ -25,12 +27,16 @@ struct CoverView: View {
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: 8))
-        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.1)) }
+        .clipShape(shape)
+        .overlay { shape.stroke(.primary.opacity(0.1)) }
         .accessibilityHidden(true)
         .task(id: LoadID(album: album, revision: model.coverRevision[album] ?? 0)) {
             image = await model.cover(album, size)
         }
+    }
+
+    private var shape: AnyShape {
+        isPortrait ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 8))
     }
 
     private struct LoadID: Hashable {
@@ -38,7 +44,21 @@ struct CoverView: View {
         var revision: Int
     }
 
-    private var plain: some View {
+    @ViewBuilder private var plain: some View {
+        if isPortrait { initials } else { plainCover }
+    }
+
+    private var initials: some View {
+        GeometryReader { area in
+            Text(String(title.split(separator: " ").prefix(2).compactMap(\.first)))
+                .font(.system(size: area.size.width * 0.32, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Self.plainColor(title))
+    }
+
+    private var plainCover: some View {
         GeometryReader { area in
             VStack(alignment: .leading, spacing: area.size.width * 0.03) {
                 Text(title).font(.system(size: area.size.width * 0.11, weight: .semibold))
@@ -65,6 +85,12 @@ struct CoverView: View {
 }
 
 extension CoverView {
+    /// An artist, with the cover of one of the albums.
+    init(portrait artist: String, album: Int64, model: LibraryModel) {
+        self.init(
+            album: album, title: artist, artist: "", size: .grid, model: model, isPortrait: true)
+    }
+
     init(_ album: LibraryAlbum, _ size: CoverStore.Size, model: LibraryModel) {
         self.init(
             album: album.id, title: PlaybackText.title(album), artist: PlaybackText.artist(album),

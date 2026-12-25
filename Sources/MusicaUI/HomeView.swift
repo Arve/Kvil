@@ -14,18 +14,18 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 32) {
                     shelf("Recently Played", albums.recentlyPlayed, all: .recentlyPlayed)
                     shelf("Recently Added", albums.recentlyAdded)
-                    shelf("Favorites", albums.favorites, all: .favorites)
+                    shelf("Favorites", albums.favorites, artists: session.model.artistGroups.favorites, all: .favorites)
                 }
                 .padding(.vertical, 20)
             }
         }
     }
 
-    /// `all` is the section with the same albums, if there is one.
+    /// Artists come before albums (UI-030). `all` is the section with the same content, if there is one.
     @ViewBuilder private func shelf(
-        _ title: String, _ albums: [LibraryAlbum], all: BrowserSection? = nil
+        _ title: String, _ albums: [LibraryAlbum], artists: [AlbumGroup] = [], all: BrowserSection? = nil
     ) -> some View {
-        if !albums.isEmpty {
+        if !albums.isEmpty || !artists.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 Group {
                     if let all {
@@ -45,6 +45,9 @@ struct HomeView: View {
                 .padding(.horizontal, 28)
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 20) {
+                        ForEach(artists.prefix(20)) {
+                            ArtistTile(group: $0, session: session).frame(width: 170)
+                        }
                         ForEach(albums.prefix(20)) {
                             AlbumTile(album: $0, session: session).frame(width: 170)
                         }

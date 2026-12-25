@@ -8,6 +8,9 @@ import Observation
 public final class LibraryModel {
     public private(set) var snapshot = LibrarySnapshot()
     public private(set) var albums: [LibraryAlbum] = []
+    private(set) var artists: [LibraryArtist] = []
+    /// The albums by artist.
+    private(set) var artistGroups: [AlbumGroup] = []
     public private(set) var openError: String?
     /// False until the first state arrives, so an empty library is not shown by mistake.
     public private(set) var isLoaded = false
@@ -162,9 +165,11 @@ public final class LibraryModel {
     private func reloadAlbums() async {
         guard let library else { return }
         let filter = filter
-        guard let new = try? await library.albums(filter), filter == self.filter, new != albums
+        guard let new = try? await library.albums(filter), let newArtists = try? await library.artists(),
+            filter == self.filter, new != albums || newArtists != artists
         else { return }
-        albums = new
+        (albums, artists) = (new, newArtists)
+        artistGroups = AlbumGroup.artists(new, newArtists)
     }
 
     /// On network folders, looks for changes when an album is opened, but not too often (LIB-008).
@@ -183,6 +188,10 @@ public final class LibraryModel {
     func recordPlay(_ track: Int64) { change { await $0.recordPlay(track) } }
     func setFavorite(_ album: LibraryAlbum, _ isFavorite: Bool) {
         change { await $0.setFavorite(album.id, isFavorite) }
+    }
+
+    func setFavorite(_ artist: LibraryArtist, _ isFavorite: Bool) {
+        change { await $0.setFavorite(artist: artist.id, isFavorite) }
     }
 
     private func change(_ action: @escaping @Sendable (Library) async -> Void) {

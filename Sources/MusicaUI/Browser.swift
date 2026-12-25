@@ -49,21 +49,46 @@ extension [LibraryAlbum] {
 enum Route: Hashable, Codable {
     /// Optionally with a track to point out.
     case album(Int64, track: Int64? = nil)
+    case artistID(Int64)
+    /// For names that are not an artist, such as "Various Artists", and pages kept by older versions.
     case artist(String)
     /// What plays, and the queue.
     case playing
+
+    static func artist(of album: LibraryAlbum) -> Route? {
+        album.artistID.map { .artistID($0) } ?? album.artist.map { .artist($0) }
+    }
 }
 
 /// Albums under one heading, such as an artist or a genre.
 struct AlbumGroup: Identifiable, Equatable {
     var name: String
     var albums: [LibraryAlbum]
-    var id: String { name }
+    /// Nil for genres, "Various Artists" and "Unknown artist".
+    var artist: LibraryArtist? = nil
+    var id: String { artist.map { "artist:\($0.id)" } ?? name }
 
-    static func artists(_ albums: [LibraryAlbum]) -> [AlbumGroup] {
-        group(albums, unknown: "Unknown artist") {
+    /// By identity where there is one, because two artists can share a name (META-019).
+    static func artists(_ albums: [LibraryAlbum], _ artists: [LibraryArtist] = []) -> [AlbumGroup] {
+        let known = Dictionary(uniqueKeysWithValues: artists.map { ($0.id, $0) })
+        var groups: [Int64: AlbumGroup] = [:]
+        var others: [LibraryAlbum] = []
+        for album in albums {
+            if let artist = album.artistID.flatMap({ known[$0] }) {
+                groups[artist.id, default: AlbumGroup(name: artist.name, albums: [], artist: artist)]
+                    .albums.append(album)
+            } else {
+                others.append(album)
+            }
+        }
+        let rest = group(others, unknown: "Unknown artist") {
             [$0.artist ?? ($0.isCompilation ? "Various Artists" : nil)]
         }
+        let unknown = rest.filter { $0.name == "Unknown artist" }
+        return (groups.values + rest.filter { $0.name != "Unknown artist" }).sorted {
+            let order = $0.name.localizedStandardCompare($1.name)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        } + unknown
     }
 
     /// Albums without a genre get a group of their own, last (UI-024).
@@ -94,6 +119,10 @@ struct AlbumGroup: Identifiable, Equatable {
         }
         return without.albums.isEmpty ? sorted : sorted + [without]
     }
+}
+
+extension [AlbumGroup] {
+    var favorites: [AlbumGroup] { filter { $0.artist?.isFavorite == true } }
 }
 
 /// Where the user is in the window.
@@ -147,6 +176,7 @@ final class Browser {
             switch route {
             case .playing: true
             case .album(let id, _): albums.contains { $0.id == id }
+            case .artistID(let id): albums.contains { $0.artistID == id }
             case .artist(let name):
                 AlbumGroup.artists(albums).contains { $0.name.lowercased() == name.lowercased() }
             }

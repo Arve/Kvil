@@ -32,6 +32,8 @@ public struct LibraryAlbum: Identifiable, Equatable, Sendable {
     public var addedAt: Date? = nil
     /// When the music first came out, if known apart from this release (META-017).
     public var originalDate: String? = nil
+    /// Nil for compilations and unknown artists (META-019).
+    public var artistID: Int64? = nil
 
     /// The year of this release, as tagged.
     public var year: String? { date.flatMap(yearPart) }

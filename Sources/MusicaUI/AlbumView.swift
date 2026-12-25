@@ -92,7 +92,7 @@ struct AlbumView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(PlaybackText.title(album)).font(.title.bold()).lineLimit(3)
                 Button(PlaybackText.artist(album)) {
-                    if let artist = album.artist { session.browser.open(.artist(artist)) }
+                    if let route = Route.artist(of: album) { session.browser.open(route) }
                 }
                 .buttonStyle(.plain).font(.title2).foregroundStyle(.tint)
                 .disabled(album.artist == nil)

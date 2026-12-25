@@ -16,12 +16,6 @@
 
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
 
-## Planned additions
-- [ ] **Artist identity and favorite artists** (META-019 to META-022, UI-019, UI-030, D-063). On a branch of its own, after P6 part A is merged. No rescan needed.
-  - Tables for artists, their spellings and favorite artists, and an artist ID on each album.
-  - Star on an artist's page and in the Artists list; artists above albums in Favorites and first in the Favorites row of Home.
-  - Tests: the "AC/DC" spellings, "ACDC" and "AC-DC" kept apart, an artist whose name changes, the user's choice kept, same-named artists kept apart, versions of one album kept apart, and existing favorites kept.
-
 ## Before the public alpha
 - [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
 - [ ] **Joining and separating artists by hand** (TBD-015). Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
@@ -198,6 +192,14 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Also fixed:** on pages without albums, the playback bar floated in the middle of the window (UI-037, reported by the user).
 - **Decisions:** D-054 to D-062.
 - **Part B, not planned in detail:** the media server for other streamers (WIIM-001, SRV-001).
+
+### Artist identity and favorite artists
+- **Status:** complete (2026-12-25). Checked by the user.
+- **Requirements:** META-019 to META-022, UI-019, UI-030.
+- **Files:** `ArtistIdentity.swift`, `LibraryStore.swift` (database version 6), `AlbumGrouper.swift`, `Search.swift`, `ArtistViews.swift`, and the pages that show artists.
+- **Tests:** `Scripts/test.sh`, 249 pass (12 new). No existing test was changed. They also show that joining artists, undoing that, and separating artists with the same name work without changing the database (TBD-015).
+- **Checked:** the upgrade, on a copy of the user's library: 282 albums, 156 artists, no damage. Pages were checked with window captures.
+- **Decisions:** D-063.
 
 ## Task reporting template
 For each task, record:
