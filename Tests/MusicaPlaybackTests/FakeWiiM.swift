@@ -18,8 +18,11 @@ final class FakeWiiM: WiiMDirectory, Sendable {
     struct State: Sendable {
         var devices = [FoundWiiM(id: FakeWiiM.id, name: "Living Room")]
         var isBlocked = false
+        var search = DeviceSearch.automatic
+        var isRemembered = false
         var isGone = false
         var hasNetwork = true
+        var hasMoved = false
         var status = "stop"
         var mode = 0
         var volume = 25
@@ -34,6 +37,8 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         var skipsUnplayable = false
         var refusesMore = false
         var repeats = false
+        /// The track ends right after the next answer about the status.
+        var endsAfterStatus = false
         var hidesAddress = false
         /// Where to report changes, and how often the device was asked for its status.
         var listeners: [String] = []
@@ -96,9 +101,16 @@ final class FakeWiiM: WiiMDirectory, Sendable {
 
     var devices: [FoundWiiM] { now.devices }
     var isBlocked: Bool { now.isBlocked }
+    var search: DeviceSearch { now.search }
+    func scan() {
+        change { $0.search = .requested }
+        stream.continuation.yield()
+    }
+    func remember() { change { $0.isRemembered = true } }
     func changes() -> AsyncStream<Void> { stream.stream }
     func forget(_ id: String) { list([]) }
     func hasNetwork(from address: String?) -> Bool { now.hasNetwork }
+    func hasMoved(from address: String) -> Bool { now.hasMoved }
     func list(_ devices: [FoundWiiM]) {
         change { $0.devices = devices }
         stream.continuation.yield()
@@ -160,6 +172,12 @@ final class FakeWiiM: WiiMDirectory, Sendable {
                 return "OK"
             }
             if command == "getPlayerStatusEx" { $0.questions += 1 }
+            defer {
+                if command == "getPlayerStatusEx", $0.endsAfterStatus {
+                    $0.endsAfterStatus = false
+                    $0.play($0.index + 1)
+                }
+            }
             if command == "getMetaInfo" {
                 return "{\"metaData\":{\"title\":\"\($0.track?.title ?? "unknow")\",\"artist\":\"Them\"}}"
             }

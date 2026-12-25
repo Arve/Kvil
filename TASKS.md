@@ -21,6 +21,15 @@
 - **Tests:** one added. Tests that expected different spellings to be joined were changed with the requirement, as decided by the user. "Merge with" is not built (TBD-015).
 - **Decisions:** D-065.
 
+### P6 part B, step 1 — Known networks
+- **Status:** complete (2026-12-25). Checked by the user, also when joining another network and coming back.
+- **Requirements:** WIIM-030.
+- **Files:** `KnownNetworks.swift`, `WiiMFinder.swift`, `NetworkOutput.swift`, `WiiMSink.swift`, `Player.swift`, `SettingsView.swift`, `PlaybackBar.swift`.
+- **Tests:** `Scripts/test.sh`, 258 pass (8 new). No existing test was changed.
+- **Fixed after the user's check:** Musica kept a paused WiiM for 23 seconds after the Mac joined another network, and the window froze when an album was played while the share was out of reach (each file was looked up on the main thread).
+- **Also fixed:** a track that ended between two answers from the WiiM was not seen as ended, so a queued album sometimes did not follow (AUD-003). Found because an existing test failed on a busy Mac.
+- **Decisions:** D-066, and D-067 for the next steps.
+
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
 
 ## Before the public alpha
@@ -199,7 +208,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Waiting for the user's answer, explained after the merge:** a script, run by the user, that tries ways of adding tracks to the WiiM's playlist, to remove the gap; and a `Bugs` folder with a template for bug reports with screenshots.
 - **Also fixed:** on pages without albums, the playback bar floated in the middle of the window (UI-037, reported by the user).
 - **Decisions:** D-054 to D-062.
-- **Part B, not planned in detail:** the media server for other streamers (WIIM-001, SRV-001).
+- **Part B:** the media server for other streamers (WIIM-001, SRV-001 to SRV-004), in small branches: known networks, `server-discovery`, `server-browse`, `server-background`.
 
 ### Artist identity and favorite artists
 - **Status:** complete (2026-12-25). Checked by the user.

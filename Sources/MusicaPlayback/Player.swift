@@ -25,6 +25,8 @@ public final class Player {
     public private(set) var networkOutputs: [AudioOutput] = []
     /// macOS does not let Musica look for devices on the network.
     public private(set) var isNetworkBlocked = false
+    /// Whether Musica looks for devices on the network this Mac is on (WIIM-030).
+    public private(set) var deviceSearch = DeviceSearch.automatic
     /// What a WiiM plays that did not come from Musica (WIIM-016).
     public private(set) var otherPlayback: OtherPlayback?
     public private(set) var switchesSampleRate: Bool
@@ -263,6 +265,9 @@ public final class Player {
     /// True while the music comes from a renderer on the network.
     public var isOnNetwork: Bool { outputID?.hasPrefix(WiiMFinder.prefix) == true }
 
+    /// Looks for WiiM devices on a network that Musica does not know (WIIM-030).
+    public func scanForDevices() { network?.scan() }
+
     /// WIIM-013
     public func maximumVolume(of output: String) -> Double {
         defaults.dictionary(forKey: Key.maximumVolumes)?[output] as? Double ?? 1
@@ -345,6 +350,7 @@ public final class Player {
     private func listOutputs() {
         networkOutputs = network?.outputs ?? []
         isNetworkBlocked = network?.isBlocked ?? false
+        deviceSearch = network?.search ?? .automatic
         outputs = devices.outputs() + networkOutputs
     }
 

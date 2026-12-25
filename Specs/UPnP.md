@@ -4,7 +4,8 @@ Refer to section 7 of `../SPECIFICATION.md`.
 
 Key invariants:
 - Implement both UPnP Media Server and Control Point.
-- Discover WiiM devices using Bonjour.
+- Discover WiiM devices using Bonjour, and only on known networks or on request (WIIM-030, D-066).
+- The Media Server is off unless turned on for the network, and answers approved devices only (SRV-002, SRV-003).
 - No simultaneous renderer playback or grouping in the initial scope.
 - Do not transcode.
 - Preserve source format when supported.
@@ -29,7 +30,7 @@ Musica uses WiiM's playlist service to play (D-058), UPnP for pause, seek, stop 
 - Files that cannot be read are left out of the playlist and reported when their turn comes.
 - The playlist service counts tracks from 1. A WiiM Amp Ultra refused an album added to its playlist (`AppendTracksInQueue`, 2026-12-25). The format it wants is not known, so a queued album starts from a new playlist, with a gap. The log now has the reason that the device gives.
 - AAC files can glitch between tracks on a WiiM Amp Ultra, although their gapless information is in the file. FLAC, ALAC, AIFF, WAV and MP3 are gapless. Musica does not convert files, so it cannot repair this.
-- When a WiiM is lost, Musica checks whether this Mac still has the network address it reached the device from. That decides between "stopped responding" and "This Mac lost its network connection" (D-061).
+- When a WiiM is lost, Musica checks whether this Mac still has the network address it reached the device from. That decides between "stopped responding" and "This Mac lost its network connection" (D-061). If the Mac has been on another network for two seconds, the WiiM is let go at once, also while paused.
 - A WiiM Amp Ultra plays 352.8 and 384 kHz, resampled to 192 kHz inside, but not 705.6 or 768 kHz. Musica leaves out files above 384 kHz (D-062).
 - If three tracks in a row do not start, Musica stops.
 - Pausing for so long that the device lets go of the track is not a stop. Play then loads it again at the same place.

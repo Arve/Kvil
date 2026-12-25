@@ -175,7 +175,7 @@ public final class AppSession {
 
     /// UI-015
     func showInFinder(_ paths: [String]) {
-        NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0) })
+        NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0, isDirectory: false) })
     }
 
     /// Opens what was found and remembers the choice (SRCH-002, SRCH-004).

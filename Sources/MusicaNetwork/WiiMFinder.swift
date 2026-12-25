@@ -17,16 +17,25 @@ public protocol WiiMDirectory: Sendable {
     var devices: [FoundWiiM] { get }
     /// macOS does not let Musica use the local network.
     var isBlocked: Bool { get }
-    /// Yields when either of them changes.
+    /// Whether Musica looks for devices here. It does not on an unknown network until `scan`.
+    var search: DeviceSearch { get }
+    /// Looks for devices on the current network, although it is unknown (WIIM-030).
+    func scan()
+    /// The user chose a device, so from now on Musica looks for devices on this network by itself.
+    func remember()
+    /// Yields when any of them changes.
     func changes() -> AsyncStream<Void>
     func open(_ id: String) async throws -> WiiMDevice
     /// Whether this Mac is on a network, and still has the address it reached a device from.
     func hasNetwork(from address: String?) -> Bool
+    /// Whether this Mac is on another network than the one it reached a device from.
+    func hasMoved(from address: String) -> Bool
     /// Hides a device that does not answer, until it is announced again.
     func forget(_ id: String)
 }
 
 /// Finds devices with Bonjour (WIIM-003). Browsing sends nothing to the devices themselves.
+/// On an unknown network it sends nothing at all until the user asks (WIIM-030).
 public final class WiiMFinder: WiiMDirectory {
     public static let service = "_linkplay._tcp"
     public static let prefix = "wiim:"
@@ -35,17 +44,36 @@ public final class WiiMFinder: WiiMDirectory {
         var browser: NWBrowser?
         var found: [String: (name: String, endpoint: NWEndpoint)] = [:]
         var isBlocked = false
+        var permission: SearchPermission
     }
-    private let state = OSAllocatedUnfairLock(uncheckedState: State())
+    private let state: OSAllocatedUnfairLock<State>
     private let stream = AsyncStream.makeStream(
         of: Void.self, bufferingPolicy: .bufferingNewest(1))
     private let queue = DispatchQueue(label: "local.musica.wiim.finder")
 
+    private static let log = Logger(subsystem: "local.musica.app", category: "wiim")
     private let service: String
 
-    public init(service: String = WiiMFinder.service) {
+    private let networks: any NetworkSource
+    private let defaults: OSAllocatedUnfairLock<UserDefaults>
+    static let knownNetworks = "knownNetworks"
+
+    public init(
+        service: String = WiiMFinder.service, networks: any NetworkSource = SystemNetwork(),
+        defaults: UserDefaults = .standard
+    ) {
         self.service = service
-        browse()
+        self.networks = networks
+        self.defaults = OSAllocatedUnfairLock(uncheckedState: defaults)
+        let known = Set(defaults.stringArray(forKey: Self.knownNetworks) ?? [])
+        state = OSAllocatedUnfairLock(
+            uncheckedState: State(permission: SearchPermission(known: known, place: networks.place)))
+        networks.onChange { [weak self] in self?.queue.async { [weak self] in self?.moved() } }
+        // The network may have changed just before the line above.
+        queue.async { [weak self] in
+            self?.moved()
+            self?.browse()
+        }
     }
     deinit { state.withLockUnchecked { $0.browser }?.cancel() }
 
@@ -54,7 +82,39 @@ public final class WiiMFinder: WiiMDirectory {
             .sorted { ($0.name, $0.id) < ($1.name, $1.id) }
     }
     public var isBlocked: Bool { state.withLockUnchecked { $0.isBlocked } }
+    public var search: DeviceSearch { state.withLockUnchecked { $0.permission.search } }
     public func changes() -> AsyncStream<Void> { stream.stream }
+
+    public func scan() {
+        queue.async { [weak self] in
+            guard let self else { return }
+            state.withLockUnchecked { $0.permission.request() }
+            browse()
+            stream.continuation.yield()
+        }
+    }
+
+    public func remember() {
+        let known = state.withLockUnchecked { $0.permission.remember() ? $0.permission.known : nil }
+        guard let known else { return }
+        defaults.withLockUnchecked { $0.set(known.sorted(), forKey: Self.knownNetworks) }
+        stream.continuation.yield()
+    }
+
+    /// On `queue`. Anything found on the network before is forgotten.
+    private func moved() {
+        let place = networks.place
+        let old: NWBrowser?? = state.withLockUnchecked { state in
+            guard state.permission.place != place else { return nil }
+            state.permission.move(to: place)
+            defer { (state.browser, state.found, state.isBlocked) = (nil, [:], false) }
+            return .some(state.browser)
+        }
+        guard let old else { return }
+        old?.cancel()
+        browse()
+        stream.continuation.yield()
+    }
 
     public func open(_ id: String) async throws -> WiiMDevice {
         guard let endpoint = state.withLockUnchecked({ $0.found[id]?.endpoint }) else {
@@ -67,6 +127,8 @@ public final class WiiMFinder: WiiMDirectory {
 
     public func hasNetwork(from address: String?) -> Bool { LocalNetwork.isConnected(from: address) }
 
+    public func hasMoved(from address: String) -> Bool { LocalNetwork.hasMoved(from: address) }
+
     public func forget(_ id: String) {
         state.withLockUnchecked { _ = $0.found.removeValue(forKey: id) }
         stream.continuation.yield()
@@ -74,7 +136,16 @@ public final class WiiMFinder: WiiMDirectory {
         queue.asyncAfter(deadline: .now() + 5) { [weak self] in self?.browse() }
     }
 
+    /// On `queue`.
     private func browse() {
+        let permission = state.withLockUnchecked { $0.permission }
+        let place = switch permission.place {
+        case .none: "no network"
+        case .unidentified: "a network that cannot be recognised"
+        case .networks: "a network with a router"
+        }
+        Self.log.notice("on \(place, privacy: .public), search: \(String(describing: permission.search), privacy: .public)")
+        guard permission.allowsSearch else { return }
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: service, domain: nil), using: .tcp)
         browser.stateUpdateHandler = { [weak self] state in
             switch state {

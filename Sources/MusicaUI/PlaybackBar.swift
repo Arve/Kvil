@@ -234,6 +234,8 @@ struct OutputMenu: View {
             .pickerStyle(.inline)
             if player.isNetworkBlocked {
                 Button("Allow Musica to Find WiiM Devices…") { NetworkPermission.openSettings() }
+            } else if player.deviceSearch == .waiting {
+                Button("Look for WiiM Devices on This Network") { player.scanForDevices() }
             }
             Toggle(
                 "Match Sample Rate to Music",

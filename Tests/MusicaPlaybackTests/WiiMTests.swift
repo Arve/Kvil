@@ -201,6 +201,20 @@ struct WiiMTests {
         #expect(player.state == .playing)
     }
 
+    @Test("AUD-003, WIIM-007: a track that ends between two answers from the device has ended")
+    func endsBetweenAnswers() async throws {
+        let s = try await Living()
+        s.wiim.change { $0.refusesMore = true }
+        #expect(await s.starts(try s.album(1, ["a.flac"])))
+        s.wiim.change { $0.seconds = 49 }
+        #expect(await eventually { s.player.position >= 49 })
+        s.player.addToQueue(try s.album(2, ["a.flac"]))
+        await s.settle()
+        s.wiim.change { $0.endsAfterStatus = true }
+        #expect(await eventually { s.wiim.now.track?.title == "2-0" && s.wiim.now.status == "play" })
+        #expect(s.player.state == .playing)
+    }
+
     @Test("WIIM-011, WIIM-012, WIIM-015: the volume is read from the device and followed")
     func volume() async throws {
         let s = try await Living(selects: false)
@@ -450,5 +464,41 @@ struct WiiMTests {
             s.wiim.list(found)
             return second.outputID == FakeWiiM.id
         })
+    }
+
+    @Test("WIIM-030: on an unknown network the user asks for a search, and choosing a WiiM remembers it")
+    func unknownNetwork() async throws {
+        let s = try await Living(selects: false)
+        let found = s.wiim.devices
+        s.wiim.change { $0.search = .waiting }
+        s.wiim.list([])
+        #expect(await eventually { s.player.deviceSearch == .waiting && s.player.networkOutputs.isEmpty })
+        s.player.scanForDevices()
+        s.wiim.list(found)
+        #expect(await eventually {
+            s.player.deviceSearch == .requested && s.player.networkOutputs.count == 1
+        })
+        #expect(!s.wiim.now.isRemembered)
+        s.player.selectOutput(FakeWiiM.id)
+        #expect(await eventually { s.wiim.now.isRemembered })
+    }
+
+    @Test("WIIM-027: a paused WiiM is let go when this Mac joins another network")
+    func anotherNetwork() async throws {
+        let s = try await Living()
+        #expect(await s.starts(try s.album(1, ["a.flac", "b.flac"])))
+        s.player.togglePlay()
+        #expect(await eventually { s.wiim.now.status == "pause" })
+        // macOS changes addresses for a moment while it joins a network.
+        s.wiim.change { $0.hasMoved = true }
+        await s.settle()
+        s.wiim.change { $0.hasMoved = false }
+        try await Task.sleep(for: .seconds(2))
+        #expect(s.player.state == .paused && s.player.outputID == FakeWiiM.id)
+        // Even if something at the same address still answers.
+        s.wiim.change { $0.hasMoved = true }
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.networkOutputs.isEmpty && s.player.outputID == "a")
+        #expect(s.player.notice == "This Mac lost its network connection. Playback stopped.")
     }
 }

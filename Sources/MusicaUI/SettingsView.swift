@@ -55,8 +55,18 @@ private struct NetworkSettings: View {
                 Text("macOS does not let Musica look for devices on your network.")
                 Button("Open Privacy Settings…") { NetworkPermission.openSettings() }
             }
-        } else if !player.networkOutputs.isEmpty {
+        } else if !player.networkOutputs.isEmpty || player.deviceSearch != .automatic {
             Section("WiiM") {
+                if player.deviceSearch == .waiting {
+                    Text("Musica does not know this network, so it is not looking for devices.")
+                    Button("Look for Devices") { player.scanForDevices() }
+                } else if player.networkOutputs.isEmpty {
+                    Text("No WiiM has been found on this network yet.")
+                }
+                if player.deviceSearch != .automatic {
+                    Text("Once you choose a WiiM here, Musica remembers this network.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 ForEach(player.networkOutputs) { output in
                     let maximum = player.maximumVolume(of: output.id)
                     Stepper(
@@ -69,8 +79,10 @@ private struct NetworkSettings: View {
                         }
                     }
                 }
-                Text("Musica never turns the device up beyond this. Volume normalization does not apply to a WiiM.")
-                    .font(.caption).foregroundStyle(.secondary)
+                if !player.networkOutputs.isEmpty {
+                    Text("Musica never turns the device up beyond this. Volume normalization does not apply to a WiiM.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
