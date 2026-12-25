@@ -82,6 +82,6 @@ When headphones are unplugged, macOS can change the default output before removi
 - `NetworkOutput`: an `OutputSink` with devices, a volume of its own and reports about what else it plays.
 - `WiiMSink`: commands only note what is wanted. One worker compares that with the device and sends one request at a time.
 - `Player` uses the local sink or the network output, depending on the chosen output. Changing between them starts a new run at the same place.
-- A WiiM in use stays listed when Bonjour loses sight of it. It counts as lost when it has not answered for 6 seconds.
+- A WiiM in use stays listed when Bonjour loses sight of it. When it counts as lost is in D-060.
 
 Other subsystem design remains to be documented.

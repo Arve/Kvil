@@ -171,8 +171,14 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   - A short stop between tracks no longer makes Musica start the next one itself.
   - Fixed: connections were often left open after a file had been sent.
   - A log for finding faults (`Specs/UPnP.md`).
-- **Tests:** `Scripts/test.sh`, 227 pass (28 new). No test from before P6 was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
-- **Decisions:** D-054 to D-058.
+- **Second check by the user (2026-12-25), WiiM Amp Ultra:**
+  - B: all formats gapless, except some glitching between AAC tracks. That is in the device (`Specs/UPnP.md`).
+  - C: all five rates up to 192 kHz play. Added on request: `2b High Sample Rates`, 352.8 to 768 kHz.
+  - E, F, G: pass, but slow to respond. F was checked with an analog input; the user's WiiM has no streaming services. Changed since: events from the device (D-059).
+  - H: the user cannot reach the cables. Changed since: quicker loss with its own notice (D-060), to be checked by turning off Wi-Fi on the Mac.
+  - Still to be reported: a queued album, 2b, H, and whether the response is quick enough.
+- **Tests:** `Scripts/test.sh`, 229 pass (30 new). No test from before P6 was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
+- **Decisions:** D-054 to D-060.
 - **Part B, not planned in detail:** the media server for other streamers (WIIM-001, SRV-001).
 
 ## Task reporting template

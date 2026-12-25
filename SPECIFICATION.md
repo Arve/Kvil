@@ -457,7 +457,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-005 | Define import rules for existing `.r128x.log` files. **Resolved: see 9.4 (D-017).** |
 | TBD-006 | Finalise JSON schema and versioning policy. **Resolved: schema 1.0 (D-010).** |
 | TBD-007 | Define reconciliation when sidecar and database disagree. **Resolved (D-011).** |
-| TBD-008 | Establish supported codec/container combinations and WiiM renderer compatibility. **Assumed: all AVFoundation formats. The WiiM Amp Ultra's own list lacks ALAC and AIFF, so it is not used to rule files out (D-056). Verify on hardware, including sample-rate limits and gapless.** |
+| TBD-008 | Establish supported codec/container combinations and WiiM renderer compatibility. **Assumed: all AVFoundation formats. The WiiM Amp Ultra's own list lacks ALAC and AIFF, so it is not used to rule files out (D-056). Verified on a WiiM Amp Ultra: ALAC, FLAC, AIFF, WAV and MP3 are gapless, AAC can glitch between tracks, and FLAC plays up to 192 kHz. Higher rates are being checked.** |
 | TBD-009 | Define threat model and implementation for optional database encryption. **Policy resolved (SEC-006); method and any dependency open.** |
 | TBD-010 | Confirm whether manual vinyl flipping affects playback order or only visual presentation. **Resolved (D-012).** |
 | TBD-011 | How is a file fingerprint computed (content hash, or size and modification time)? **Resolved: audio-data SHA-256 (D-016).** |

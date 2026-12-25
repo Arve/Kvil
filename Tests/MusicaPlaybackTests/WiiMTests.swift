@@ -31,16 +31,18 @@ private final class Living {
     }
 
     static func makePlayer(
-        _ local: FakeSink, _ devices: FakeDevices, _ defaults: UserDefaults, _ wiim: FakeWiiM
+        _ local: FakeSink, _ devices: FakeDevices, _ defaults: UserDefaults, _ wiim: FakeWiiM,
+        poll: Duration = .milliseconds(20)
     ) -> Player {
         Player(
             sink: local, devices: devices, defaults: defaults, settleTime: .milliseconds(50),
             network: WiiMSink(
                 directory: wiim,
                 timing: .init(
-                    poll: .milliseconds(20), idlePoll: .milliseconds(30),
+                    poll: poll, quickPoll: .milliseconds(10),
                     settle: .milliseconds(80), load: .milliseconds(500), slowLoad: .seconds(2),
-                    stop: .milliseconds(150), lost: .milliseconds(200))))
+                    stop: .milliseconds(150), lost: .milliseconds(200),
+                    idleLost: .milliseconds(600))))
     }
 
     /// The files hold recognisable bytes, because a WiiM gets them as they are.
@@ -337,7 +339,36 @@ struct WiiMTests {
         s.wiim.change { $0.isGone = true }
         #expect(await eventually { s.player.state == .stopped })
         #expect(s.player.outputID == "a" && s.player.selectedOutputID == nil)
-        #expect(s.player.notice == "Living Room was disconnected. Playback stopped.")
+        #expect(s.player.notice == "Lost the connection to Living Room. Playback stopped.")
+    }
+
+    @Test("WIIM-007: a change that the device reports shows at once, without asking all the time")
+    func reports() async throws {
+        let s = try await Living(selects: false)
+        let player = Living.makePlayer(s.local, s.devices, s.defaults, s.wiim, poll: .seconds(2))
+        player.selectOutput(FakeWiiM.id)
+        #expect(await eventually { player.volume == 0.25 && !s.wiim.now.listeners.isEmpty })
+        await s.settle()
+        let questions = s.wiim.now.questions
+        s.wiim.change { $0.volume = 40 }
+        let start = ContinuousClock.now
+        await s.wiim.notify()
+        #expect(await eventually { player.volume == 0.4 })
+        #expect(ContinuousClock.now - start < .seconds(1))
+        #expect(s.wiim.now.questions == questions + 1)
+    }
+
+    @Test("WIIM-027: a short loss of the network while nothing plays is not a lost device")
+    func shortLoss() async throws {
+        let s = try await Living()
+        s.wiim.change { $0.isGone = true }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(s.player.outputID == FakeWiiM.id)
+        s.wiim.change { ($0.isGone, $0.volume) = (false, 33) }
+        #expect(await eventually { s.player.volume == 0.33 })
+        s.wiim.change { $0.isGone = true }
+        #expect(await eventually { s.player.outputID == "a" })
+        #expect(s.player.notice == "Lost the connection to Living Room.")
     }
 
     @Test("WIIM-005: changing between a WiiM and this Mac continues at the same place")

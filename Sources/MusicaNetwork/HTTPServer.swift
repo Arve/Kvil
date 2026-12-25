@@ -109,9 +109,6 @@ public final class HTTPServer: Sendable {
         work.asyncAfter(deadline: .now() + 10, execute: late)
         guard let request = try await Self.read(connection) else { return }
         late.cancel()
-        guard ["GET", "HEAD", "POST"].contains(request.method) else {
-            return try await Self.send(HTTPResponse(405), request, connection, work)
-        }
         try await Self.send(await handler(request), request, connection, work)
     }
 

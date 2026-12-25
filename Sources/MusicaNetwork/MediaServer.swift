@@ -14,18 +14,30 @@ public final class MediaServer: Sendable {
     private let fetches: OSAllocatedUnfairLock<[String: Int]>
     private static let log = Logger(subsystem: "local.musica.app", category: "wiim")
     private let server: HTTPServer
+    private let listener: OSAllocatedUnfairLock<(path: String, onEvent: @Sendable () -> Void)?>
 
     public init() {
         let items = OSAllocatedUnfairLock<[String: Item]>(initialState: [:])
         self.items = items
         let fetches = OSAllocatedUnfairLock<[String: Int]>(initialState: [:])
         self.fetches = fetches
+        let listener = OSAllocatedUnfairLock<(path: String, onEvent: @Sendable () -> Void)?>(
+            uncheckedState: nil)
+        self.listener = listener
         server = HTTPServer { request in
+            if request.method == "NOTIFY" {
+                guard let current = listener.withLockUnchecked({ $0 }), current.path == request.path
+                else { return HTTPResponse(412) }
+                current.onEvent()
+                return HTTPResponse()
+            }
+            guard ["GET", "HEAD"].contains(request.method) else { return HTTPResponse(405) }
             let parts = request.path.split(separator: "/")
-            guard parts.count == 2, request.method != "POST",
+            guard parts.count == 2,
                 let item = items.withLock({ $0[String(parts[0])] })
             else {
-                Self.log.notice("fetch of something not lent")
+                let name = parts.last.map(String.init) ?? ""
+                Self.log.notice("fetch of something not lent: \(name.suffix(12), privacy: .public)")
                 return HTTPResponse(404)
             }
             switch item {
@@ -59,10 +71,19 @@ public final class MediaServer: Sendable {
 
     public func stop() {
         items.withLock { $0 = [:] }
+        listener.withLockUnchecked { $0 = nil }
         server.stop()
     }
 
     public func forgetAll() { items.withLock { $0 = [:] } }
+
+    /// Returns the path to which the device can report changes. What they say is not used, only that
+    /// something changed.
+    public func listen(_ onEvent: @escaping @Sendable () -> Void) -> String {
+        let path = "/events/\(UUID().uuidString.lowercased())"
+        listener.withLockUnchecked { $0 = (path, onEvent) }
+        return path
+    }
 
     /// The device is still reading the track.
     public func isFetching(_ token: String) -> Bool { fetches.withLock { $0[token] != nil } }

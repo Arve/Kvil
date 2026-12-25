@@ -3,6 +3,8 @@ import Network
 
 struct HTTPAnswer: Sendable {
     var status: Int
+    /// Names in lower case.
+    var fields: [String: String] = [:]
     var body: Data
     /// This Mac's address as the device sees it.
     var localHost: String?
@@ -80,15 +82,16 @@ struct HTTPClient: Sendable {
         while true {
             if isChunked {
                 if let body = try Self.joined(data) {
-                    return HTTPAnswer(status: status, body: body)
+                    return HTTPAnswer(status: status, fields: head.fields, body: body)
                 }
             } else if let length, data.count >= length {
-                return HTTPAnswer(status: status, body: data.prefix(max(0, length)))
+                return HTTPAnswer(
+                    status: status, fields: head.fields, body: data.prefix(max(0, length)))
             }
             guard data.count < Self.limit else { throw HTTPError.tooLarge }
             guard let more = try await connection.receive() else {
                 if isChunked || length != nil { throw HTTPError.malformed }
-                return HTTPAnswer(status: status, body: data)
+                return HTTPAnswer(status: status, fields: head.fields, body: data)
             }
             data += more
         }

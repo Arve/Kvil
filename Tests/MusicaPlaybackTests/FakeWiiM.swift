@@ -34,6 +34,9 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         var refusesMore = false
         var repeats = false
         var hidesAddress = false
+        /// Where to report changes, and how often the device was asked for its status.
+        var listeners: [String] = []
+        var questions = 0
         /// Everything that changes something, in order.
         var commands: [String] = []
 
@@ -68,6 +71,14 @@ final class FakeWiiM: WiiMDirectory, Sendable {
 
     var now: State { state.withLock { $0 } }
     func change(_ change: @Sendable (inout State) -> Void) { state.withLock(change) }
+
+    /// Tells Musica that something changed.
+    func notify() async {
+        guard let address = now.listeners.first.flatMap(URL.init(string:)) else { return }
+        var request = URLRequest(url: address)
+        request.httpMethod = "NOTIFY"
+        _ = try? await URLSession.shared.data(for: request)
+    }
 
     /// The track ends, and the next one of the playlist follows.
     func finishTrack() { change { $0.play($0.index + 1) } }
@@ -107,7 +118,8 @@ final class FakeWiiM: WiiMDirectory, Sendable {
             return text("""
                 <root xmlns="urn:schemas-upnp-org:device-1-0"><device><serviceList><service>
                 <serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>
-                <controlURL>/upnp/control/rendertransport1</controlURL></service><service>
+                <controlURL>/upnp/control/rendertransport1</controlURL>
+                <eventSubURL>/upnp/event/rendertransport1</eventSubURL></service><service>
                 <serviceType>urn:schemas-wiimu-com:service:PlayQueue:1</serviceType>
                 <controlURL>/upnp/control/PlayQueue1</controlURL></service></serviceList>
                 </device></root>
@@ -115,6 +127,11 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         }
         if let command = request.path.split(separator: "=").last, request.method == "GET" {
             return text(api(String(command), state))
+        }
+        if request.path.hasPrefix("/upnp/event/") {
+            let address = (request.fields["callback"] ?? "").trimmingCharacters(in: ["<", ">"])
+            state.withLock { if !address.isEmpty { $0.listeners.append(address) } }
+            return HTTPResponse(fields: ["SID": "uuid:test"])
         }
         guard request.path.hasPrefix("/upnp/control/"),
             let action = request.fields["soapaction"]?.split(separator: "#").last?.dropLast(),
@@ -140,6 +157,7 @@ final class FakeWiiM: WiiMDirectory, Sendable {
                 $0.commands.append("volume \(volume)")
                 return "OK"
             }
+            if command == "getPlayerStatusEx" { $0.questions += 1 }
             if command == "getMetaInfo" {
                 return "{\"metaData\":{\"title\":\"\($0.track?.title ?? "unknow")\",\"artist\":\"Them\"}}"
             }

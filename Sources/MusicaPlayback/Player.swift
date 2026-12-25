@@ -434,11 +434,12 @@ public final class Player {
 
     /// AUD-014: stop, select the system default and do not resume.
     private func outputLost() {
-        let name = outputName
+        let what =
+            isOnNetwork ? "Lost the connection to \(outputName)." : "\(outputName) was disconnected."
         if state != .stopped {
-            stop("\(name) was disconnected. Playback stopped.")
+            stop(what + " Playback stopped.")
         } else if selectedOutputID != nil {
-            notice = "\(name) was disconnected."
+            notice = what
         }
         selectedOutputID = nil
         defaults.removeObject(forKey: Key.output)

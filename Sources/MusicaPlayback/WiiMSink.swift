@@ -8,9 +8,10 @@ import os
 /// so commands never overtake each other and quick changes are not sent one by one.
 final class WiiMSink: NetworkOutput {
     struct Timing: Sendable {
-        /// Between questions to the device while Musica plays, and otherwise.
+        /// Between questions to the device. It also reports most changes by itself (D-059).
         var poll = Duration.seconds(1)
-        var idlePoll = Duration.seconds(3)
+        /// The least time between questions when the device reports a lot, or an answer is doubtful.
+        var quickPoll = Duration.milliseconds(300)
         /// After a command, the device may still answer with its old state for this long.
         var settle = Duration.milliseconds(1500)
         /// How long a track may take to start.
@@ -20,7 +21,9 @@ final class WiiMSink: NetworkOutput {
         /// Between tracks, the device can say for a moment that it has stopped.
         var stop = Duration.milliseconds(2500)
         /// Without an answer for this long, the device is gone.
-        var lost = Duration.seconds(6)
+        var lost = Duration.seconds(4)
+        /// The same while nothing plays, such as when the Mac wakes and joins the network again.
+        var idleLost = Duration.seconds(30)
     }
 
     /// Any gain would mean altering the music (WIIM-020).
@@ -71,14 +74,15 @@ final class WiiMSink: NetworkOutput {
         self.reports = reports
         self.wake = wake
         let worker = Worker(
-            wish: wish, directory: directory, timing: timing, events: eventsIn, reports: reportsIn)
+            wish: wish, directory: directory, timing: timing, wake: wake, events: eventsIn,
+            reports: reportsIn)
         self.worker = worker
         let wish = wish
         tasks = [
             Task { for await _ in wakes { await worker.step() } },
             Task {
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: timing.poll / 2)
+                    try? await Task.sleep(for: timing.poll / 4)
                     if wish.withLock({ $0.output }) != nil { wake.yield() }
                 }
             },
@@ -178,6 +182,15 @@ private actor Worker {
     private let wish: WiiMSink.Wishes
     private let directory: any WiiMDirectory
     private let timing: WiiMSink.Timing
+    private let wake: AsyncStream<Void>.Continuation
+    /// The device reported a change that has not been looked at.
+    private let hasNews = OSAllocatedUnfairLock(initialState: false)
+    private var subscriptions: [WiiMDevice.Subscription] = []
+    private var subscribedAt: ContinuousClock.Instant?
+    private var isDoubtful = false
+    /// What plays when it is not Musica's, and when the device was asked for its name.
+    private var other: (mode: Int, title: String?, playback: OtherPlayback)?
+    private var otherAt = ContinuousClock.now
     private let events: AsyncStream<SinkEvent>.Continuation
     private let reports: AsyncStream<RendererReport>.Continuation
     private let server = MediaServer()
@@ -227,18 +240,20 @@ private actor Worker {
     private var polledAt: ContinuousClock.Instant?
     private var commandAt = ContinuousClock.now
     private var volumeAt: ContinuousClock.Instant?
-    private var failingSince: ContinuousClock.Instant?
+    /// Time that the Mac sleeps does not count.
+    private var failingSince: SuspendingClock.Instant?
     private var isBusy = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
     init(
         wish: WiiMSink.Wishes, directory: any WiiMDirectory, timing: WiiMSink.Timing,
-        events: AsyncStream<SinkEvent>.Continuation,
+        wake: AsyncStream<Void>.Continuation, events: AsyncStream<SinkEvent>.Continuation,
         reports: AsyncStream<RendererReport>.Continuation
     ) {
         self.wish = wish
         self.directory = directory
         self.timing = timing
+        self.wake = wake
         self.events = events
         self.reports = reports
     }
@@ -261,7 +276,8 @@ private actor Worker {
         } catch {
             let since = failingSince ?? .now
             failingSince = since
-            if ContinuousClock.now - since >= timing.lost { lose() }
+            let limit = wish.withLock { $0.isStopped } ? timing.idleLost : timing.lost
+            if SuspendingClock.now - since >= limit { lose() }
         }
     }
 
@@ -279,6 +295,7 @@ private actor Worker {
             // Reads the device once more (WIIM-011), and stops it only if the music is Musica's.
             if let place = try? await device.place(), isOurs(place) { try? await device.stop() }
             _ = try? await device.status()
+            await device.unsubscribe(subscriptions)
         }
         forgetDevice()
     }
@@ -287,13 +304,37 @@ private actor Worker {
         server.stop()
         (output, device, playing, polledAt, failingSince, volumeAt) = (nil, nil, nil, nil, nil, nil)
         (tokens, playlist) = ([:], nil)
+        (subscriptions, subscribedAt, other, isDoubtful) = ([], nil, nil, false)
         strangers = 0
     }
 
     private func connect() async throws {
-        guard device == nil, let output else { return }
-        port = try await server.start()
-        device = try await directory.open(output)
+        guard let output else { return }
+        if device == nil {
+            port = try await server.start()
+            device = try await directory.open(output)
+        }
+        try await subscribe()
+    }
+
+    /// Without this, changes are only noticed by asking.
+    private func subscribe() async throws {
+        guard let device else { return }
+        if let subscribedAt, ContinuousClock.now - subscribedAt < WiiMDevice.subscriptionTime / 2 {
+            return
+        }
+        // The volume first, so that the user does not have to wait for it.
+        guard polledAt != nil else { return }
+        subscribedAt = .now
+        let old = subscriptions
+        let path = server.listen { [hasNews, wake] in
+            hasNews.withLock { $0 = true }
+            wake.yield()
+        }
+        guard let address = URL(string: "http://\(device.localHost):\(port)\(path)") else { return }
+        subscriptions = await device.subscribe(address)
+        note("subscribed to \(subscriptions.count) services")
+        await device.unsubscribe(old)
     }
 
     /// The directory tells the player, which then treats it like any lost output (WIIM-027).
@@ -466,23 +507,33 @@ private actor Worker {
 
     private func poll() async throws {
         guard let device else { return }
-        let interval = playing == nil ? timing.idlePoll : timing.poll
-        if let polledAt, ContinuousClock.now - polledAt < interval * 0.9 { return }
+        let isUrgent = hasNews.withLock { $0 } || isDoubtful
+        if let polledAt, ContinuousClock.now - polledAt < (isUrgent ? timing.quickPoll : timing.poll) {
+            return
+        }
+        hasNews.withLock { $0 = false }
+        isDoubtful = false
         let status = try await device.status()
-        let place = try await device.place()
+        // While Musica plays nothing there, one question is enough.
+        let place = playing == nil ? nil : try await device.place()
         polledAt = .now
         // A newer wish makes these answers old.
         guard wish.withLock({ [output] in $0.request == nil && $0.output == output }) else { return }
-        var other: OtherPlayback?
-        if playing != nil { try await follow(status, place) }
+        if let place { try await follow(status, place) }
         if playing?.needsReload ?? true, status.state == .playing {
-            let (title, artist) = try await device.nowPlaying()
-            other = OtherPlayback(title: title, artist: artist)
+            let isNew = other?.mode != status.mode || other?.title != status.title
+            if isNew || ContinuousClock.now - otherAt > timing.poll * 5 {
+                let (title, artist) = try await device.nowPlaying()
+                other = (status.mode, status.title, OtherPlayback(title: title, artist: artist))
+                otherAt = .now
+            }
+        } else {
+            other = nil
         }
         if volumeAt.map({ ContinuousClock.now - $0 > timing.settle }) ?? true,
             wish.withLock({ $0.volume == nil })
         {
-            report(status.volume, other)
+            report(status.volume, other?.playback)
         }
     }
 
@@ -509,9 +560,12 @@ private actor Worker {
             return
         case .playing, .paused:
             guard let position, !hasChangedSource(status) else {
-                // Twice, in case the two answers were from before and after a change.
-                strangers += current.hasStarted && isSettled ? 1 : 0
-                if strangers >= 2 { return end(current.run, .takenOver) }
+                guard current.hasStarted, isSettled else { break }
+                // An input is certain. An address is asked for twice, in case the two answers were
+                // from before and after a change.
+                strangers += 1
+                isDoubtful = true
+                if strangers >= 2 || hasChangedSource(status) { return end(current.run, .takenOver) }
                 break
             }
             strangers = 0

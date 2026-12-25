@@ -270,6 +270,7 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-057 — Musica polls the WiiM and uses its own small HTTP layer
 - **Status:** Accepted (2026-12-25)
+- **How often, and the use of events, is superseded by D-059.**
 - **Decision:** Status and position are read once a second while playing and every three seconds otherwise. UPnP events are not used. HTTP is built on Apple's Network framework, for serving files and for requests. The device's certificate is not verified, because it signs its own. Nothing secret is sent.
 - **Rationale:** WIIM-012 asks for polling anyway. The Network framework needs no exception to the app's transport security. No dependency is added (TECH-005).
 - **Requirements:** WIIM-002, WIIM-007, WIIM-012
@@ -280,3 +281,14 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** With one track at a time, the real device was unreliable at changing tracks, skipped playable ones, and its app showed a new session each time. The user's own mockup plays the same way as decided here, without these faults.
 - **Risk:** The service is not officially documented. Its format follows the mockup and community sources.
 - **Requirements:** WIIM-002, WIIM-007, WIIM-017, AUD-003
+
+## D-059 — The WiiM reports changes, and polling is the safety net
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Musica subscribes to the WiiM's UPnP events and asks for its state as soon as one arrives, at most about three times a second. It also asks once a second, because not every change may be reported. While nothing plays from Musica, that is one small question instead of two. A physical input takes over at once, without a second confirmation.
+- **Rationale:** The user found Musica slow to follow, but does not want the WiiM disturbed by constant questions.
+- **Requirements:** WIIM-007, WIIM-012, WIIM-026
+
+## D-060 — When a WiiM counts as lost
+- **Status:** Accepted (2026-12-25)
+- **Decision:** After 4 seconds without an answer while Musica plays there, each question waiting at most 2 seconds. A notice says that the connection was lost. While nothing plays, Musica waits 30 seconds, not counting sleep, so that waking the Mac does not change the output.
+- **Requirements:** WIIM-027, AUD-014

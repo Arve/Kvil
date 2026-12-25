@@ -51,8 +51,12 @@ public struct WiiMDevice: Sendable {
     private let playlists: URL
     private let api: URL
     private let client: HTTPClient
+    /// For questions, where a late answer is of no use.
+    private let quick: HTTPClient
+    private let events: [URL]
 
     private static let service = "urn:schemas-upnp-org:service:AVTransport:1"
+    private static let volumeService = "urn:schemas-upnp-org:service:RenderingControl:1"
     private static let playlistService = "urn:schemas-wiimu-com:service:PlayQueue:1"
 
     /// Where a device usually has its description, and its API.
@@ -66,23 +70,28 @@ public struct WiiMDevice: Sendable {
     /// Reads where the device wants to be controlled. Changes nothing on it.
     public init(descriptions: [URL], apis: [URL], timeout: Double = 5) async throws {
         client = HTTPClient(timeout: timeout)
-        (transport, playlists, localHost) = try await Self.first(descriptions) { [client] url in
+        quick = HTTPClient(timeout: min(2, timeout))
+        (transport, playlists, events, localHost) = try await Self.first(descriptions) { [client] url in
             let answer = try await client.request(url)
             guard answer.status == 200, let localHost = answer.localHost else {
                 throw WiiMError.notUnderstood
             }
             let services = try Self.xml(answer.body)
                 .nodes(forXPath: "//*[local-name()='service']")
-            func control(_ service: String) throws -> URL {
+            func control(_ service: String, _ key: String = "controlURL") throws -> URL {
                 let path = services.first { Self.value("serviceType", in: $0) == service }
-                    .flatMap { Self.value("controlURL", in: $0) }
+                    .flatMap { Self.value(key, in: $0) }
                 // A description must not send Musica to another machine.
                 guard let path, let control = URL(string: path, relativeTo: url)?.absoluteURL,
                     control.host() == url.host()
                 else { throw WiiMError.notUnderstood }
                 return control
             }
-            return (try control(Self.service), try control(Self.playlistService), localHost)
+            let events = [Self.service, Self.volumeService, Self.playlistService]
+                .compactMap { try? control($0, "eventSubURL") }
+            return (
+                try control(Self.service), try control(Self.playlistService), events, localHost
+            )
         }
         api = try await Self.first(apis) { [client] url in
             _ = try Self.status(try await Self.ask("getPlayerStatusEx", url, client))
@@ -130,16 +139,49 @@ public struct WiiMDevice: Sendable {
     }
 
     public func place() async throws -> Place {
-        let answer = try await tell("GetPositionInfo")
+        let answer = try await tell(
+            transport, Self.service, "GetPositionInfo", [("InstanceID", "0")], quick)
         return Place(
             address: Self.value("TrackURI", in: answer) ?? "",
             seconds: Self.seconds(Self.value("RelTime", in: answer) ?? "") ?? 0)
     }
 
+    // MARK: - Events (UPnP)
+
+    public struct Subscription: Sendable {
+        var url: URL
+        var id: String
+    }
+    /// How long the device keeps reporting without hearing from Musica again.
+    public static let subscriptionTime = Duration.seconds(1800)
+
+    /// Asks the device to call an address when something changes. Returns what it agreed to.
+    public func subscribe(_ address: URL) async -> [Subscription] {
+        var agreed: [Subscription] = []
+        for url in events {
+            let answer = try? await client.request(
+                url, method: "SUBSCRIBE",
+                fields: [
+                    "CALLBACK": "<\(address.absoluteString)>", "NT": "upnp:event",
+                    "TIMEOUT": "Second-\(Self.subscriptionTime.components.seconds)",
+                ])
+            if let answer, answer.status == 200, let id = answer.fields["sid"] {
+                agreed.append(Subscription(url: url, id: id))
+            }
+        }
+        return agreed
+    }
+    public func unsubscribe(_ subscriptions: [Subscription]) async {
+        for subscription in subscriptions {
+            _ = try? await quick.request(
+                subscription.url, method: "UNSUBSCRIBE", fields: ["SID": subscription.id])
+        }
+    }
+
     // MARK: - Status and volume (WiiM API)
 
     public func status() async throws -> Status {
-        try Self.status(try await Self.ask("getPlayerStatusEx", api, client))
+        try Self.status(try await Self.ask("getPlayerStatusEx", api, quick))
     }
 
     /// 0 to 100
@@ -149,7 +191,7 @@ public struct WiiMDevice: Sendable {
 
     /// What is playing, whoever started it.
     public func nowPlaying() async throws -> (title: String?, artist: String?) {
-        let answer = try await Self.ask("getMetaInfo", api, client)
+        let answer = try await Self.ask("getMetaInfo", api, quick)
         guard let object = try? JSONSerialization.jsonObject(with: answer) as? [String: Any],
             let values = object["metaData"] as? [String: Any]
         else { return (nil, nil) }
@@ -201,7 +243,8 @@ public struct WiiMDevice: Sendable {
 
     @discardableResult
     private func tell(
-        _ control: URL, _ service: String, _ action: String, _ values: [(String, String)]
+        _ control: URL, _ service: String, _ action: String, _ values: [(String, String)],
+        _ client: HTTPClient? = nil
     ) async throws -> XMLNode {
         let arguments = values
             .map { "<\($0)>\(Self.escaped($1))</\($0)>" }.joined()
@@ -211,7 +254,7 @@ public struct WiiMDevice: Sendable {
             s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>\
             <u:\(action) xmlns:u="\(service)">\(arguments)</u:\(action)></s:Body></s:Envelope>
             """
-        let answer = try await client.request(
+        let answer = try await (client ?? self.client).request(
             control, method: "POST",
             fields: [
                 "Content-Type": "text/xml; charset=\"utf-8\"",
