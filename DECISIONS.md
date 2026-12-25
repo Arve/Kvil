@@ -372,7 +372,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-25)
 - **Decision:** The playback position is drawn by an AppKit view (`PositionControl`) that moves its own layers, without any layout. The same goes for anything else that changes several times a second. It draws nothing while the window is hidden.
 - **Rationale:** The user saw over 40 % processor use while playing on a WiiM. Every step of the position, four times a second, made SwiftUI lay out the whole window again. Measured off screen on an M1, with a simulated WiiM: 15 to 22 % before, also while paused, and 0.1 to 1.7 % after. The connection to the WiiM takes 1 to 3 %. On the real WiiM, measured once with the user's permission: 10 to 28 % before, 1 to 3 % after, on every page. A SwiftUI view of its own for the position was tried first and did not help, because AppKit still went through the layout of the whole window.
-- **Consequences:** Dragging, the keyboard and VoiceOver are handled by the AppKit view. A test checks that moving causes no layout.
+- **Consequences:** Dragging, the keyboard and VoiceOver are handled by the AppKit view. A test checks that moving causes no layout. Baseline for PERF-004, on an M1 while playing: up to 2 % of a core on Home, Albums, an album page and the full window with a cover, 8 to 9 % with the turning record, and under 1 % when paused.
 - **Requirements:** PLAY-001, PLAY-007, UI-027, UI-028
 
 ## D-074 — Waiting at the end of a side

@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.29.0  
+**Version:** 0.30.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -550,6 +550,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | PERF-001 | MUST handle 8 TB with equal track counts of 24/192 ALAC and 128 kbps MP3 (roughly 100,000 tracks). |
 | PERF-002 | Scanning and library size MUST NOT block or lag the UI, or delay playback at startup. Scans run in the background and resume after interruption. |
 | PERF-003 | SSD writes MUST be limited: no decoded-audio cache on disk, batched database writes, no rewriting unchanged files. |
+| PERF-004 | A performance regression is a blocking bug: work that makes Musica slower or heavier MUST NOT be merged until it is fixed. The processor use measured in D-073 is the first baseline. |
 
 **Out of scope now:** import from Apple Music or other apps. A future Apple Music network source MUST stay separate from local albums, neither merged nor de-duplicated.
 

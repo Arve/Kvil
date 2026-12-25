@@ -22,6 +22,7 @@ You are working on Musica, a local-first macOS music player.
 - Preserve module boundaries.
 - Add tests for implemented requirements.
 - Do not change, delete or disable existing tests without approval.
+- Every performance regression is a blocking bug (PERF-004). Fix it before the task counts as complete and before merging.
 - Do not automate tests against real hardware (WiiM devices, physical audio outputs). Give the human test steps and ask for the results (TEST-001, TEST-002).
 - Update `TASKS.md` when work is completed.
 - Update documentation when implementation changes affect documented behaviour.
