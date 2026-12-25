@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.18.0  
+**Version:** 0.18.1  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -471,7 +471,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-013 | The mockup for UI-027 shows a repeat control, but QUE-002 forbids repeat. **Resolved: not intended. There is no repeat (D-046).** |
 | TBD-014 | Should 705.6 and 768 kHz be supported, at least for local outputs? A WiiM Amp Ultra does not play them. Until decided they are refused (AUD-017). |
 | TBD-015 | How does the user join two artists, such as "FooBar" and "Foo Bar", undo that, and separate two artists with the same name? To be designed as a later addition to the interface. The database allows it from the start (META-021). |
-| TBD-016 | Details of WIIM-029: how long Musica waits for the network, what it shows for the position meanwhile, and what it does if the renderer has stopped, moved on or been taken over when the network returns. A renderer can only play what it has already fetched. |
+| TBD-016 | Details of WIIM-029. **Resolved (D-064): when the network is back, Musica picks up where it left off if the renderer is still playing the same playlist. If it has another input, is not playing or has another queue, Musica stops.** Still open: how long Musica waits for the network, and what it shows for the position meanwhile. |
 
 ## 16. Agent implementation rules
 

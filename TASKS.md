@@ -21,10 +21,10 @@ Do not begin a phase merely because it appears here. Confirm scope and dependenc
   - Tables for artists, their spellings and favorite artists, and an artist ID on each album.
   - Star on an artist's page and in the Artists list; artists above albums in Favorites and first in the Favorites row of Home.
   - Tests: the "AC/DC" spellings, "ACDC" and "AC-DC" kept apart, an artist whose name changes, the user's choice kept, same-named artists kept apart, versions of one album kept apart, and existing favorites kept.
-- [ ] **Joining and separating artists by hand** (TBD-015). Needs a design first, then an extension of the interface.
 
 ## Before the public alpha
-- [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. Needs the user's test on the real device.
+- [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
+- [ ] **Joining and separating artists by hand** (TBD-015). Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
 
 ## Checks for later
 Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9 at the latest.
@@ -167,7 +167,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   3. Turn it on in the app, for the whole library. Result (2026-12-23): 267 new files in 95 seconds. Names, sizes and dates of all other files are unchanged, and so are the contents of the logs. A restart writes nothing.
 
 ### P6 part A — Play to a WiiM
-- **Status:** built (2026-12-25). Waiting for the user's checks on the real device.
+- **Status:** complete (2026-12-25), except for the gap before a queued album.
 - **Requirements:** WIIM-002, WIIM-003, WIIM-005 to WIIM-017, WIIM-020 to WIIM-028, AUD-017, KEY-002, KEY-004.
 - **Steps:**
   - [x] `Scripts/wiim-check.py`, which only reads. Tested against a fake device, not a real one.
@@ -175,7 +175,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   - [x] `MusicaNetwork` module: discovery, serving the original files, control.
   - [x] WiiM output in `MusicaPlayback`, and choosing it in the player.
   - [x] Output menu, volume, maximum volume and what the WiiM is playing.
-  - [ ] The user's checks: `/Volumes/Music/Musica-tests/README.txt`, section 10. Gapless ALAC is the main risk.
+  - [x] The user's checks: `/Volumes/Music/Musica-tests/README.txt`, section 10.
 - **First check by the user (2026-12-25):** it plays, but changing tracks was unreliable and playable tracks were skipped. Changed since:
   - Whole playlists instead of single tracks (D-058).
   - A short stop between tracks no longer makes Musica start the next one itself.
@@ -193,9 +193,8 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   - A queued album follows, but with a gap of about 4 seconds. The WiiM refused to add it to its playlist. Changed since: about 2.5 seconds less. The WiiM gives the reason as error 501, "AddTracksInQueue error". When Musica had to send a new playlist anyway, with both albums in it, the WiiM went from one album to the next by itself. **Open:** find the format the WiiM accepts, so that albums join without a gap (`Specs/UPnP.md`).
 - **Tests:** `Scripts/test.sh`, 237 pass (38 new). No test from before P6 was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
 - **Also added:** the Now Playing page with the queue (UI-038, requested by the user). The view that fills the window is now called Full Window Player. Checked by the user: works.
-- **Before merging part A, from the user:** how long the gap is when an album plays into a queued one on the WiiM (about 1.5 seconds expected), and a yes to merging. A longer gap does not hold up the merge.
-- **After merging:** artist identity and favorite artists (Planned additions), then a plan for part B.
-- **Waiting for the user's answer:** a script, run by the user, that tries ways of adding tracks to the WiiM's playlist, to remove the gap; and a `Bugs` folder with a template for bug reports with screenshots.
+- **Last check by the user (2026-12-25):** a queued album follows on the WiiM, and works very well.
+- **Waiting for the user's answer, explained after the merge:** a script, run by the user, that tries ways of adding tracks to the WiiM's playlist, to remove the gap; and a `Bugs` folder with a template for bug reports with screenshots.
 - **Also fixed:** on pages without albums, the playback bar floated in the middle of the window (UI-037, reported by the user).
 - **Decisions:** D-054 to D-062.
 - **Part B, not planned in detail:** the media server for other streamers (WIIM-001, SRV-001).
