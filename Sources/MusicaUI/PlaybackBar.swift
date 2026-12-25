@@ -20,10 +20,10 @@ struct PlaybackBar: View {
                     nowPlaying
                     OutputMenu(player: player).labelStyle(.iconOnly)
                     VolumeSlider(player: player).frame(width: 110)
-                    Button("Now Playing", systemImage: "arrow.up.left.and.arrow.down.right") {
+                    Button("Full Window Player", systemImage: "arrow.up.left.and.arrow.down.right") {
                         session.browser.isNowPlaying = true
                     }
-                    .labelStyle(.iconOnly).help("Show Now Playing")
+                    .labelStyle(.iconOnly).help("Show the full window player")
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 20)
@@ -46,10 +46,10 @@ struct PlaybackBar: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else if let entry = player.queue.current, let track = player.queue.currentTrack {
             HStack(spacing: 10) {
-                Button { session.browser.showAlbum(entry.album.id) } label: {
+                Button { session.browser.showPlaying() } label: {
                     CoverView(entry.album, .grid, model: session.model).frame(width: 42)
                 }
-                .help("Show the album").accessibilityLabel("Show the album")
+                .help("Show Now Playing").accessibilityLabel("Show Now Playing")
                 VStack(alignment: .leading, spacing: 1) {
                     Text(track.title).fontWeight(.semibold).lineLimit(1)
                     Text([track.artist ?? entry.album.artist, entry.album.title]
@@ -299,7 +299,7 @@ public struct PlaybackCommands: Commands {
             .keyboardShortcut("f")
         }
         CommandGroup(before: .toolbar) {
-            Button(session.browser.isNowPlaying ? "Hide Now Playing" : "Show Now Playing") {
+            Button(session.browser.isNowPlaying ? "Hide Full Window Player" : "Show Full Window Player") {
                 session.browser.isNowPlaying.toggle()
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])

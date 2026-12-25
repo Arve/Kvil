@@ -50,6 +50,8 @@ enum Route: Hashable, Codable {
     /// Optionally with a track to point out.
     case album(Int64, track: Int64? = nil)
     case artist(String)
+    /// What plays, and the queue.
+    case playing
 }
 
 /// Albums under one heading, such as an artist or a genre.
@@ -128,7 +130,7 @@ final class Browser {
     var place: Place {
         get {
             Place(
-                section: section, path: path, selectedGroup: selectedGroup,
+                section: section, path: path.filter { $0 != .playing }, selectedGroup: selectedGroup,
                 folders: selectedFolders.isEmpty ? nil : selectedFolders.sorted())
         }
         set {
@@ -143,6 +145,7 @@ final class Browser {
     func closeMissing(_ albums: [LibraryAlbum]) {
         let valid = path.prefix { route in
             switch route {
+            case .playing: true
             case .album(let id, _): albums.contains { $0.id == id }
             case .artist(let name):
                 AlbumGroup.artists(albums).contains { $0.name.lowercased() == name.lowercased() }
@@ -158,6 +161,12 @@ final class Browser {
 
     /// Shows an album from outside the browser, such as from the playback bar.
     func showAlbum(_ id: Int64) { open(.album(id)) }
+
+    /// The page with the playing album and the queue (UI-038). Goes back to it if it is open.
+    func showPlaying() {
+        if let index = path.firstIndex(of: .playing) { path.removeSubrange((index + 1)...) }
+        open(.playing)
+    }
 
     // MARK: Folders
 

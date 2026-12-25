@@ -31,6 +31,19 @@ struct PlaybackQueueTests {
         #expect(queue.upcoming.map(\.album.id) == [2])
     }
 
+    @Test("UI-038: the playing album comes before the queued ones, and an album can be there twice")
+    func entries() {
+        var queue = PlaybackQueue()
+        #expect(queue.entries.isEmpty)
+        queue.play(album(1, count: 1), at: 0)
+        queue.add(album(2, count: 2))
+        queue.add(album(1, count: 2))
+        #expect(queue.entries.map(\.album.id) == [1, 2, 1])
+        #expect(Set(queue.entries.map(\.id)).count == 3)
+        queue.next()
+        #expect(queue.entries.map(\.album.id) == [2, 1])
+    }
+
     @Test("PLAY-001: next runs through the album, then the queue, then ends")
     func next() {
         var queue = PlaybackQueue()

@@ -70,6 +70,20 @@ struct BrowserTests {
         #expect(browser.path.isEmpty)
     }
 
+    @Test("UI-038: the page of what plays opens once, and is not restored at the next launch")
+    func playingPage() {
+        let browser = Browser()
+        browser.showPlaying()
+        browser.showAlbum(3)
+        #expect(browser.path == [.playing, .album(3)])
+        #expect(browser.place.path == [.album(3)])
+        browser.isNowPlaying = true
+        browser.showPlaying()
+        #expect(browser.path == [.playing] && !browser.isNowPlaying)
+        browser.closeMissing([])
+        #expect(browser.path == [.playing])
+    }
+
     @Test("AUD-012: the display is kept awake only while asked")
     func sleep() {
         let guardian = SleepGuard()

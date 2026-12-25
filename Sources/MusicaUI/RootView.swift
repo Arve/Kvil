@@ -114,6 +114,7 @@ private struct BrowserView: View {
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
+        case .playing: PlayingView(session: session)
         case .album(let id, let track):
             if let album = albums.first(where: { $0.id == id }) {
                 AlbumView(album: album, session: session, highlighted: track).id(route)

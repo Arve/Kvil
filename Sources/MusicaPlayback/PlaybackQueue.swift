@@ -64,6 +64,9 @@ public struct PlaybackQueue: Equatable, Sendable {
 
     public init() {}
 
+    /// The playing album, then the ones after it.
+    public var entries: [Entry] { [current].compactMap { $0 } + upcoming }
+
     public var currentTrack: PlayableTrack? { current?.album.tracks[trackIndex] }
 
     /// Replaces the current album. Queued albums stay (PLAY-002).
