@@ -13,6 +13,9 @@
 - [ ] P7 — Local recommendations.
 - [x] P8 — Metal vinyl rendering, including depth maps from groove data. (Reviewed again before the public alpha.)
 - [ ] P9 — Hardening, privacy/security and packaging.
+- [ ] P10 — Menu bar icon with what is playing. Discuss with the user first (TBD-018).
+- [ ] P11 — Widget for the sidebar (Notification Center) and the desktop. Discuss with the user first (TBD-019).
+- [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
 
 ### Only the user joins artists
 - **Status:** complete (2026-12-25)
