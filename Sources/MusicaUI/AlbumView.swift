@@ -297,7 +297,7 @@ enum PlaybackText {
             id: album.id, title: title(album), artist: artist(album), isSingle: album.isSingle,
             tracks: LibraryTrack.playbackOrder(tracks, picked: picked).map {
                 PlayableTrack(
-                    id: $0.id, url: URL(fileURLWithPath: $0.path), title: title($0),
+                    id: $0.id, url: URL(fileURLWithPath: $0.path, isDirectory: false), title: title($0),
                     artist: $0.artist, duration: $0.duration)
             },
             loudness: loudness.flatMap { known in

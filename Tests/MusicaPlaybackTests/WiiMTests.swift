@@ -482,4 +482,23 @@ struct WiiMTests {
         s.player.selectOutput(FakeWiiM.id)
         #expect(await eventually { s.wiim.now.isRemembered })
     }
+
+    @Test("WIIM-027: a paused WiiM is let go when this Mac joins another network")
+    func anotherNetwork() async throws {
+        let s = try await Living()
+        #expect(await s.starts(try s.album(1, ["a.flac", "b.flac"])))
+        s.player.togglePlay()
+        #expect(await eventually { s.wiim.now.status == "pause" })
+        // macOS changes addresses for a moment while it joins a network.
+        s.wiim.change { $0.hasMoved = true }
+        await s.settle()
+        s.wiim.change { $0.hasMoved = false }
+        try await Task.sleep(for: .seconds(2))
+        #expect(s.player.state == .paused && s.player.outputID == FakeWiiM.id)
+        // Even if something at the same address still answers.
+        s.wiim.change { $0.hasMoved = true }
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.networkOutputs.isEmpty && s.player.outputID == "a")
+        #expect(s.player.notice == "This Mac lost its network connection. Playback stopped.")
+    }
 }

@@ -22,10 +22,11 @@
 - **Decisions:** D-065.
 
 ### P6 part B, step 1 — Known networks
-- **Status:** built, waiting for the user's check on the real network
+- **Status:** built. Checks 1 to 3 passed (2026-12-25). Joining another network is to be checked again after a fix.
 - **Requirements:** WIIM-030.
 - **Files:** `KnownNetworks.swift`, `WiiMFinder.swift`, `NetworkOutput.swift`, `WiiMSink.swift`, `Player.swift`, `SettingsView.swift`, `PlaybackBar.swift`.
-- **Tests:** `Scripts/test.sh`, 255 pass (6 new). No existing test was changed.
+- **Tests:** `Scripts/test.sh`, 258 pass (8 new). No existing test was changed.
+- **Fixed after the user's check:** Musica kept a paused WiiM for 23 seconds after the Mac joined another network, and the window froze when an album was played while the share was out of reach (each file was looked up on the main thread).
 - **Also fixed:** a track that ended between two answers from the WiiM was not seen as ended, so a queued album sometimes did not follow (AUD-003). Found because an existing test failed on a busy Mac.
 - **Decisions:** D-066, and D-067 for the next steps.
 

@@ -24,6 +24,9 @@ final class WiiMSink: NetworkOutput {
         var lost = Duration.seconds(4)
         /// The same while nothing plays, such as when the Mac wakes and joins the network again.
         var idleLost = Duration.seconds(30)
+        /// After this Mac has been on another network for this long, the device is gone. Shorter
+        /// changes happen while macOS joins a network.
+        var moved = Duration.seconds(2)
     }
 
     /// Any gain would mean altering the music (WIIM-020).
@@ -56,6 +59,8 @@ final class WiiMSink: NetworkOutput {
         var covers: (@Sendable (Int64) async -> Data?)?
         var clock: SinkClock?
         var hasLostNetwork = false
+        /// This Mac's address on the network of the device in use.
+        var localHost: String?
     }
     fileprivate typealias Wishes = OSAllocatedUnfairLock<Wish>
 
@@ -82,8 +87,22 @@ final class WiiMSink: NetworkOutput {
         tasks = [
             Task { for await _ in wakes { await worker.step() } },
             Task {
+                var movedSince: SuspendingClock.Instant?
                 while !Task.isCancelled {
                     try? await Task.sleep(for: timing.poll / 4)
+                    // Not left to the worker, which may be waiting for an answer that never comes.
+                    let (id, host) = wish.withLock { ($0.output, $0.localHost) }
+                    if let id, let host, directory.hasMoved(from: host) {
+                        let since = movedSince ?? .now
+                        movedSince = since
+                        if SuspendingClock.now - since >= timing.moved {
+                            movedSince = nil
+                            wish.withLock { $0.lose(id, hasNetwork: false) }
+                            directory.forget(id)
+                        }
+                    } else {
+                        movedSince = nil
+                    }
                     if wish.withLock({ $0.output }) != nil { wake.yield() }
                 }
             },
@@ -124,6 +143,7 @@ final class WiiMSink: NetworkOutput {
             guard $0.output != id else { return }
             $0.inUse = found.map { AudioOutput(id: $0.id, name: $0.name) }
             $0.output = id
+            $0.localHost = nil
             $0.volume = nil
         }
     }
@@ -172,6 +192,15 @@ final class WiiMSink: NetworkOutput {
 }
 
 extension WiiMSink.Wish {
+    fileprivate mutating func lose(_ id: String, hasNetwork: Bool) {
+        guard output == id else { return }
+        hasLostNetwork = !hasNetwork
+        output = nil
+        localHost = nil
+        request = nil
+        clock = nil
+    }
+
     fileprivate mutating func begin(_ run: Int, _ items: [SinkItem], _ request: WiiMSink.Request) {
         self.run = run
         self.items = earlier + items
@@ -296,7 +325,7 @@ private actor Worker {
     }
 
     private func leave() async {
-        if let device {
+        if let device, !directory.hasMoved(from: device.localHost) {
             // Reads the device once more (WIIM-011), and stops it only if the music is Musica's.
             if let place = try? await device.place(), isOurs(place) { try? await device.stop() }
             _ = try? await device.status()
@@ -317,7 +346,9 @@ private actor Worker {
         guard let output else { return }
         if device == nil {
             port = try await server.start()
-            device = try await directory.open(output)
+            let device = try await directory.open(output)
+            self.device = device
+            wish.withLock { if $0.output == output { $0.localHost = device.localHost } }
         }
         try await subscribe()
     }
@@ -348,13 +379,7 @@ private actor Worker {
         let hasNetwork = directory.hasNetwork(from: device?.localHost)
         note(hasNetwork ? "lost: no answer" : "lost: this Mac has no network")
         forgetDevice()
-        wish.withLock {
-            guard $0.output == lost else { return }
-            $0.hasLostNetwork = !hasNetwork
-            $0.output = nil
-            $0.request = nil
-            $0.clock = nil
-        }
+        wish.withLock { $0.lose(lost, hasNetwork: hasNetwork) }
         directory.forget(lost)
     }
 

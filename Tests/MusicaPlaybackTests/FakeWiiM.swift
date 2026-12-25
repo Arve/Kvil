@@ -22,6 +22,7 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         var isRemembered = false
         var isGone = false
         var hasNetwork = true
+        var hasMoved = false
         var status = "stop"
         var mode = 0
         var volume = 25
@@ -109,6 +110,7 @@ final class FakeWiiM: WiiMDirectory, Sendable {
     func changes() -> AsyncStream<Void> { stream.stream }
     func forget(_ id: String) { list([]) }
     func hasNetwork(from address: String?) -> Bool { now.hasNetwork }
+    func hasMoved(from address: String) -> Bool { now.hasMoved }
     func list(_ devices: [FoundWiiM]) {
         change { $0.devices = devices }
         stream.continuation.yield()

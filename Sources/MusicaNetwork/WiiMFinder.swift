@@ -28,6 +28,8 @@ public protocol WiiMDirectory: Sendable {
     func open(_ id: String) async throws -> WiiMDevice
     /// Whether this Mac is on a network, and still has the address it reached a device from.
     func hasNetwork(from address: String?) -> Bool
+    /// Whether this Mac is on another network than the one it reached a device from.
+    func hasMoved(from address: String) -> Bool
     /// Hides a device that does not answer, until it is announced again.
     func forget(_ id: String)
 }
@@ -124,6 +126,8 @@ public final class WiiMFinder: WiiMDirectory {
     }
 
     public func hasNetwork(from address: String?) -> Bool { LocalNetwork.isConnected(from: address) }
+
+    public func hasMoved(from address: String) -> Bool { LocalNetwork.hasMoved(from: address) }
 
     public func forget(_ id: String) {
         state.withLockUnchecked { _ = $0.found.removeValue(forKey: id) }

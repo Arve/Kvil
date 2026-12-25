@@ -10,6 +10,12 @@ public enum LocalNetwork {
         return address.map(addresses.contains) ?? !addresses.isEmpty
     }
 
+    /// This Mac is on a network, but no longer has the address it reached a device from.
+    public static func hasMoved(from address: String) -> Bool {
+        let addresses = addresses()
+        return !addresses.isEmpty && !addresses.contains(address)
+    }
+
     /// The IPv4 addresses in use, without this Mac's own loopback, VPN tunnels and the addresses
     /// that macOS makes up when there is no network.
     static func addresses() -> Set<String> {

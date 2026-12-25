@@ -1,7 +1,7 @@
 import AppKit
-import MusicaLibrary
 import Testing
 
+@testable import MusicaLibrary
 @testable import MusicaUI
 
 @MainActor
@@ -49,5 +49,19 @@ struct PlaybackUITests {
         #expect(reds.min()! > 0.2)
         #expect(reds.max()! - reds.min()! < 0.05)
         #expect(bitmap.colorAt(x: 80, y: 80)!.blueComponent < 0.1)
+    }
+
+    @Test("AUD-015: playing an album does not look for its files on the main thread")
+    func filesAreNotLookedUp() {
+        // A folder in place of the file. If the disk were asked, the address would end in a slash.
+        // On a share that is out of reach, that question takes many seconds.
+        let track = LibraryTrack(
+            id: 1, path: "/private/tmp", title: "T", trackNumber: 1,
+            disc: nil, isLossless: true, bitRate: nil, taggingFidelity: .low, fidelityReason: "",
+            isMeasured: false)
+        let album = LibraryAlbum(
+            id: 1, title: "A", artist: nil, isCompilation: false, isInferred: false,
+            isSingle: false, hasNumberClash: false, trackCount: 1, genres: [], isFavorite: false)
+        #expect(PlaybackText.playable(album, [track]).tracks[0].url.hasDirectoryPath == false)
     }
 }
