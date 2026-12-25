@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.28.0  
+**Version:** 0.29.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -476,6 +476,9 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-015 | How does the user join two artists, such as "FooBar" and "Foo Bar", undo that, and separate two artists with the same name? **Partly resolved (D-065): the user chooses "Merge with", which is offered where there are close candidates.** Still open: what counts as close, and how to undo and separate. The database allows it from the start (META-021). |
 | TBD-016 | Details of WIIM-029. **Resolved (D-064): when the network is back, Musica picks up where it left off if the renderer is still playing the same playlist. If it has another input, is not playing or has another queue, Musica stops.** Still open: how long Musica waits for the network, and what it shows for the position meanwhile. |
 | TBD-017 | How does the user say that an album belongs to several artists, so that it appears under each of them? Example: "Pete Namlook & Klaus Schulze & Bill Laswell". Tags cannot express this reliably, so Musica must not split names by itself. Needs an addition to the database, which today has one artist for each album. |
+| TBD-018 | (P10) What does a menu bar icon show about what is playing, and what can be controlled from it? Discussed with the user when P10 starts. |
+| TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
+| TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
 
 ## 16. Agent implementation rules
 
