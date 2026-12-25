@@ -376,7 +376,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** PLAY-001, PLAY-007, UI-027, UI-028
 
 ## D-074 — Waiting at the end of a side
-- **Status:** Accepted (2026-12-25), to be reviewed by the user
+- **Status:** Accepted (2026-12-25), reviewed by the user
 - **Decision:** With "Pause until I turn the record over" on, the output gets only the music up to the end of the side, and the rest when the user turns the record. The setting works whether or not the record is shown, and also between discs, but not between albums. Play, the space bar, media keys and Next turn the record too, because the button is only in the Full Window Player. Turning the setting on while music plays restarts the output at the same place.
 - **Rationale:** The surface simply changing, the setting and the button without a label were decided by the user. An output that runs out of music stops exactly between two tracks. Pausing it there would be too late on a WiiM, which moves on by itself.
 - **Consequences:** On a WiiM it takes a few seconds before Musica knows that the side has ended. Someone who goes back to the side before with the WiiM's own controls hears both sides without a pause.

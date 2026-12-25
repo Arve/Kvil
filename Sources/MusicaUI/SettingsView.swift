@@ -78,16 +78,7 @@ private struct NetworkSettings: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(player.networkOutputs) { output in
-                    let maximum = player.maximumVolume(of: output.id)
-                    Stepper(
-                        value: Binding { maximum } set: {
-                            player.setMaximumVolume($0, of: output.id)
-                        }, in: 0.05...1, step: 0.05
-                    ) {
-                        LabeledContent(output.name) {
-                            Text("Maximum volume \(Int((maximum * 100).rounded())) %")
-                        }
-                    }
+                    MaximumVolumePicker(player: player, output: output)
                 }
                 if !player.networkOutputs.isEmpty {
                     Text("Musica never turns the device up beyond this. Volume normalization does not apply to a WiiM.")
@@ -96,6 +87,31 @@ private struct NetworkSettings: View {
                 }
             }
         }
+    }
+}
+
+/// WIIM-013
+struct MaximumVolumePicker: View {
+    let player: Player
+    let output: AudioOutput
+
+    var body: some View {
+        let maximum = Self.percent(player.maximumVolume(of: output.id))
+        Picker(
+            "Maximum volume of \(output.name)",
+            selection: Binding { maximum } set: {
+                player.setMaximumVolume(Double($0) / 100, of: output.id)
+            }
+        ) {
+            ForEach(Self.choices(with: maximum), id: \.self) { Text("\($0) %").tag($0) }
+        }
+    }
+
+    static func percent(_ volume: Double) -> Int { Int((volume * 100).rounded()) }
+
+    /// A limit from before the choices were fixed stays until the user picks another.
+    static func choices(with current: Int) -> [Int] {
+        Set([100, 80, 60, 50, 40, 30, 20, 10] + [current]).sorted(by: >)
     }
 }
 

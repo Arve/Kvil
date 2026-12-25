@@ -29,7 +29,7 @@ The specification is a draft. Items marked `TBD` must not be guessed by an imple
 - `TASKS.md`: current implementation status.
 - `Specs/`: subsystem details.
 - `Schemas/`: machine-readable data contracts.
-- `Sources/`, `Resources/`: application code and bundle metadata.
+- `Sources/`, `Resources/`: application code and bundle metadata. `Resources/turn-record.svg` is the picture on the button that turns the record over; the app uses the file as it is, in one colour.
 - `Scripts/`: build, signing and test scripts, and toolchain setup.
 - `Tests/`: test fixtures and testing rules.
 - `ThirdParty/`: approved vendored source.

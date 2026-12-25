@@ -33,6 +33,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/Musica"
 cp "$root/Resources/Info.plist" "$app/Contents/Info.plist"
+cp "$root"/Resources/*.svg "$app/Contents/Resources/"
 iconutil --convert icns --output "$app/Contents/Resources/AppIcon.icns" \
     "$root/Resources/AppIcon.iconset"
 

@@ -54,7 +54,8 @@ Do not begin a phase merely because it appears here. Confirm scope and dependenc
 - [ ] **`vinyl-sides`** (VIN-010): built (2026-12-25), waits for the user's review.
   - [x] The surface changes with the side, at the same angle and speed.
   - [x] A setting, off by default, to wait at the end of a side, and a button that turns the record (D-074). 9 new tests, none changed.
-  - [ ] The user's review, also on the real WiiM.
+  - [x] The user's review: works as expected. The picture is a little fainter, and lies in `Resources/turn-record.svg` for a designer.
+  - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
 ## Paused: P6 part B, the media server
 Paused by the user on 2026-12-25. Until step 3 is done, Musica looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.

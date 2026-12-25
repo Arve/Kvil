@@ -31,6 +31,22 @@ struct RecordTests {
         #expect(RecordView.sideEnds(album([5])).isEmpty)
     }
 
+    @Test("VIN-010: the picture for turning the record can be read, in any colour")
+    func turnPicture() throws {
+        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let image = try #require(TurnSymbol.load(root.appending(path: "Resources/turn-record.svg")))
+        #expect(image.isTemplate && image.size.width == image.size.height)
+        #expect(TurnSymbol.load(nil) == nil)
+    }
+
+    @Test("WIIM-013: fixed choices for the maximum volume, and an older limit is kept")
+    func maximumVolume() {
+        #expect(MaximumVolumePicker.choices(with: 100) == [100, 80, 60, 50, 40, 30, 20, 10])
+        #expect(MaximumVolumePicker.choices(with: 85) == [100, 85, 80, 60, 50, 40, 30, 20, 10])
+        #expect(MaximumVolumePicker.percent(0.29) == 29)
+    }
+
     @Test("VIN-012: the light is where the user points")
     func light() {
         let size = CGSize(width: 200, height: 200)
