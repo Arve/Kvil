@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.13.0  
+**Version:** 0.14.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -206,6 +206,11 @@ Initial explicit targets: WiiM Ultra and WiiM Amp Ultra.
 | WIIM-021 | R128 and ReplayGain information SHOULD be retained for possible future renderer support. |
 | WIIM-022 | The application MUST NOT assume WiiM currently supports custom R128 or ReplayGain metadata. |
 | WIIM-023 | Future renderer-side normalization support MUST be capability-based. |
+| WIIM-024 | A track in a format the renderer does not support MUST be skipped with an in-app notice. |
+| WIIM-025 | The maximum volume of a device MUST be 100% until the user changes it. If the volume is above the maximum when Musica starts playing, Musica MUST lower it first. Later changes made outside Musica MUST be left alone. |
+| WIIM-026 | If another source takes over the renderer, Musica MUST stop, show what is playing, and not take the renderer back. |
+| WIIM-027 | A renderer that disappears MUST be treated like any other lost output (AUD-014). |
+| WIIM-028 | While Musica plays to a WiiM, the Mac MUST NOT go to sleep by itself. The display MAY. Quitting Musica MUST stop the music. |
 
 The original audio stream is sent without application-applied normalization gain. Renderer volume control is separate from digital stream normalization.
 

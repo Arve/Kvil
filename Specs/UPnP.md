@@ -21,5 +21,9 @@ Candidate sources, not yet evaluated or approved as dependencies:
 
 Coverage of the WiiM Ultra and Amp Ultra is unconfirmed. Check it before relying on an endpoint.
 
+Musica uses UPnP to play and the HTTP API for status and volume (D-054).
+
 ## Testing
+`Scripts/wiim-check.py` is run by a human. It only reads, and leaves out private values.
+
 Automated tests use fakes or recorded responses only. A human runs checks on real WiiM devices and reports results (TEST-001, TEST-002).

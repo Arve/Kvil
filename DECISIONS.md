@@ -137,7 +137,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** TEST-001, TEST-002
 
 ## D-032 — WiiM integration uses community-provided APIs
-- **Status:** Accepted (2026-12-23). The choice of API source, and how it divides work with UPnP, is open until P6.
+- **Status:** Accepted (2026-12-23). The division of work with UPnP is settled in D-054.
 - **Decision:** Use community-provided WiiM APIs. UPnP requirements WIIM-001 and WIIM-002 still stand. Libraries need separate approval.
 - **Requirements:** WIIM-017
 
@@ -250,3 +250,13 @@ Record settled product and technical decisions here. Each decision should have a
 - **Decision:** One file per folder, named after it like the logs. Names include the user's corrections. A new library uses the values at once and checks the fingerprints in the full pass. Files that are not understood are never replaced.
 - **Rationale:** A sidecar does not save the full pass, because comparing the fingerprint means reading the whole file, and groove data is only in the database.
 - **Requirements:** NORM-037 to NORM-039, sections 9.2 and 9.3
+
+## D-054 — How Musica controls a WiiM
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Standard UPnP plays the music, with the next track sent ahead for gapless playback. The community-documented WiiM HTTP API gives status and volume. No library is added. If ALAC is not gapless this way, WiiM's own playlist service is the next candidate, after asking the user.
+- **Requirements:** WIIM-002, WIIM-007 to WIIM-012, WIIM-017, AUD-003
+
+## D-055 — WiiM behaviour that the specification left open
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Unsupported formats are skipped, never converted. The maximum volume starts at 100%. Musica gives way when another source takes over. A lost WiiM is a lost output. The Mac stays awake while playing to a WiiM.
+- **Requirements:** WIIM-024 to WIIM-028

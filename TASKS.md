@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 complete. One hardware check is left for later.
+**Status:** P1 to P5 complete. P6 part A in progress. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -155,6 +155,19 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   1. The user looks at `build/sidecar-preview`. Result (2026-12-23): approved.
   2. Write to `/Volumes/Music/Musica-tests` only. Result (2026-12-23): 25 files for 25 folders, no other file changed by Musica, and nothing is rewritten by a new library. Fixed on the way: files were replaced when only the measuring time differed.
   3. Turn it on in the app, for the whole library. Result (2026-12-23): 267 new files in 95 seconds. Names, sizes and dates of all other files are unchanged, and so are the contents of the logs. A restart writes nothing.
+
+### P6 part A — Play to a WiiM
+- **Status:** in progress (approved 2026-12-25). Waiting for the user to run `Scripts/wiim-check.py`.
+- **Requirements:** WIIM-002, WIIM-003, WIIM-005 to WIIM-017, WIIM-020 to WIIM-028, KEY-002, KEY-004.
+- **Steps:**
+  - [x] `Scripts/wiim-check.py`, which only reads. Tested against a fake device, not a real one.
+  - [ ] The user runs it. The answers in `build/wiim-check` become recorded responses for the fake WiiM.
+  - [ ] `MusicaNetwork` module: discovery, serving the original files, control.
+  - [ ] WiiM output in `MusicaPlayback`, and choosing it in the player.
+  - [ ] Output menu, volume, maximum volume and what the WiiM is playing.
+  - [ ] Written checks for the user on the real device. Gapless ALAC is the main risk.
+- **Decisions:** D-054, D-055.
+- **Part B, not planned in detail:** the media server for other streamers (WIIM-001, SRV-001).
 
 ## Task reporting template
 For each task, record:
