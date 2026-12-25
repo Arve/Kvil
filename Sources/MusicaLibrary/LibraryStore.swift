@@ -168,6 +168,12 @@ actor LibraryStore {
         ALTER TABLE albums ADD COLUMN artist_by_user INTEGER NOT NULL DEFAULT 0;
         CREATE INDEX albums_artist ON albums(artist_id);
         """,
+        // Spellings are exact, so that only the user joins artists (D-065). Each artist keeps its
+        // identity under the name it is shown with. Other spellings get artists of their own.
+        """
+        DELETE FROM artist_spellings WHERE NOT by_user;
+        INSERT OR IGNORE INTO artist_spellings (spelling, artist_id) SELECT name, id FROM artists;
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {

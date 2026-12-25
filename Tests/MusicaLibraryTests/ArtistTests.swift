@@ -41,18 +41,19 @@ private struct Shelf {
 }
 
 struct ArtistTests {
-    @Test("META-020: spellings that differ in case, spaces or the slash are one artist, others are not")
+    @Test("META-020: every spelling is an artist of its own until the user joins them")
     func spellings() throws {
         let shelf = try Shelf()
         try shelf.add(
-            "AC/DC", "ac/dc", "AC / DC", "AC/ DC", "AC\u{2215}DC", "AC\u{2044}DC", "AC\u{FF0F}DC",
-            "AC \u{29F8} DC", "AC/DC")
-        #expect(try Set(shelf.artists()).count == 1)
-        #expect(try shelf.names() == ["AC/DC"])
-        try shelf.add("ACDC", "AC-DC", "AC DC", "Bjo\u{308}rk", "Bj\u{F6}rk", "Bjork")
+            "AC/DC", "ac/dc", "AC / DC", "AC\u{2215}DC", "ACDC", "AC DC", "Bjork",
+            "Klaus Schulze", "Klaus Schulze & Rainer Bloss", "Pete Namlook & Klaus Schulze",
+            "Pete Namlook & Klaus Schulze & Bill Laswell")
+        #expect(try Set(shelf.artists()).count == 11)
+        // These look the same, so nobody could tell them apart.
+        try shelf.add("Bjo\u{308}rk", "Bj\u{F6}rk", " AC/DC ")
         let artists = try shelf.artists()
-        #expect(Set(artists).count == 6)
-        #expect(artists[12] == artists[13] && artists[13] != artists[14])
+        #expect(artists[11] == artists[12] && artists[11] != artists[6])
+        #expect(artists[13] == artists[0])
     }
 
     @Test("META-019: compilations and unknown artists have no artist")
@@ -105,7 +106,7 @@ struct ArtistTests {
         try shelf.db.run("DELETE FROM albums")
         try shelf.assign()
         #expect(try shelf.names() == ["Eno"])
-        try shelf.add("ENO")
+        try shelf.add("Eno")
         #expect(try shelf.artists() == [eno])
     }
 
@@ -120,7 +121,7 @@ struct ArtistTests {
         try shelf.db.run(
             "UPDATE artist_spellings SET artist_id = ?, by_user = 1 WHERE artist_id = ?", first, second)
         try shelf.assign()
-        try shelf.add("foo bar")
+        try shelf.add("Foo Bar")
         #expect(try shelf.artists() == [first, first, first, first])
         #expect(try shelf.names() == ["FooBar"] && shelf.favorites() == [first])
         // Changing the main name keeps the decision.
@@ -131,7 +132,7 @@ struct ArtistTests {
         try shelf.db.run("INSERT INTO artists (name) VALUES ('Foo Bar')")
         let new = shelf.db.lastInsertID
         try shelf.db.run(
-            "UPDATE artist_spellings SET artist_id = ? WHERE spelling = 'foo bar'", new)
+            "UPDATE artist_spellings SET artist_id = ? WHERE spelling = 'Foo Bar'", new)
         try shelf.assign()
         #expect(try shelf.artists()[2...] == [new, new])
         #expect(try shelf.artists()[0] != new)
@@ -164,7 +165,7 @@ struct ArtistTests {
     func library() async throws {
         let folder = try TestFolder()
         try folder.album("music/Rites 1998", seed: 10, artist: "AC/DC")
-        try folder.album("music/Rites Remaster", seed: 20, artist: "AC / DC")
+        try folder.album("music/Rites Remaster", seed: 20, artist: "AC/DC")
         let library = try folder.library()
         await library.addRoot(folder.file("music"))
         await library.waitUntilIdle()
@@ -175,7 +176,7 @@ struct ArtistTests {
         await library.setFavorite(artist: artist, true)
         #expect(try await library.artists().map(\.isFavorite) == [true])
         #expect(try await library.albums().allSatisfy { !$0.isFavorite })
-        let found = try await library.search("ac / dc")
+        let found = try await library.search("ac/dc")
         #expect(found.artists == [.artist(artist, name: try await library.artists()[0].name)])
 
         let tracks = try await library.tracks().map(\.id)
@@ -196,7 +197,7 @@ struct ArtistTests {
                 """
                 PRAGMA user_version = 5;
                 INSERT INTO albums (id, title, artist, is_compilation, is_inferred, is_single,
-                    has_number_clash) VALUES (7, 'A', 'Eno', 0, 0, 0, 0), (8, 'B', 'eno', 0, 0, 0, 0);
+                    has_number_clash) VALUES (7, 'A', 'Eno', 0, 0, 0, 0), (8, 'B', 'Eno', 0, 0, 0, 0);
                 INSERT INTO favorites VALUES (8, 1);
                 """)
         }
@@ -205,5 +206,39 @@ struct ArtistTests {
         let db = try Database(path: folder.databaseURL.path)
         #expect(try db.query("SELECT album_id FROM favorites") { $0.int64(0) } == [8])
         #expect(try db.query("SELECT DISTINCT artist_id FROM albums") { $0.int64(0) }.count == 1)
+    }
+
+    @Test("META-020: artists joined by an earlier version are separated, and a favorite is kept")
+    func separated() async throws {
+        let folder = try TestFolder()
+        try FileManager.default.createDirectory(at: folder.file("db"), withIntermediateDirectories: true)
+        do {
+            let old = try Database(path: folder.databaseURL.path)
+            for migration in LibraryStore.migrations[..<6] { try old.script(migration) }
+            try old.script(
+                """
+                PRAGMA user_version = 6;
+                INSERT INTO artists (id, name) VALUES (3, 'AC/DC'), (4, 'Gone');
+                INSERT INTO artist_spellings VALUES ('ac/dc', 3, 0), ('gone', 4, 0);
+                INSERT INTO favorite_artists VALUES (3, 1), (4, 1);
+                INSERT INTO albums (id, title, artist, is_compilation, is_inferred, is_single,
+                    has_number_clash, artist_id) VALUES (1, 'A', 'AC/DC', 0, 0, 0, 0, 3),
+                    (2, 'B', 'AC/DC', 0, 0, 0, 0, 3), (3, 'C', 'AC / DC', 0, 0, 0, 0, 3);
+                """)
+        }
+        let artists = try await LibraryStore(path: folder.databaseURL.path).artists()
+        #expect(artists.map(\.name) == ["AC/DC", "Gone", "AC / DC"])
+        #expect(artists.map(\.isFavorite) == [true, true, false])
+        let db = try Database(path: folder.databaseURL.path)
+        let links = try db.query("SELECT artist_id FROM albums ORDER BY id") { $0.int64(0) }
+        #expect(links == [3, 3, artists[2].id])
+        try db.run("DELETE FROM albums")
+        try db.run(
+            """
+            INSERT INTO albums (title, artist, is_compilation, is_inferred, is_single,
+                has_number_clash) VALUES ('D', 'Gone', 0, 0, 0, 0)
+            """)
+        try LibraryStore.assignArtists(db)
+        #expect(try db.query("SELECT artist_id FROM albums") { $0.int64(0) } == [4])
     }
 }
