@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.14.0  
+**Version:** 0.15.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -168,8 +168,9 @@ An inferred album is named after its folder without the disc marker, or after th
 | AUD-011 | Native macOS fullscreen behaviour MUST be supported. |
 | AUD-012 | Fullscreen Now Playing MUST prevent sleep/screensaver activation while active. Preferences MUST offer an option to turn this off. It is on by default. |
 | AUD-013 | Windowed playback need not prevent sleep/screensaver activation. |
-| AUD-015 | An unreadable track MUST be skipped with an in-app notice. If its folder is unavailable, playback MUST stop with an in-app notice. |
+| AUD-015 | An unreadable track MUST be skipped with an in-app notice. If its folder or the network it is on is unavailable, playback MUST stop with one in-app notice, and tracks MUST NOT be reported as skipped for that reason. |
 | AUD-016 | Application volume MUST start at 100% for an output not used before. |
+| AUD-017 | Files with a sample rate above 384 kHz MUST NOT be indexed or played for now. They MUST be listed with the reason. See TBD-014. |
 
 ### 6.1 Output architecture
 
@@ -209,7 +210,7 @@ Initial explicit targets: WiiM Ultra and WiiM Amp Ultra.
 | WIIM-024 | A track in a format the renderer does not support MUST be skipped with an in-app notice. |
 | WIIM-025 | The maximum volume of a device MUST be 100% until the user changes it. If the volume is above the maximum when Musica starts playing, Musica MUST lower it first. Later changes made outside Musica MUST be left alone. |
 | WIIM-026 | If another source takes over the renderer, Musica MUST stop, show what is playing, and not take the renderer back. |
-| WIIM-027 | A renderer that disappears MUST be treated like any other lost output (AUD-014). |
+| WIIM-027 | A renderer that disappears MUST be treated like any other lost output (AUD-014). The notice MUST tell a renderer that stopped responding from a Mac without a network. |
 | WIIM-028 | While Musica plays to a WiiM, the Mac MUST NOT go to sleep by itself. The display MAY. Quitting Musica MUST stop the music. |
 
 The original audio stream is sent without application-applied normalization gain. Renderer volume control is separate from digital stream normalization.
@@ -457,12 +458,13 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-005 | Define import rules for existing `.r128x.log` files. **Resolved: see 9.4 (D-017).** |
 | TBD-006 | Finalise JSON schema and versioning policy. **Resolved: schema 1.0 (D-010).** |
 | TBD-007 | Define reconciliation when sidecar and database disagree. **Resolved (D-011).** |
-| TBD-008 | Establish supported codec/container combinations and WiiM renderer compatibility. **Assumed: all AVFoundation formats. The WiiM Amp Ultra's own list lacks ALAC and AIFF, so it is not used to rule files out (D-056). Verified on a WiiM Amp Ultra: ALAC, FLAC, AIFF, WAV and MP3 are gapless, AAC can glitch between tracks, and FLAC plays up to 192 kHz. Higher rates are being checked.** |
+| TBD-008 | Establish supported codec/container combinations and WiiM renderer compatibility. **Assumed: all AVFoundation formats. The WiiM Amp Ultra's own list lacks ALAC and AIFF, so it is not used to rule files out (D-056). Verified on a WiiM Amp Ultra: ALAC, FLAC, AIFF, WAV and MP3 are gapless, AAC can glitch between tracks, and it plays up to 384 kHz, resampled to 192 kHz inside the device from 352.8 kHz up. It does not play 705.6 or 768 kHz (TBD-014).** |
 | TBD-009 | Define threat model and implementation for optional database encryption. **Policy resolved (SEC-006); method and any dependency open.** |
 | TBD-010 | Confirm whether manual vinyl flipping affects playback order or only visual presentation. **Resolved (D-012).** |
 | TBD-011 | How is a file fingerprint computed (content hash, or size and modification time)? **Resolved: audio-data SHA-256 (D-016).** |
 | TBD-012 | Do Cmd-Left and Cmd-Right move within the track or between tracks? Do Space and the plain arrows remain? **Resolved: they skip tracks. Space remains; plain arrows do not change the volume (D-046).** |
 | TBD-013 | The mockup for UI-027 shows a repeat control, but QUE-002 forbids repeat. **Resolved: not intended. There is no repeat (D-046).** |
+| TBD-014 | Should 705.6 and 768 kHz be supported, at least for local outputs? A WiiM Amp Ultra does not play them. Until decided they are refused (AUD-017). |
 
 ## 16. Agent implementation rules
 

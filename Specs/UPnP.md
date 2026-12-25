@@ -25,10 +25,12 @@ Musica uses WiiM's playlist service to play (D-058), UPnP for pause, seek, stop 
 
 ## How it behaves
 - The WiiM reports changes, and Musica also asks once a second (D-059). Seeking is in whole seconds.
-- The device changes tracks by itself, within the playlist that Musica gave it. A stop between tracks counts only after 2.5 seconds.
+- The device changes tracks by itself, within the playlist that Musica gave it. A stop between tracks counts only after 2.5 seconds, except after the last track of a playlist that the device let nobody add to.
 - Files that cannot be read are left out of the playlist and reported when their turn comes.
-- The playlist service counts tracks from 1. Adding albums to a playlist (`AppendTracksInQueue`) is not confirmed on a real device.
+- The playlist service counts tracks from 1. A WiiM Amp Ultra refused an album added to its playlist (`AppendTracksInQueue`, 2026-12-25). The format it wants is not known, so a queued album starts from a new playlist, with a gap. The log now has the reason that the device gives.
 - AAC files can glitch between tracks on a WiiM Amp Ultra, although their gapless information is in the file. FLAC, ALAC, AIFF, WAV and MP3 are gapless. Musica does not convert files, so it cannot repair this.
+- When a WiiM is lost, Musica checks whether this Mac still has the network address it reached the device from. That decides between "stopped responding" and "This Mac lost its network connection" (D-061).
+- A WiiM Amp Ultra plays 352.8 and 384 kHz, resampled to 192 kHz inside, but not 705.6 or 768 kHz. Musica leaves out files above 384 kHz (D-062).
 - If three tracks in a row do not start, Musica stops.
 - Pausing for so long that the device lets go of the track is not a stop. Play then loads it again at the same place.
 - If the device repeats the playlist, Musica stops it (QUE-002). Not handled: a WiiM set to repeat one track. Musica does not change the repeat setting of the device.

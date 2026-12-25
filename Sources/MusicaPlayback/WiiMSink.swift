@@ -55,6 +55,7 @@ final class WiiMSink: NetworkOutput {
         var maximum = 100
         var covers: (@Sendable (Int64) async -> Data?)?
         var clock: SinkClock?
+        var hasLostNetwork = false
     }
     fileprivate typealias Wishes = OSAllocatedUnfairLock<Wish>
 
@@ -111,6 +112,7 @@ final class WiiMSink: NetworkOutput {
         }
     }
     var isBlocked: Bool { directory.isBlocked }
+    var hasLostNetwork: Bool { wish.withLock { $0.hasLostNetwork } }
     func changes() -> AsyncStream<Void> { directory.changes() }
 
     func select(_ id: String?) {
@@ -340,9 +342,12 @@ private actor Worker {
     /// The directory tells the player, which then treats it like any lost output (WIIM-027).
     private func lose() {
         guard let lost = output else { return }
+        let hasNetwork = directory.hasNetwork(from: device?.localHost)
+        note(hasNetwork ? "lost: no answer" : "lost: this Mac has no network")
         forgetDevice()
         wish.withLock {
             guard $0.output == lost else { return }
+            $0.hasLostNetwork = !hasNetwork
             $0.output = nil
             $0.request = nil
             $0.clock = nil
@@ -448,13 +453,11 @@ private actor Worker {
         guard var first = items.firstIndex(where: { $0.position == position }) else { return }
         search: while true {
             guard first < items.count else { return end(run, .finished) }
-            switch await Self.check(items[first].track.url) {
-            case .missingFolder(let name): return end(run, .folderUnavailable(name: name))
-            case .unreadable:
-                emit(.skipped(title: items[first].track.title), run)
-                first += 1
-            case .fine: break search
-            }
+            let fault = await fault(items[first].track.url)
+            guard let fault else { break search }
+            if let reason = Self.reason(fault) { return end(run, reason) }
+            emit(.skipped(title: items[first].track.title), run)
+            first += 1
         }
         if isFresh { try await limitVolume(device) }
         server.forgetAll()
@@ -488,7 +491,12 @@ private actor Worker {
     }
 
     /// WIIM-024. Returns false if it gives up, because the fault is hardly in the files.
-    private func refuse(_ item: SinkItem, _ run: Int) -> Bool {
+    private func refuse(_ item: SinkItem, _ run: Int) async -> Bool {
+        // The device cannot fetch what this Mac cannot read.
+        if let reason = await fault(item.track.url).flatMap(Self.reason) {
+            end(run, reason)
+            return false
+        }
         emit(.skipped(title: item.track.title), run)
         refusedInRow += 1
         guard refusedInRow >= 3 else { return true }
@@ -549,7 +557,12 @@ private actor Worker {
             // Taking over at once would break off a change of track that is under way.
             let since = current.stoppedSince ?? .now
             playing?.stoppedSince = since
-            guard current.hasStarted, isSettled, ContinuousClock.now - since >= timing.stop else { break }
+            // After the last track of a playlist that took no more, there is nothing to wait for.
+            let isOver = playlist?.isClosed == true && isAtEnd(current, since)
+                && playlist?.positions.last == current.position
+            guard current.hasStarted, isSettled,
+                isOver || ContinuousClock.now - since >= timing.stop
+            else { break }
             if current.isPaused {
                 playing?.needsReload = true
             } else if isAtEnd(current, since) {
@@ -611,7 +624,7 @@ private actor Worker {
         let limit = isReading ? timing.slowLoad : timing.load
         if ContinuousClock.now - playing.loadedAt > limit {
             note("did not start")
-            if refuse(item, playing.run) { try await advance(playing) }
+            if await refuse(item, playing.run) { try await advance(playing) }
         }
     }
 
@@ -747,7 +760,7 @@ private actor Worker {
         var pictures: [Int64: URL] = [:]
         var tracks: [TrackDescription] = []
         for item in items {
-            guard await Self.check(item.track.url) == .fine else {
+            guard await fault(item.track.url) == nil else {
                 list.unreadable.insert(item.position)
                 continue
             }
@@ -786,22 +799,24 @@ private actor Worker {
             RendererReport(outputID: output, volume: Double(volume) / 100, other: other))
     }
 
-    private enum FileState: Equatable, Sendable { case fine, unreadable, missingFolder(String) }
+    /// Why playback has to stop, or nil if only the track is at fault.
+    private static func reason(_ fault: TrackFault) -> SinkEvent.Kind? {
+        switch fault {
+        case .file: nil
+        case .folder(let name): .folderUnavailable(name: name)
+        case .network: .networkUnavailable
+        }
+    }
 
     private static let files = DispatchQueue(label: "local.musica.wiim.files", qos: .userInitiated)
-    /// AUD-015. Can be slow on a network share.
-    private static func check(_ url: URL) async -> FileState {
-        await withCheckedContinuation { done in
-            files.async {
-                let manager = FileManager.default
-                let folder = url.deletingLastPathComponent()
-                if manager.isReadableFile(atPath: url.path) {
-                    done.resume(returning: .fine)
-                } else if manager.fileExists(atPath: folder.path) {
-                    done.resume(returning: .unreadable)
-                } else {
-                    done.resume(returning: .missingFolder(folder.lastPathComponent))
-                }
+    /// Nil if the file can be read. Can be slow on a network share.
+    private func fault(_ url: URL) async -> TrackFault? {
+        await withCheckedContinuation { [directory] done in
+            Self.files.async {
+                let isFine = FileManager.default.isReadableFile(atPath: url.path)
+                done.resume(
+                    returning: isFine
+                        ? nil : TrackFault(url, hasNetwork: { directory.hasNetwork(from: nil) }))
             }
         }
     }

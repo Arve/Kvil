@@ -20,6 +20,7 @@ final class DecodePipeline {
     enum End: Equatable, Sendable {
         case finished
         case folderUnavailable(name: String)
+        case networkUnavailable
         /// The next track needs another output rate (AUD-009).
         case otherRate(item: Int)
     }
@@ -56,7 +57,7 @@ final class DecodePipeline {
     func firstRate() -> Double? {
         while index < items.count {
             if openCurrent() { return file?.processingFormat.sampleRate }
-            if unavailableFolder != nil { return nil }
+            if fault != nil { return nil }
             skipCurrent()
         }
         return nil
@@ -71,9 +72,7 @@ final class DecodePipeline {
         guard let output else { preconditionFailure("configure(output:) comes first") }
         while index < items.count {
             guard openCurrent(), let file else {
-                if let name = unavailableFolder {
-                    return end(.folderUnavailable(name: name))
-                }
+                if let fault { return end(fault) }
                 skipCurrent()
                 continue
             }
@@ -95,7 +94,7 @@ final class DecodePipeline {
             do {
                 try file.read(into: source)
             } catch {
-                if let name = unavailableFolder { return end(.folderUnavailable(name: name)) }
+                if let fault { return end(fault) }
                 skipCurrent()
                 continue
             }
@@ -137,10 +136,13 @@ final class DecodePipeline {
         advance()
     }
 
-    /// The current track's folder, if it is gone. Then every track would fail, so playback stops.
-    private var unavailableFolder: String? {
-        let folder = items[index].track.url.deletingLastPathComponent()
-        return FileManager.default.fileExists(atPath: folder.path) ? nil : folder.lastPathComponent
+    /// Nil if only the current track is at fault. Otherwise every track would fail, so playback stops.
+    private var fault: End? {
+        switch TrackFault(items[index].track.url) {
+        case .file: nil
+        case .folder(let name): .folderUnavailable(name: name)
+        case .network: .networkUnavailable
+        }
     }
 
     private func chunk(

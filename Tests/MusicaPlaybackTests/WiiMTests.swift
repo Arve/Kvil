@@ -32,7 +32,7 @@ private final class Living {
 
     static func makePlayer(
         _ local: FakeSink, _ devices: FakeDevices, _ defaults: UserDefaults, _ wiim: FakeWiiM,
-        poll: Duration = .milliseconds(20)
+        poll: Duration = .milliseconds(20), stop: Duration = .milliseconds(150)
     ) -> Player {
         Player(
             sink: local, devices: devices, defaults: defaults, settleTime: .milliseconds(50),
@@ -41,7 +41,7 @@ private final class Living {
                 timing: .init(
                     poll: poll, quickPoll: .milliseconds(10),
                     settle: .milliseconds(80), load: .milliseconds(500), slowLoad: .seconds(2),
-                    stop: .milliseconds(150), lost: .milliseconds(200),
+                    stop: stop, lost: .milliseconds(200),
                     idleLost: .milliseconds(600))))
     }
 
@@ -181,6 +181,24 @@ struct WiiMTests {
         #expect(await eventually {
             s.player.queue.current?.album.id == 2 && s.wiim.now.track?.title == "2-0"
         })
+    }
+
+    @Test("AUD-003: a queued album that the device did not take starts without a long wait")
+    func refusedAlbum() async throws {
+        let s = try await Living(selects: false)
+        s.wiim.change { $0.refusesMore = true }
+        let player = Living.makePlayer(s.local, s.devices, s.defaults, s.wiim, stop: .seconds(20))
+        player.selectOutput(FakeWiiM.id)
+        #expect(await eventually { player.isVolumeKnown })
+        player.play(try s.album(1, ["a.flac"]))
+        #expect(await eventually { player.state == .playing && s.wiim.now.status == "play" })
+        s.wiim.change { $0.seconds = 49 }
+        #expect(await eventually { player.position >= 49 })
+        player.addToQueue(try s.album(2, ["a.flac", "b.flac"]))
+        await s.settle()
+        s.wiim.finishTrack()
+        #expect(await eventually { s.wiim.now.track?.title == "2-0" && s.wiim.now.status == "play" })
+        #expect(player.state == .playing)
     }
 
     @Test("WIIM-011, WIIM-012, WIIM-015: the volume is read from the device and followed")
@@ -339,7 +357,17 @@ struct WiiMTests {
         s.wiim.change { $0.isGone = true }
         #expect(await eventually { s.player.state == .stopped })
         #expect(s.player.outputID == "a" && s.player.selectedOutputID == nil)
-        #expect(s.player.notice == "Lost the connection to Living Room. Playback stopped.")
+        #expect(s.player.notice == "Living Room stopped responding. Playback stopped.")
+    }
+
+    @Test("WIIM-027: without a network, the notice blames the network and not the WiiM")
+    func noNetwork() async throws {
+        let s = try await Living()
+        #expect(await s.starts(try s.album(1, ["a.flac", "b.flac"])))
+        s.wiim.change { ($0.isGone, $0.hasNetwork) = (true, false) }
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.outputID == "a" && s.player.selectedOutputID == nil)
+        #expect(s.player.notice == "This Mac lost its network connection. Playback stopped.")
     }
 
     @Test("WIIM-007: a change that the device reports shows at once, without asking all the time")
@@ -368,7 +396,7 @@ struct WiiMTests {
         #expect(await eventually { s.player.volume == 0.33 })
         s.wiim.change { $0.isGone = true }
         #expect(await eventually { s.player.outputID == "a" })
-        #expect(s.player.notice == "Lost the connection to Living Room.")
+        #expect(s.player.notice == "Living Room stopped responding.")
     }
 
     @Test("WIIM-005: changing between a WiiM and this Mac continues at the same place")

@@ -36,6 +36,8 @@ struct SinkEvent: Equatable, Sendable {
         case skipped(title: String)
         case finished
         case folderUnavailable(name: String)
+        /// The music is on a share, and this Mac has no network.
+        case networkUnavailable
         case outputFailed
         /// These come from someone using the renderer itself (WIIM-007).
         case paused, resumed, stopped

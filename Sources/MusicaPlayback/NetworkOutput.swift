@@ -18,6 +18,8 @@ struct RendererReport: Equatable, Sendable {
 protocol NetworkOutput: OutputSink {
     var outputs: [AudioOutput] { get }
     var isBlocked: Bool { get }
+    /// The last output was lost because this Mac has no network, not because of the renderer.
+    var hasLostNetwork: Bool { get }
     /// Yields when outputs appear or disappear.
     func changes() -> AsyncStream<Void>
     var reports: AsyncStream<RendererReport> { get }

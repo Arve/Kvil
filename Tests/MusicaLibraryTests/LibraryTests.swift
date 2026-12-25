@@ -220,6 +220,26 @@ struct LibraryTests {
         #expect(snapshot.trackCount == 4)
     }
 
+    @Test("AUD-017: rates above 384 kHz are reported and left out, also when indexed before")
+    func sampleRateLimit() async throws {
+        let folder = try TestFolder()
+        let tags = ["TALB": "Rites", "TPE2": "Jan"]
+        for (name, rate) in [("1", 352_800), ("2", 384_000), ("3", 705_600), ("4", 768_000)] {
+            try folder.writeData("music/\(name).aiff", aiff(seed: rate, tags: tags, sampleRate: rate))
+        }
+        let library = try folder.library()
+        await scan(folder, library)
+        let snapshot = try await library.store.snapshot()
+        #expect(snapshot.trackCount == 2 && snapshot.issueCount == 2)
+        #expect(snapshot.issues.contains { $0.reason.contains("705.6 kHz") })
+
+        let path = folder.file("music/1.aiff").path
+        #expect(try await library.store.knownFiles(under: folder.path)[path]?.isOutdated == false)
+        let db = try Database(path: folder.databaseURL.path)
+        try db.run("UPDATE tracks SET sample_rate = 768000 WHERE path = ?", path)
+        #expect(try await library.store.knownFiles(under: folder.path)[path]?.isOutdated == true)
+    }
+
     @Test("PERF-002: an interrupted scan keeps finished work and resumes on the next start")
     func resume() async throws {
         let folder = try TestFolder()

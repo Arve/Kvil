@@ -289,6 +289,7 @@ final class LocalSink: OutputSink, @unchecked Sendable {
         switch run.end {
         case .otherRate(let item): begin(makeRun(run.id, Array(run.items[item...])))
         case .folderUnavailable(let name): finish(run, .folderUnavailable(name: name))
+        case .networkUnavailable: finish(run, .networkUnavailable)
         case .finished, nil: finish(run, .finished)
         }
     }

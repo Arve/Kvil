@@ -19,6 +19,7 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         var devices = [FoundWiiM(id: FakeWiiM.id, name: "Living Room")]
         var isBlocked = false
         var isGone = false
+        var hasNetwork = true
         var status = "stop"
         var mode = 0
         var volume = 25
@@ -97,6 +98,7 @@ final class FakeWiiM: WiiMDirectory, Sendable {
     var isBlocked: Bool { now.isBlocked }
     func changes() -> AsyncStream<Void> { stream.stream }
     func forget(_ id: String) { list([]) }
+    func hasNetwork(from address: String?) -> Bool { now.hasNetwork }
     func list(_ devices: [FoundWiiM]) {
         change { $0.devices = devices }
         stream.continuation.yield()

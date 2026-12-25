@@ -292,3 +292,15 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-25)
 - **Decision:** After 4 seconds without an answer while Musica plays there, each question waiting at most 2 seconds. A notice says that the connection was lost. While nothing plays, Musica waits 30 seconds, not counting sleep, so that waking the Mac does not change the output.
 - **Requirements:** WIIM-027, AUD-014
+
+## D-061 — A lost network is not a lost WiiM, and not a broken track
+- **Status:** Accepted (2026-12-25)
+- **Decision:** When a WiiM no longer answers, Musica asks macOS whether this Mac still has the address it used. If not, the notice is "This Mac lost its network connection.", otherwise "<name> stopped responding.", both with "Playback stopped." A file on a share that cannot be read while there is no network, or because its server does not answer, stops playback with one notice. This holds for local outputs too. Only a fault of the file itself skips a track.
+- **Rationale:** Requested by the user, who saw tracks reported as skipped after turning off Wi-Fi. Asking macOS sends nothing and needs no permission.
+- **Requirements:** WIIM-027, AUD-014, AUD-015
+
+## D-062 — Nothing above 384 kHz for now
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Files above 384 kHz are listed under the files that could not be read, with the reason, and are not indexed or played on any output. Files indexed before are read again by the next scan. Other files are not.
+- **Rationale:** The user's WiiM does not play them, and the user is fine with refusing them. Whether to support them stays open (TBD-014).
+- **Requirements:** AUD-017

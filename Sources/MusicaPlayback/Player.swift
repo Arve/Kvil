@@ -404,6 +404,7 @@ public final class Player {
             }
         case .folderUnavailable(let name):
             stop("The folder “\(name)” is not available. Playback stopped.")
+        case .networkUnavailable: stop(Self.noNetwork + " Playback stopped.")
         case .paused: if state == .playing { state = .paused }
         case .resumed: if state == .paused { state = .playing }
         case .stopped: halt()
@@ -432,10 +433,14 @@ public final class Player {
         notice = reason
     }
 
+    private static let noNetwork = "This Mac lost its network connection."
+
     /// AUD-014: stop, select the system default and do not resume.
     private func outputLost() {
         let what =
-            isOnNetwork ? "Lost the connection to \(outputName)." : "\(outputName) was disconnected."
+            !isOnNetwork
+            ? "\(outputName) was disconnected."
+            : network?.hasLostNetwork == true ? Self.noNetwork : "\(outputName) stopped responding."
         if state != .stopped {
             stop(what + " Playback stopped.")
         } else if selectedOutputID != nil {

@@ -232,6 +232,7 @@ actor LibraryStore {
             """
             SELECT path, id, size, modified, missing_since IS NOT NULL, scan_error IS NOT NULL,
                 tag_reader < \(AudioFileReader.version)
+                    OR ifnull(sample_rate, 0) > \(AudioFileReader.maximumSampleRate)
             FROM tracks WHERE path >= ? AND path < ?
             """, low, high
         ) {

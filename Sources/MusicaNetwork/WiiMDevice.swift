@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// What Musica tells a device about a track.
 public struct TrackDescription: Sendable {
@@ -236,6 +237,8 @@ public struct WiiMDevice: Sendable {
             title: (values["Title"] as? String).flatMap(Self.unhexed))
     }
 
+    private static let log = Logger(subsystem: "local.musica.app", category: "wiim")
+
     @discardableResult
     private func tell(_ action: String, _ values: [(String, String)] = []) async throws -> XMLNode {
         try await tell(transport, Self.service, action, [("InstanceID", "0")] + values)
@@ -260,7 +263,16 @@ public struct WiiMDevice: Sendable {
                 "Content-Type": "text/xml; charset=\"utf-8\"",
                 "SOAPAction": "\"\(service)#\(action)\"",
             ], body: Data(body.utf8))
-        guard answer.status == 200 else { throw WiiMError.refused }
+        guard answer.status == 200 else {
+            // The reason is the only help with services that are not documented.
+            let fault = try? Self.xml(answer.body)
+            func value(_ name: String) -> String {
+                (try? fault?.nodes(forXPath: "//*[local-name()='\(name)']").first?.stringValue) ?? "none"
+            }
+            let reason = "\(answer.status), code \(value("errorCode")), \(value("errorDescription"))"
+            Self.log.notice("\(action, privacy: .public) refused: \(reason, privacy: .public)")
+            throw WiiMError.refused
+        }
         guard
             let result = try Self.xml(answer.body)
                 .nodes(forXPath: "//*[local-name()='\(action)Response']").first

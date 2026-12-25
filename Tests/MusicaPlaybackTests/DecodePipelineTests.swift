@@ -120,6 +120,26 @@ struct DecodePipelineTests {
         #expect(decode([bad]).skipped == ["T0"])
     }
 
+    @Test("AUD-015: only a fault of the file itself skips a track")
+    func faults() throws {
+        let folder = try AudioFolder()
+        let bad = folder.url.appending(path: "bad.flac")
+        try Data("not audio".utf8).write(to: bad)
+        let absent = folder.url.appending(path: "absent.flac")
+        let gone = folder.url.appending(path: "Gone/x.flac")
+        func fault(_ url: URL, isShare: Bool, hasNetwork: Bool) -> TrackFault {
+            TrackFault(url, isShare: { _ in isShare }, hasNetwork: { hasNetwork })
+        }
+        for url in [bad, absent] {
+            #expect(fault(url, isShare: true, hasNetwork: true) == .file)
+            #expect(fault(url, isShare: true, hasNetwork: false) == .network)
+            #expect(fault(url, isShare: false, hasNetwork: false) == .file)
+        }
+        #expect(fault(gone, isShare: true, hasNetwork: true) == .folder(name: "Gone"))
+        #expect(fault(gone, isShare: false, hasNetwork: false) == .folder(name: "Gone"))
+        #expect(!TrackFault.isOnShare(folder.url))
+    }
+
     @Test("Decoding can continue in the middle of a track")
     func startFrame() throws {
         let folder = try AudioFolder()
