@@ -321,3 +321,15 @@ Record settled product and technical decisions here. Each decision should have a
 - **Decision:** Every spelling is an artist of its own. Only names that look identical count as the same: spaces around the name and the way Unicode builds up a letter are ignored. A later "Merge with" command, offered where there are close candidates, joins artists (TBD-015). Schema 7 separates spellings that schema 6 joined. The artist keeps its ID and favorite under the name it was shown with. Correcting the tags so that two artists get the same name still makes them one, because the user wrote the name. Collecting tracks into one album ignores case and repeated spaces, as before D-063, because that does not join artists.
 - **Rationale:** Decided by the user. Tags cannot tell a misspelling from another artist, or list collaborators reliably (TBD-017).
 - **Requirements:** META-020, META-021
+
+## D-066 — Look for devices only on known networks
+- **Status:** Accepted (2026-12-25), built
+- **Decision:** On an unknown network Musica does not search until the user chooses "Look for Devices". Choosing a WiiM there makes the network known. All networks the Mac is on must be known, apart from VPN tunnels. A network is recognised by the hardware address of its router, which macOS tells without asking for permission. Musica stores only a hash of it, on this Mac. A new router means a new network.
+- **Rationale:** Requested by the user, so that a Mac on public Wi-Fi does not search it or show itself. Network names are easy to copy, and reading them needs access to the location. A router's address can be copied too, but only by somebody who has been on the home network, and searching reveals no music.
+- **Requirements:** WIIM-030
+
+## D-067 — The media server is closed unless opened
+- **Status:** Accepted (2026-12-25), not built yet
+- **Decision:** Sharing is turned on for each network by itself, separately from D-066, and each device needs approval. A phone with the WiiM Home app may need approval of its own.
+- **Rationale:** Requested by the user: the library must not be visible on public Wi-Fi unless asked for. UPnP has no passwords, so an address on an approved network can still be faked. The two checks together limit that to people on the user's own network.
+- **Requirements:** SRV-001 to SRV-004

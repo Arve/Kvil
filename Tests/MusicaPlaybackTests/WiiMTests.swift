@@ -465,4 +465,21 @@ struct WiiMTests {
             return second.outputID == FakeWiiM.id
         })
     }
+
+    @Test("WIIM-030: on an unknown network the user asks for a search, and choosing a WiiM remembers it")
+    func unknownNetwork() async throws {
+        let s = try await Living(selects: false)
+        let found = s.wiim.devices
+        s.wiim.change { $0.search = .waiting }
+        s.wiim.list([])
+        #expect(await eventually { s.player.deviceSearch == .waiting && s.player.networkOutputs.isEmpty })
+        s.player.scanForDevices()
+        s.wiim.list(found)
+        #expect(await eventually {
+            s.player.deviceSearch == .requested && s.player.networkOutputs.count == 1
+        })
+        #expect(!s.wiim.now.isRemembered)
+        s.player.selectOutput(FakeWiiM.id)
+        #expect(await eventually { s.wiim.now.isRemembered })
+    }
 }

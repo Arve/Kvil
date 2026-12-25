@@ -112,11 +112,14 @@ final class WiiMSink: NetworkOutput {
         }
     }
     var isBlocked: Bool { directory.isBlocked }
+    var search: DeviceSearch { directory.search }
+    func scan() { directory.scan() }
     var hasLostNetwork: Bool { wish.withLock { $0.hasLostNetwork } }
     func changes() -> AsyncStream<Void> { directory.changes() }
 
     func select(_ id: String?) {
         let found = directory.devices.first { $0.id == id }
+        if found != nil { directory.remember() }
         ask {
             guard $0.output != id else { return }
             $0.inUse = found.map { AudioOutput(id: $0.id, name: $0.name) }

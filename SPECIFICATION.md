@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.19.0  
+**Version:** 0.20.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -217,6 +217,7 @@ Initial explicit targets: WiiM Ultra and WiiM Amp Ultra.
 | WIIM-027 | A renderer that disappears MUST be treated like any other lost output (AUD-014). The notice MUST tell a renderer that stopped responding from a Mac without a network. |
 | WIIM-028 | While Musica plays to a WiiM, the Mac MUST NOT go to sleep by itself. The display MAY. Quitting Musica MUST stop the music. |
 | WIIM-029 | (Before the public alpha) When the device running Musica loses its network while a renderer plays, Musica SHOULD assume that playback goes on, say so in an unobtrusive overlay, and synchronise with the renderer when the network is back. It MUST give the renderer up only if the network is available and the renderer does not answer. Until this is built, playback stops as in WIIM-027. See TBD-016. |
+| WIIM-030 | On a network that Musica does not know, it MUST NOT look for devices until the user asks for a search. A request lasts until the Mac joins another network. A network becomes known when the user chooses a WiiM on it. Networks MUST be recognised by their router, not by their name, and one that cannot be recognised MUST be treated as unknown. |
 
 The original audio stream is sent without application-applied normalization gain. Renderer volume control is separate from digital stream normalization.
 
@@ -537,6 +538,9 @@ A requirement change MUST be reflected here before the corresponding implementat
 | WIIM-015 | The WiiM volume control MUST be unavailable until the volume has been read from the device. |
 | WIIM-016 | When a WiiM is the selected output, the app MUST show what it is playing. |
 | SRV-001 | An option, off by default, MUST let the UPnP Media Server keep running after the last window closes, discoverable by compatible streamers. Devices going offline is acceptable. |
+| SRV-002 | The UPnP Media Server MUST be off by default, and MUST run only on networks where the user has turned it on. Elsewhere it MUST NOT announce itself or answer. |
+| SRV-003 | The UPnP Media Server MUST answer only devices that the user has approved. It MAY suggest WiiM devices it knows. Other devices that look for a media server get no answer, and MUST be listed so that the user can approve them. |
+| SRV-004 | The UPnP Media Server MUST follow the filters for lossy music and singles, MUST NOT count towards the play history, and MUST be read-only. |
 | PERF-001 | MUST handle 8 TB with equal track counts of 24/192 ALAC and 128 kbps MP3 (roughly 100,000 tracks). |
 | PERF-002 | Scanning and library size MUST NOT block or lag the UI, or delay playback at startup. Scans run in the background and resume after interruption. |
 | PERF-003 | SSD writes MUST be limited: no decoded-audio cache on disk, batched database writes, no rewriting unchanged files. |

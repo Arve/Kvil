@@ -18,6 +18,8 @@ final class FakeWiiM: WiiMDirectory, Sendable {
     struct State: Sendable {
         var devices = [FoundWiiM(id: FakeWiiM.id, name: "Living Room")]
         var isBlocked = false
+        var search = DeviceSearch.automatic
+        var isRemembered = false
         var isGone = false
         var hasNetwork = true
         var status = "stop"
@@ -98,6 +100,12 @@ final class FakeWiiM: WiiMDirectory, Sendable {
 
     var devices: [FoundWiiM] { now.devices }
     var isBlocked: Bool { now.isBlocked }
+    var search: DeviceSearch { now.search }
+    func scan() {
+        change { $0.search = .requested }
+        stream.continuation.yield()
+    }
+    func remember() { change { $0.isRemembered = true } }
     func changes() -> AsyncStream<Void> { stream.stream }
     func forget(_ id: String) { list([]) }
     func hasNetwork(from address: String?) -> Bool { now.hasNetwork }
