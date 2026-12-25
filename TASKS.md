@@ -22,7 +22,7 @@
 - **Decisions:** D-065.
 
 ### P6 part B, step 1 — Known networks
-- **Status:** built. Checks 1 to 3 passed (2026-12-25). Joining another network is to be checked again after a fix.
+- **Status:** complete (2026-12-25). Checked by the user, also when joining another network and coming back.
 - **Requirements:** WIIM-030.
 - **Files:** `KnownNetworks.swift`, `WiiMFinder.swift`, `NetworkOutput.swift`, `WiiMSink.swift`, `Player.swift`, `SettingsView.swift`, `PlaybackBar.swift`.
 - **Tests:** `Scripts/test.sh`, 258 pass (8 new). No existing test was changed.
