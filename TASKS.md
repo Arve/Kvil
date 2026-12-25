@@ -43,11 +43,11 @@
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
 
 ## P8 — Vinyl
-- [ ] **`vinyl-record`** (VIN-001 to VIN-009, VIN-011 to VIN-014, UI-010): in progress.
+- [x] **`vinyl-record`** (VIN-001 to VIN-009, VIN-011 to VIN-015, UI-010, UI-039): complete (2026-12-25).
   - [x] `MusicaVinyl`: layout, grooves, light, label and renderer, with still pictures of the user's albums.
   - [x] In the Full Window Player: turning, moving the light, a button and a setting for record or cover. The side changes with the track.
   - [x] Louder music takes about twice as much more room as before, measured on a photo of a real record (D-071).
-  - [ ] The user judges the look. Suggested after comparing with `Mockups/enigma-mcm.jpeg`, not built: a calmer surface.
+  - [x] The user finds the look good for now. It is reviewed again before the public alpha.
   - [x] The user's observations: slightly narrower gaps, none where tracks run together, a narrower runout, the lead-in of a real record, and nearly black outside the light (D-072).
   - [x] High processor use while playing, reported by the user: the position is no longer drawn by SwiftUI (D-073, `PositionSlider.swift`, 6 new tests). Not specific to the WiiM. Confirmed on the real WiiM.
   - [x] Monochrome sliders (UI-039).
@@ -63,6 +63,8 @@ Paused by the user on 2026-12-25. Until step 3 is done, Musica looks empty in th
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
 ## Before the public alpha
+- [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
+- [ ] **Accessibility review.** Before it, decide with the user about tooltips, such as for the button that turns the record over, which has no label.
 - [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
 - [ ] **Albums with several artists** (TBD-017). Needs a design first.
 - [ ] **Joining and separating artists by hand** (TBD-015), with "Merge with" where there are close candidates. Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
