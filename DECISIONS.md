@@ -330,12 +330,13 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-067 — The media server is closed unless opened
 - **Status:** Accepted (2026-12-25), built, except browsing the library
-- **Decision:** Sharing is turned on for each network by itself, separately from D-066, and each device needs approval. A phone with the WiiM Home app may need approval of its own.
-- **Rationale:** Requested by the user: the library must not be visible on public Wi-Fi unless asked for. UPnP has no passwords, so an address on an approved network can still be faked. The two checks together limit that to people on the user's own network.
+- **Decision:** Sharing is turned on for each network by itself, separately from D-066. Who gets an answer is in D-068.
+- **Rationale:** Requested by the user: the library must not be visible on public Wi-Fi unless asked for. UPnP has no passwords, so an address on an approved network can still be faked. Limiting it to chosen networks keeps that to people on the user's own network.
 - **Requirements:** SRV-001 to SRV-004
 
-## D-068 — How the media server recognises devices and is found
-- **Status:** Accepted (2026-12-25), follows from D-067
-- **Decision:** A device is recognised by its hardware address, stored as a hash on this Mac, so an approval survives a new network address. Musica answers searches (SSDP) from approved devices only and sends no announcements, because those reach every device. The server is called "Musica" and does not tell the name of the Mac or its owner. Requests from others are cut off without an answer. At most 50 unapproved devices are listed.
-- **Consequences:** A player that only waits for announcements, and never searches, does not find Musica. A phone that changes its private Wi-Fi address needs a new approval. Reading hardware addresses needs macOS's permission for the local network, which Musica already asks for.
+## D-068 — The media server answers known WiiM devices only
+- **Status:** Accepted (2026-12-25)
+- **Decision:** With sharing on, every WiiM that Musica has found with Bonjour can use the server. There is no list of devices and nothing to approve. Musica compares the network address of a request with the addresses of those devices, and asks for these again when something searches, at most every five seconds. Requests from others are cut off without an answer. Musica answers searches (SSDP) and sends no announcements, because those reach every device. The server is called "Musica" and does not tell the name of the Mac or its owner.
+- **Rationale:** Decided by the user after trying a list of devices to approve: Musica already knows the WiiM, and unknown devices in Settings only confuse. The log showed that the WiiM itself fetches the library for the WiiM Home app, so the phone should need no access. The user's iPhone also searches as a DLNA client of its own, and gets no answer.
+- **Consequences:** Other brands of players cannot use the server. SRV-001 speaks of "compatible streamers"; for now these are WiiM devices.
 - **Requirements:** WIIM-001, SRV-002, SRV-003

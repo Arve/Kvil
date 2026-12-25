@@ -71,7 +71,7 @@ final class SearchSocket: SearchListener {
             try check(setsockopt(file, SOL_SOCKET, SO_REUSEADDR, &yes, size))
             try check(setsockopt(file, SOL_SOCKET, SO_REUSEPORT, &yes, size))
             try check(fcntl(file, F_SETFL, O_NONBLOCK))
-            try check(Neighbours.withAddress("0.0.0.0", Self.port) { bind(file, $0, $1) })
+            try check(IPv4.withAddress("0.0.0.0", Self.port) { bind(file, $0, $1) })
             var joined = 0
             for address in LocalNetwork.addresses() {
                 var request = ip_mreq()
@@ -102,7 +102,7 @@ final class SearchSocket: SearchListener {
                     }
                 }
                 guard count > 0 else { return }
-                heard(Data(buffer[..<count]), Neighbours.text(from.sin_addr), from.sin_port.bigEndian)
+                heard(Data(buffer[..<count]), IPv4.text(from.sin_addr), from.sin_port.bigEndian)
             }
         }
         reader.setCancelHandler { close(file) }
@@ -114,7 +114,7 @@ final class SearchSocket: SearchListener {
         source.withLockUnchecked { source in
             guard let file = source?.file else { return }
             _ = data.withUnsafeBytes { bytes in
-                Neighbours.withAddress(host, port) {
+                IPv4.withAddress(host, port) {
                     sendto(file, bytes.baseAddress, bytes.count, MSG_DONTWAIT, $0, $1)
                 }
             }

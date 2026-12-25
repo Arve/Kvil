@@ -4,16 +4,12 @@ import Testing
 @testable import MusicaUI
 
 struct SharingTests {
-    @Test("SRV-002: Settings tells whether Musica can be found here")
+    @Test("SRV-002, SRV-003: Settings tells who can find Musica")
     func explanation() {
         var state = SharingState()
-        #expect(SharingSettings.explanation(state) == "This Mac is not on a network.")
-        state.place = .unidentified
-        #expect(SharingSettings.explanation(state).contains("does not share"))
-        state.place = .network
-        #expect(SharingSettings.explanation(state) == "Musica is hidden on this network.")
-        state.isOn = true
-        #expect(SharingSettings.explanation(state).contains("Devices you allow"))
+        #expect(SharingSettings.explanation(state).contains("cannot recognise this network"))
+        state.isPossible = true
+        #expect(SharingSettings.explanation(state).contains("Only WiiM devices"))
         state.hasFailed = true
         #expect(SharingSettings.explanation(state).contains("could not be started"))
     }

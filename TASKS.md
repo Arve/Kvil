@@ -30,12 +30,12 @@
 - **Also fixed:** a track that ended between two answers from the WiiM was not seen as ended, so a queued album sometimes did not follow (AUD-003). Found because an existing test failed on a busy Mac.
 - **Decisions:** D-066, and D-067 for the next steps.
 
-### P6 part B, step 2 — The media server is found, and devices are approved
-- **Status:** built, waiting for the user's check with the WiiM Home app
+### P6 part B, step 2 — A WiiM finds the media server
+- **Status:** built. The user saw Musica in the WiiM Home app (2026-12-25). The list of devices to approve was then removed at the user's request.
 - **Requirements:** WIIM-001 (in part), SRV-002, SRV-003.
-- **Files:** `LibraryServer.swift`, `SharingPolicy.swift`, `ServerSearch.swift`, `ServerDescription.swift`, `Neighbours.swift`, `HTTPServer.swift`, `SharingSettings.swift`, `SettingsView.swift` (now scrolls), `AppSession.swift`, `Package.swift` (`MusicaUI` uses `MusicaNetwork`).
-- **Tests:** `Scripts/test.sh`, 269 pass (11 new). No existing test was changed.
-- **Not yet:** the library is empty for other players (step 3). Sharing goes on after the last window closes until step 4 adds the choice (SRV-001).
+- **Files:** `LibraryServer.swift`, `SharingPolicy.swift`, `ServerSearch.swift`, `ServerDescription.swift`, `IPv4.swift`, `HTTPServer.swift`, `SharingSettings.swift`, `SettingsView.swift` (now scrolls), `AppSession.swift`, `Package.swift` (`MusicaUI` uses `MusicaNetwork`).
+- **Tests:** `Scripts/test.sh`, 267 pass. No test from before this step was changed.
+- **Not yet:** the library is empty for the WiiM (step 3). Sharing goes on after the last window closes until step 4 adds the choice (SRV-001).
 - **Decisions:** D-067, D-068.
 
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.

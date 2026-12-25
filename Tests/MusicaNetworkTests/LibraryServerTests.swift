@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import Testing
 import os
@@ -8,47 +7,24 @@ import os
 struct SharingPolicyTests {
     @Test("SRV-002: closed by default, and open only on networks where it was turned on")
     func networks() {
-        var policy = SharingPolicy(approved: ["tv": "TV"])
-        #expect(!policy.isOpen && !policy.allows("tv"))
-        policy.move(to: .networks(["home"]))
-        #expect(!policy.isOpen && !policy.allows("tv"))
+        var policy = SharingPolicy()
+        #expect(!policy.isOpen)
+        policy.place = .networks(["home"])
+        #expect(!policy.isOpen)
         policy.setOpen(true)
-        #expect(policy.isOpen && policy.allows("tv"))
+        #expect(policy.isOpen)
         for place in [NetworkPlace.networks(["cafe"]), .networks(["home", "cafe"]), .unidentified, .none] {
-            policy.move(to: place)
-            #expect(!policy.isOpen && !policy.allows("tv"))
+            policy.place = place
+            #expect(!policy.isOpen)
         }
         // An unidentified network cannot be opened.
-        policy.move(to: .unidentified)
+        policy.place = .unidentified
         policy.setOpen(true)
         #expect(!policy.isOpen && policy.networks == ["home"])
-        policy.move(to: .networks(["home"]))
+        policy.place = .networks(["home"])
         #expect(policy.isOpen)
         policy.setOpen(false)
         #expect(!policy.isOpen && policy.networks.isEmpty)
-    }
-
-    @Test("SRV-003: devices are listed, and nothing is approved by itself")
-    func devices() {
-        var policy = SharingPolicy(networks: ["home"])
-        policy.see("a", name: nil, at: "192.168.1.2")
-        #expect(policy.devices.isEmpty)  // not on that network
-        policy.move(to: .networks(["home"]))
-        policy.see("a", name: nil, at: "192.168.1.2")
-        policy.see("b", name: "Living Room", at: "192.168.1.3")
-        policy.approve("never seen", true)
-        #expect(policy.devices.map(\.name) == ["Device at 192.168.1.2", "Living Room"])
-        #expect(policy.devices.allSatisfy { !$0.isApproved } && !policy.allows("b"))
-        policy.approve("b", true)
-        #expect(policy.allows("b") && !policy.allows("a"))
-        #expect(policy.devices.map(\.id) == ["b", "a"])
-        // The name stays when only the address is known, and the device is known by its ID.
-        policy.see("b", name: nil, at: "192.168.1.9")
-        #expect(policy.devices[0].name == "Living Room" && policy.devices[0].address == "192.168.1.9")
-        policy.approve("b", false)
-        #expect(!policy.allows("b") && policy.devices.count == 2)
-        for index in 0..<200 { policy.see("x\(index)", name: nil, at: "192.168.1.4") }
-        #expect(policy.devices.count == SharingPolicy.limit)
     }
 }
 
@@ -69,34 +45,6 @@ struct ServerSearchTests {
         #expect(ServerSearch(Self.search("ssdp:all", man: "x")) == nil)
         #expect(ServerSearch(Data("NOTIFY * HTTP/1.1\r\nNTS: ssdp:alive\r\n\r\n".utf8)) == nil)
         #expect(ServerSearch(Data([0xFF, 0, 1])) == nil && ServerSearch(Data()) == nil)
-    }
-
-    @Test("SRV-003: a hardware address is read from macOS's table of neighbours")
-    func neighbours() throws {
-        func entry(_ host: String, _ hardware: [UInt8]) -> [UInt8] {
-            var address = sockaddr_in()
-            address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-            address.sin_family = sa_family_t(AF_INET)
-            inet_pton(AF_INET, host, &address.sin_addr)
-            let name = Array("en0".utf8)
-            let link: [UInt8] =
-                [20, UInt8(AF_LINK), 4, 0, 6, UInt8(name.count), UInt8(hardware.count), 0] + name
-                + hardware + Array(repeating: 0, count: 9 - hardware.count)
-            var header = rt_msghdr()
-            header.rtm_msglen = UInt16(
-                MemoryLayout<rt_msghdr>.size + MemoryLayout<sockaddr_in>.size + link.count)
-            return withUnsafeBytes(of: header, Array.init) + withUnsafeBytes(of: address, Array.init) + link
-        }
-        // The first has not answered yet.
-        let table = entry("192.168.1.2", []) + entry("192.168.1.3", [2, 0, 0, 0, 0, 9])
-        func find(_ host: String, _ table: [UInt8]) -> [UInt8]? {
-            var address = in_addr()
-            inet_pton(AF_INET, host, &address)
-            return Neighbours.find(address.s_addr, in: table[...])
-        }
-        #expect(find("192.168.1.3", table) == [2, 0, 0, 0, 0, 9])
-        #expect(find("192.168.1.2", table) == nil && find("192.168.1.4", table) == nil)
-        for length in 0..<table.count { _ = find("192.168.1.3", Array(table[..<length])) }
     }
 }
 
@@ -143,107 +91,105 @@ struct LibraryServerTests {
     private final class Setup {
         let network = FakeNetwork()
         let searches = FakeSearches()
+        /// The WiiM devices that Musica has found.
+        let players = OSAllocatedUnfairLock<Set<String>>(initialState: ["127.0.0.1"])
         let suite = "musica-test-\(UUID())"
         let defaults: UserDefaults
         private(set) var server: LibraryServer
         init() {
             defaults = UserDefaults(suiteName: suite)!
-            server = LibraryServer(
-                defaults: defaults, networks: network, searches: searches, identify: { "id of \($0)" })
+            server = Self.make(defaults, network, searches, players)
         }
         deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
-        func restart() {
-            server = LibraryServer(
-                defaults: defaults, networks: network, searches: searches, identify: { "id of \($0)" })
+        func restart() { server = Self.make(defaults, network, searches, players) }
+        private static func make(
+            _ defaults: UserDefaults, _ network: FakeNetwork, _ searches: FakeSearches,
+            _ players: OSAllocatedUnfairLock<Set<String>>
+        ) -> LibraryServer {
+            LibraryServer(
+                defaults: defaults, networks: network, searches: searches, patience: .zero,
+                players: { players.withLock { $0 } })
         }
         /// Where the last answer says the server is.
         var location: URL? {
             searches.answers.last?.components(separatedBy: "\r\n")
                 .first { $0.hasPrefix("LOCATION: ") }.flatMap { URL(string: String($0.dropFirst(10))) }
         }
-        func opensAndApproves() async -> Bool {
-            server.setOn(true)
-            guard await eventually({ self.searches.isListening }) else { return false }
-            searches.search()
-            guard await eventually({ self.server.state.devices.count == 1 }) else { return false }
-            server.approve("id of 127.0.0.1", true)
-            searches.search()
-            return await eventually { self.location != nil }
+        /// Searches again and again, as players do.
+        func isFound() async -> Bool {
+            let before = searches.answers.count
+            return await eventually {
+                self.searches.search()
+                return self.searches.answers.count > before
+            }
         }
     }
-    private static func eventually(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<500 {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return condition()
-    }
-
-    @Test("SRV-002, SRV-003: nothing runs until turned on, and only approved devices get an answer")
-    func approval() async throws {
+    @Test("SRV-002, SRV-003: nothing runs until turned on, and then a known WiiM just finds it")
+    func opening() async throws {
         let s = Setup()
         try await Task.sleep(for: .milliseconds(50))
-        #expect(!s.searches.isListening && s.server.state.place == .network && !s.server.state.isOn)
+        #expect(!s.searches.isListening && s.server.state.isPossible && !s.server.state.isOn)
         s.server.setOn(true)
-        #expect(await Self.eventually { s.searches.isListening })
-        s.searches.search("urn:dial-multiscreen-org:service:dial:1")
-        s.searches.search()
-        #expect(await Self.eventually { s.server.state.devices.count == 1 })
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(s.searches.answers.isEmpty)
-        #expect(s.server.state.devices.map(\.name) == ["Device at 127.0.0.1"])
-
-        s.server.approve("id of 127.0.0.1", true)
-        s.searches.search("ssdp:all")
-        #expect(await Self.eventually { s.searches.answers.count == 5 })
+        #expect(await s.isFound())
         let url = try #require(s.location)
-        let client = HTTPClient(timeout: 2)
-        #expect(try await client.request(url).status == 200)
+        #expect(try await HTTPClient(timeout: 2).request(url).status == 200)
+        let count = s.searches.answers.count
+        s.searches.search("urn:dial-multiscreen-org:service:dial:1")
+        #expect(s.searches.answers.count == count)
+        s.searches.search("ssdp:all")
+        #expect(s.searches.answers.count == count + 5)
+        s.server.setOn(false)
+        #expect(await eventually { !s.searches.isListening })
+        await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
+    }
 
-        // Not even a refusal, which would tell that something is there.
-        s.server.approve("id of 127.0.0.1", false)
-        await #expect(throws: (any Error).self) { try await client.request(url) }
+    @Test("SRV-003: a device that is not a known WiiM gets no answer at all")
+    func strangers() async throws {
+        let s = Setup()
+        s.server.setOn(true)
+        #expect(await s.isFound())
+        let url = try #require(s.location)
+        // A WiiM that misses one question is not cut off.
+        s.players.withLock { $0 = [] }
         s.searches.search()
         try await Task.sleep(for: .milliseconds(50))
-        #expect(s.searches.answers.count == 5)
+        #expect(await s.isFound())
+        // The same address, but the WiiM has moved to another one.
+        s.players.withLock { $0 = ["127.0.0.2"] }
+        s.searches.search()
+        try await Task.sleep(for: .milliseconds(100))
+        let count = s.searches.answers.count
+        for _ in 0..<5 { s.searches.search() }
+        #expect(s.searches.answers.count == count)
+        // Not even a refusal, which would tell that something is there.
+        await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
     }
 
     @Test("SRV-002: another network closes the server at once, and coming home opens it again")
     func networks() async throws {
         let s = Setup()
-        #expect(await s.opensAndApproves())
+        s.server.setOn(true)
+        #expect(await s.isFound())
         let url = try #require(s.location)
         s.network.move(to: .networks(["cafe"]))
-        #expect(!s.server.state.isOn && s.server.state.devices.isEmpty)
+        #expect(!s.server.state.isOn)
         await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
-        #expect(await Self.eventually { !s.searches.isListening })
+        #expect(await eventually { !s.searches.isListening })
         s.network.move(to: .unidentified)
         s.server.setOn(true)
-        #expect(!s.server.state.isOn)
+        #expect(!s.server.state.isOn && !s.server.state.isPossible)
         s.network.move(to: .networks(["home"]))
-        #expect(await Self.eventually { s.searches.isListening })
-        #expect(s.server.state.devices.map(\.isApproved) == [true])
+        #expect(await s.isFound())
     }
 
-    @Test("SRV-002, SRV-003: the choices and the identity of the server survive a restart")
+    @Test("SRV-002: the choice and the identity of the server survive a restart")
     func restart() async throws {
         let s = Setup()
-        #expect(await s.opensAndApproves())
+        s.server.setOn(true)
         let id = s.server.id
         s.restart()
         #expect(s.server.id == id && s.server.state.isOn)
-        #expect(s.server.state.devices.map(\.isApproved) == [true])
-    }
-
-    @Test("SRV-003: a known WiiM is suggested by name, but not approved")
-    func suggestions() async throws {
-        let s = Setup()
-        await s.server.suggest(["127.0.0.1": "Living Room"])
-        #expect(s.server.state.devices.isEmpty)
-        s.server.setOn(true)
-        #expect(await Self.eventually { s.server.state.devices.count == 1 })
-        #expect(s.server.state.devices.map(\.name) == ["Living Room"])
-        #expect(s.server.state.devices.map(\.isApproved) == [false])
+        #expect(await s.isFound())
     }
 
     @Test("SRV-002: a server that cannot start says so, and can be tried again")
@@ -251,17 +197,18 @@ struct LibraryServerTests {
         let s = Setup()
         s.searches.state.withLockUnchecked { $0.fails = true }
         s.server.setOn(true)
-        #expect(await Self.eventually { s.server.state.hasFailed })
+        #expect(await eventually { s.server.state.hasFailed })
         s.searches.state.withLockUnchecked { $0.fails = false }
         s.server.setOn(false)
         s.server.setOn(true)
-        #expect(await Self.eventually { s.searches.isListening && !s.server.state.hasFailed })
+        #expect(await eventually { s.searches.isListening && !s.server.state.hasFailed })
     }
 
     @Test("WIIM-001: the description is complete, and the empty library can be browsed")
     func description() async throws {
         let s = Setup()
-        #expect(await s.opensAndApproves())
+        s.server.setOn(true)
+        #expect(await s.isFound())
         let base = try #require(s.location)
         let client = HTTPClient(timeout: 2)
         let root = try XMLDocument(data: try await client.request(base).body)
@@ -301,4 +248,12 @@ struct LibraryServerTests {
         #expect(try texts(formats.1, "Source")[0].contains("http-get:*:audio/flac:*"))
         #expect(try await client.request(URL(string: "/etc/passwd", relativeTo: base)!.absoluteURL).status == 404)
     }
+}
+
+private func eventually(_ condition: () -> Bool) async -> Bool {
+    for _ in 0..<500 {
+        if condition() { return true }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return condition()
 }

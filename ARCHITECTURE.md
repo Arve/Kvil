@@ -87,10 +87,9 @@ When headphones are unplugged, macOS can change the default output before removi
 ## Media server for other players
 Separate from `MediaServer`, which lends files to a WiiM that Musica controls.
 - `LibraryServer`: runs the server and applies the rules. `LibrarySharing` is its protocol, faked in tests.
-- `SharingPolicy`: the rules as a value: where the server is open, and for which devices (D-067).
+- `SharingPolicy`: the rules as a value: where the server is open (D-067). Which devices get an answer comes from the devices that `Player` knows (D-068).
 - `SearchSocket`, `ServerSearch`: hear searches on UDP port 1900 and answer them.
-- `Neighbours`: recognises a device by its hardware address (D-068).
 - `ServerDescription`: the UPnP documents and actions. The library is still empty there.
-- `SharingModel`: what Settings shows.
+- `SharingModel`: the switch in Settings.
 
 Other subsystem design remains to be documented.

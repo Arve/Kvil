@@ -65,7 +65,10 @@ public final class AppSession {
         self.init(
             model: LibraryModel(measuresLoudness: true, writesSidecars: true), player: player,
             media: SystemMediaCenter(), sleep: SleepGuard(), defaults: .standard,
-            sharing: SharingModel(server: LibraryServer(), player: player))
+            sharing: SharingModel(
+                server: LibraryServer { [weak player] in
+                    Set(await player?.rendererAddresses().keys.map { $0 } ?? [])
+                }))
         AppDelegate.beforeQuitting = { [player] in
             if player.isOnNetwork { await player.shutDown() }
         }
