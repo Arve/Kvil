@@ -14,11 +14,19 @@
 - [ ] P8 — Metal vinyl rendering, including depth maps from groove data.
 - [ ] P9 — Hardening, privacy/security and packaging.
 
+### Only the user joins artists
+- **Status:** complete (2026-12-25)
+- **Requirements:** META-020, META-021.
+- **Files:** `ArtistIdentity.swift`, `AlbumGrouper.swift`, `LibraryStore.swift` (database version 7).
+- **Tests:** one added. Tests that expected different spellings to be joined were changed with the requirement, as decided by the user. "Merge with" is not built (TBD-015).
+- **Decisions:** D-065.
+
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
 
 ## Before the public alpha
 - [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
-- [ ] **Joining and separating artists by hand** (TBD-015). Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
+- [ ] **Albums with several artists** (TBD-017). Needs a design first.
+- [ ] **Joining and separating artists by hand** (TBD-015), with "Merge with" where there are close candidates. Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
 
 ## Checks for later
 Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9 at the latest.

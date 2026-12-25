@@ -189,7 +189,7 @@ struct AlbumGrouper {
                     artistKey: compilation
                         ? Self.variousArtists
                         : mostCommon(members.compactMap { $0.albumArtist ?? $0.artist })
-                            .map(artistKey),
+                            .map(comparisonKey),
                     canMerge: false))
         }
         for path in byFolder.keys {
@@ -245,10 +245,10 @@ struct AlbumGrouper {
             var byArtist: [String?: [GroupingTrack]] = [:]
             if !compilation.isEmpty { byArtist[Self.variousArtists] = compilation }
 
-            let artists = Set(others.map { $0.artist.map(artistKey) })
+            let artists = Set(others.map { $0.artist.map(comparisonKey) })
             let sharedArtist = artists.count == 1 ? artists.first! : nil
             for track in others {
-                let artist = track.albumArtist.map(artistKey) ?? sharedArtist
+                let artist = track.albumArtist.map(comparisonKey) ?? sharedArtist
                 byArtist[artist, default: []].append(track)
             }
             let scope = RuleScope.title(key, includingUntagged: false)
@@ -277,7 +277,7 @@ struct AlbumGrouper {
                 placements[track.id]!.fidelity = .inferred
                 placements[track.id]!.reason = reason
             }
-            let artists = Set(untagged.compactMap { ($0.albumArtist ?? $0.artist).map(artistKey) })
+            let artists = Set(untagged.compactMap { ($0.albumArtist ?? $0.artist).map(comparisonKey) })
             let compilation = untagged.allSatisfy {
                 isCompilation($0) || forcedCompilation.contains($0.id)
             }
@@ -317,14 +317,14 @@ struct AlbumGrouper {
         {
             return "Track numbers form a sequence"
         }
-        let albumArtists = Set(tracks.map { $0.albumArtist.map(artistKey) })
-        let artists = Set(tracks.map { $0.artist.map(artistKey) })
+        let albumArtists = Set(tracks.map { $0.albumArtist.map(comparisonKey) })
+        let artists = Set(tracks.map { $0.artist.map(comparisonKey) })
         if (albumArtists.count == 1 && albumArtists.first! != nil)
             || (artists.count == 1 && artists.first! != nil)
         {
             return "All tracks share an artist"
         }
-        let known = Set(tracks.compactMap { ($0.albumArtist ?? $0.artist).map(artistKey) })
+        let known = Set(tracks.compactMap { ($0.albumArtist ?? $0.artist).map(comparisonKey) })
         let parentName = comparisonKey((info.parent as NSString).lastPathComponent)
         if known == [parentName] { return "Parent folder is named after the artist" }
         return nil
@@ -538,7 +538,7 @@ struct AlbumGrouper {
             : unit.artistKey.flatMap { key in
                 mostCommon(
                     unit.tracks.compactMap { $0.albumArtist ?? $0.artist }
-                        .filter { artistKey($0) == key })
+                        .filter { comparisonKey($0) == key })
             }
         return GroupedAlbum(
             trackIDs: unit.tracks.map(\.id), title: title,

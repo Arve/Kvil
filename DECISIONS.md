@@ -315,3 +315,9 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-25), not built yet
 - **Decision:** When the network returns, Musica compares the renderer with what it left. If it still plays Musica's playlist, Musica follows it again. If it has another input, is not playing, or has another queue, Musica stops. A lost local output is different: playback stops at once (AUD-014).
 - **Requirements:** WIIM-029, AUD-014
+
+## D-065 — Only the user joins artists
+- **Status:** Accepted (2026-12-25), changes D-063
+- **Decision:** Every spelling is an artist of its own. Only names that look identical count as the same: spaces around the name and the way Unicode builds up a letter are ignored. A later "Merge with" command, offered where there are close candidates, joins artists (TBD-015). Schema 7 separates spellings that schema 6 joined. The artist keeps its ID and favorite under the name it was shown with. Correcting the tags so that two artists get the same name still makes them one, because the user wrote the name. Collecting tracks into one album ignores case and repeated spaces, as before D-063, because that does not join artists.
+- **Rationale:** Decided by the user. Tags cannot tell a misspelling from another artist, or list collaborators reliably (TBD-017).
+- **Requirements:** META-020, META-021

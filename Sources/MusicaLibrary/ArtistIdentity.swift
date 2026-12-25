@@ -8,14 +8,10 @@ public struct LibraryArtist: Identifiable, Hashable, Sendable {
     public var isFavorite: Bool
 }
 
-/// Equal for spellings that count as one artist without asking (META-020).
+/// Equal only for names that look the same: spaces around the name and the way Unicode builds up a
+/// letter do not count. Other spellings are other artists until the user joins them (META-020).
 func artistKey(_ name: String) -> String {
-    let slashes: Set<Character> = ["\u{2044}", "\u{2215}", "\u{29F8}", "\u{FF0F}"]
-    return comparisonKey(String(name.map { slashes.contains($0) ? "/" : $0 }))
-        .split(separator: "/", omittingEmptySubsequences: false)
-        .map { $0.trimmingCharacters(in: .whitespaces) }
-        .joined(separator: "/")
-        .precomposedStringWithCanonicalMapping
+    name.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
 }
 
 extension LibraryStore {

@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.18.1  
+**Version:** 0.19.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -87,7 +87,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-017 | The original release year and the year of this release MUST be kept apart. Both are read from tags where present and can be corrected. If only one is known, it is shown as it is. A reissue shows both. |
 | META-018 | Clearing a field MUST mark it as unknown: the tag is hidden, and nothing is put in its place. Rules that work without a tag, such as inferred albums (5.2.2), then apply. Each field MUST show its original tag, and offer both Use Tag, which trusts the tag again, and Clear. |
 | META-019 | An artist MUST have an identity of its own in the database, separate from any name. Albums, favorites and links to an artist MUST refer to that identity. Names only suggest which artist a new album belongs to. |
-| META-020 | An artist MAY have several spellings. Spellings that differ only in case, in spaces (also around a slash) or in the character used as a slash MUST count as one artist. Other differences MUST NOT join artists automatically. |
+| META-020 | An artist MAY have several spellings, but only because the user joined them. Musica MUST NOT join artists whose names differ, also not when only case, spaces or the slash character differ. |
 | META-021 | The database MUST allow the user to decide which artist a spelling or an album belongs to, so that artists with different names can be joined and artists with the same name kept apart. Such a decision MUST take precedence and survive rescans (META-002). The controls for this come later (TBD-015). |
 | META-022 | An album MUST NOT be identified by its title and artist. Versions of one album, such as other masters or collections, stay separate (META-014). |
 
@@ -470,8 +470,9 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-012 | Do Cmd-Left and Cmd-Right move within the track or between tracks? Do Space and the plain arrows remain? **Resolved: they skip tracks. Space remains; plain arrows do not change the volume (D-046).** |
 | TBD-013 | The mockup for UI-027 shows a repeat control, but QUE-002 forbids repeat. **Resolved: not intended. There is no repeat (D-046).** |
 | TBD-014 | Should 705.6 and 768 kHz be supported, at least for local outputs? A WiiM Amp Ultra does not play them. Until decided they are refused (AUD-017). |
-| TBD-015 | How does the user join two artists, such as "FooBar" and "Foo Bar", undo that, and separate two artists with the same name? To be designed as a later addition to the interface. The database allows it from the start (META-021). |
+| TBD-015 | How does the user join two artists, such as "FooBar" and "Foo Bar", undo that, and separate two artists with the same name? **Partly resolved (D-065): the user chooses "Merge with", which is offered where there are close candidates.** Still open: what counts as close, and how to undo and separate. The database allows it from the start (META-021). |
 | TBD-016 | Details of WIIM-029. **Resolved (D-064): when the network is back, Musica picks up where it left off if the renderer is still playing the same playlist. If it has another input, is not playing or has another queue, Musica stops.** Still open: how long Musica waits for the network, and what it shows for the position meanwhile. |
+| TBD-017 | How does the user say that an album belongs to several artists, so that it appears under each of them? Example: "Pete Namlook & Klaus Schulze & Bill Laswell". Tags cannot express this reliably, so Musica must not split names by itself. Needs an addition to the database, which today has one artist for each album. |
 
 ## 16. Agent implementation rules
 

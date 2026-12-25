@@ -36,4 +36,4 @@ Key invariants:
 - When a folder is renamed, the sidecar with the old name stays. Musica never deletes files beside the music.
 - `Library(measuresLoudness:)` is off by default so that other tests do not wait for it.
 - Favorites and chosen covers follow an album when it is merged into another.
-- Schema 6 gives artists an identity (D-063). `LibraryStore.assignArtists` runs after every grouping and when the library is opened. To join artists by hand, point a row of `artist_spellings` at another artist and set `by_user`. To separate artists with the same name, set `artist_id` and `artist_by_user` on the album. The next run does the rest, and never changes these rows.
+- Schema 6 gives artists an identity (D-063). `LibraryStore.assignArtists` runs after every grouping and when the library is opened. Spellings are compared exactly since schema 7 (D-065). To join artists by hand, point a row of `artist_spellings` at another artist and set `by_user`. To separate artists with the same name, set `artist_id` and `artist_by_user` on the album. The next run does the rest, and never changes these rows.
