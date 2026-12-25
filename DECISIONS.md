@@ -329,7 +329,13 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** WIIM-030
 
 ## D-067 — The media server is closed unless opened
-- **Status:** Accepted (2026-12-25), not built yet
+- **Status:** Accepted (2026-12-25), built, except browsing the library
 - **Decision:** Sharing is turned on for each network by itself, separately from D-066, and each device needs approval. A phone with the WiiM Home app may need approval of its own.
 - **Rationale:** Requested by the user: the library must not be visible on public Wi-Fi unless asked for. UPnP has no passwords, so an address on an approved network can still be faked. The two checks together limit that to people on the user's own network.
 - **Requirements:** SRV-001 to SRV-004
+
+## D-068 — How the media server recognises devices and is found
+- **Status:** Accepted (2026-12-25), follows from D-067
+- **Decision:** A device is recognised by its hardware address, stored as a hash on this Mac, so an approval survives a new network address. Musica answers searches (SSDP) from approved devices only and sends no announcements, because those reach every device. The server is called "Musica" and does not tell the name of the Mac or its owner. Requests from others are cut off without an answer. At most 50 unapproved devices are listed.
+- **Consequences:** A player that only waits for announcements, and never searches, does not find Musica. A phone that changes its private Wi-Fi address needs a new approval. Reading hardware addresses needs macOS's permission for the local network, which Musica already asks for.
+- **Requirements:** WIIM-001, SRV-002, SRV-003

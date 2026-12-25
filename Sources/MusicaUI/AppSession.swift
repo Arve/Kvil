@@ -1,5 +1,6 @@
 import AppKit
 import MusicaLibrary
+import MusicaNetwork
 import MusicaPlayback
 import Observation
 
@@ -30,6 +31,8 @@ public final class AppSession {
     let model: LibraryModel
     let player: Player
     let browser = Browser()
+    /// Nil in tests that do not need it.
+    let sharing: SharingModel?
 
     @ObservationIgnored private let media: any MediaCenter
     @ObservationIgnored private let sleep: SleepGuard
@@ -58,10 +61,11 @@ public final class AppSession {
     }
 
     public convenience init() {
+        let player = Player()
         self.init(
-            model: LibraryModel(measuresLoudness: true, writesSidecars: true), player: Player(),
-            media: SystemMediaCenter(),
-            sleep: SleepGuard(), defaults: .standard)
+            model: LibraryModel(measuresLoudness: true, writesSidecars: true), player: player,
+            media: SystemMediaCenter(), sleep: SleepGuard(), defaults: .standard,
+            sharing: SharingModel(server: LibraryServer(), player: player))
         AppDelegate.beforeQuitting = { [player] in
             if player.isOnNetwork { await player.shutDown() }
         }
@@ -70,9 +74,10 @@ public final class AppSession {
     /// Without `defaults`, nothing is kept between launches.
     init(
         model: LibraryModel, player: Player, media: any MediaCenter, sleep: SleepGuard,
-        defaults: UserDefaults? = nil
+        defaults: UserDefaults? = nil, sharing: SharingModel? = nil
     ) {
         self.defaults = defaults
+        self.sharing = sharing
         keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
         appearance =
             defaults?.string(forKey: Key.appearance).flatMap(Appearance.init) ?? .system

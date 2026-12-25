@@ -8,6 +8,8 @@ public struct HTTPRequest: Sendable {
     /// Names in lower case.
     public var fields: [String: String]
     public var body: Data
+    /// The IPv4 address of the other side.
+    var host: String?
 }
 
 public struct HTTPResponse: Sendable {
@@ -21,6 +23,8 @@ public struct HTTPResponse: Sendable {
     public var body: Body
     /// Called once at the end, with the number of bytes sent, also if the other side hung up.
     var onEnd: (@Sendable (Int) -> Void)?
+    /// Hangs up without a word.
+    static let silence = HTTPResponse(0)
 
     public init(_ status: Int = 200, fields: [String: String] = [:], body: Body = .data(Data())) {
         self.status = status
@@ -109,7 +113,9 @@ public final class HTTPServer: Sendable {
         work.asyncAfter(deadline: .now() + 10, execute: late)
         guard let request = try await Self.read(connection) else { return }
         late.cancel()
-        try await Self.send(await handler(request), request, connection, work)
+        let response = await handler(request)
+        guard response.status != 0 else { return }
+        try await Self.send(response, request, connection, work)
     }
 
     private static func read(_ connection: Connection) async throws -> HTTPRequest? {
@@ -126,7 +132,16 @@ public final class HTTPServer: Sendable {
             }
             return HTTPRequest(
                 method: head.line[0], path: head.line[1], fields: head.fields,
-                body: data.prefix(length))
+                body: data.prefix(length), host: host(connection.raw.endpoint))
+        }
+    }
+
+    private static func host(_ endpoint: NWEndpoint) -> String? {
+        guard case .hostPort(let host, _) = endpoint else { return nil }
+        switch host {
+        case .ipv4: return HTTPClient.text(host)
+        case .ipv6(let address): return address.asIPv4.map { HTTPClient.text(.ipv4($0)) }
+        default: return nil
         }
     }
 

@@ -22,6 +22,7 @@ public struct SettingsView: View {
                     isOn: $session.keepsDisplayAwake)
             }
             NetworkSettings(player: session.player)
+            if let sharing = session.sharing { SharingSettings(sharing: sharing) }
             NormalizationSettings(player: session.player)
             Section("Appearance") {
                 Picker("Appearance", selection: $session.appearance) {
@@ -40,8 +41,9 @@ public struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // Scrolls, because everything at once is taller than the screen of a small Mac.
         .frame(width: 440)
-        .fixedSize()
+        .frame(minHeight: 640, idealHeight: 720, maxHeight: .infinity)
     }
 }
 

@@ -22,6 +22,8 @@ protocol NetworkOutput: OutputSink {
     /// Whether Musica looks for outputs on this network (WIIM-030).
     var search: DeviceSearch { get }
     func scan()
+    /// The names of the outputs by network address.
+    func addresses() async -> [String: String]
     /// The last output was lost because this Mac has no network, not because of the renderer.
     var hasLostNetwork: Bool { get }
     /// Yields when outputs appear or disappear.

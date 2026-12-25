@@ -268,6 +268,9 @@ public final class Player {
     /// Looks for WiiM devices on a network that Musica does not know (WIIM-030).
     public func scanForDevices() { network?.scan() }
 
+    /// The names of the WiiM devices by network address, for the media server (SRV-003).
+    public func rendererAddresses() async -> [String: String] { await network?.addresses() ?? [:] }
+
     /// WIIM-013
     public func maximumVolume(of output: String) -> Double {
         defaults.dictionary(forKey: Key.maximumVolumes)?[output] as? Double ?? 1

@@ -28,6 +28,8 @@ public protocol WiiMDirectory: Sendable {
     func open(_ id: String) async throws -> WiiMDevice
     /// Whether this Mac is on a network, and still has the address it reached a device from.
     func hasNetwork(from address: String?) -> Bool
+    /// The names of the devices by network address, as far as they answer.
+    func addresses() async -> [String: String]
     /// Whether this Mac is on another network than the one it reached a device from.
     func hasMoved(from address: String) -> Bool
     /// Hides a device that does not answer, until it is announced again.
@@ -123,6 +125,15 @@ public final class WiiMFinder: WiiMDirectory {
         let host = try await Self.address(of: endpoint, on: queue)
         let usual = WiiMDevice.usualAddresses(host)
         return try await WiiMDevice(descriptions: usual.descriptions, apis: usual.apis)
+    }
+
+    public func addresses() async -> [String: String] {
+        let found = state.withLockUnchecked { $0.found.values.map { ($0.name, $0.endpoint) } }
+        var addresses: [String: String] = [:]
+        for (name, endpoint) in found {
+            if let host = try? await Self.address(of: endpoint, on: queue) { addresses[host] = name }
+        }
+        return addresses
     }
 
     public func hasNetwork(from address: String?) -> Bool { LocalNetwork.isConnected(from: address) }

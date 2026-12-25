@@ -37,6 +37,7 @@ Musica uses WiiM's playlist service to play (D-058), UPnP for pause, seek, stop 
 - If the device repeats the playlist, Musica stops it (QUE-002). Not handled: a WiiM set to repeat one track. Musica does not change the repeat setting of the device.
 
 ## Finding faults
+Searches and requests to the media server are logged under the category `server`, without addresses.
 What the device reports, and every file it fetches, is in the log of this Mac, without names of music:
 `/usr/bin/log show --last 1h --predicate 'subsystem == "local.musica.app" AND category == "wiim"'`
 
