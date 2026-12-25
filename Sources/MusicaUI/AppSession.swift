@@ -2,6 +2,7 @@ import AppKit
 import MusicaLibrary
 import MusicaNetwork
 import MusicaPlayback
+import MusicaVinyl
 import Observation
 
 /// UI-031
@@ -53,11 +54,21 @@ public final class AppSession {
             applyAppearance()
         }
     }
+    /// UI-010, VIN-013. On by default.
+    var showsRecord: Bool {
+        didSet { defaults?.set(!showsRecord, forKey: Key.hidesRecord) }
+    }
+    /// VIN-012
+    var recordLight: VinylLight {
+        didSet { defaults?.set(try? JSONEncoder().encode(recordLight), forKey: Key.recordLight) }
+    }
     @ObservationIgnored private let defaults: UserDefaults?
     private enum Key {
         static let letsDisplaySleep = "letsDisplaySleep"
         static let appearance = "appearance"
         static let place = "browserPlace"
+        static let hidesRecord = "hidesRecord"
+        static let recordLight = "recordLight"
     }
 
     public convenience init() {
@@ -82,6 +93,10 @@ public final class AppSession {
         self.defaults = defaults
         self.sharing = sharing
         keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
+        showsRecord = defaults?.bool(forKey: Key.hidesRecord) != true
+        recordLight =
+            defaults?.data(forKey: Key.recordLight)
+            .flatMap { try? JSONDecoder().decode(VinylLight.self, from: $0) } ?? .standard
         appearance =
             defaults?.string(forKey: Key.appearance).flatMap(Appearance.init) ?? .system
         self.model = model

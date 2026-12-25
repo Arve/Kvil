@@ -86,6 +86,14 @@ extension Library {
 
     public func setPlaying(_ isPlaying: Bool) { self.isPlaying = isPlaying }
 
+    /// Left and right peak, one byte each, 20 times a second (section 9.2). Tracks that have not been
+    /// measured are left out.
+    public func grooves(_ tracks: [Int64]) async -> [Int64: Data] {
+        var result: [Int64: Data] = [:]
+        for track in tracks { result[track] = (try? await store.groove(track)) ?? nil }
+        return result
+    }
+
     /// What playback needs to know about an album. Albums without values are measured next.
     public func loudness(_ album: Int64, isWanted: Bool = false) async -> AlbumLoudness? {
         let loudness = try? await store.loudness(album)

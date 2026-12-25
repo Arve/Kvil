@@ -28,6 +28,7 @@ public struct SettingsView: View {
                     ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                Toggle("Show a vinyl record in the Full Window Player", isOn: $session.showsRecord)
             }
             Section("Browsing") {
                 Toggle("Hide lossy music", isOn: $model.filter.hidesLossy)

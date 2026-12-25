@@ -56,7 +56,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** Section 9.2
 
 ## D-012 — Record flipping is visual; optional press-next side change
-- **Status:** Accepted (2026-12-21)
+- **Status:** Replaced by D-070 (2026-12-25)
 - **Requirements:** Section 10
 
 ## D-013 — Minimum macOS is 27.2.1
@@ -347,3 +347,30 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** Decided by the user. D-068 assumed that the WiiM fetches the library for the WiiM Home app. That was wrong: with only the WiiM let in, Musica disappeared from the app, and the log showed the phone's searches being ignored. Phones do not say what they are in their searches (the app calls itself "mac/1.0 UPnP/1.1 upnpx/1.0"), so the question cannot be limited to Apple devices. Asking about browsing, and not about searching, keeps devices quiet that only look around.
 - **Consequences:** Devices on a network with sharing on can see that Musica is running. A hardware address can be copied by somebody on the same network. A phone that changes its private address is asked about again.
 - **Requirements:** WIIM-001, SRV-002, SRV-003
+
+## D-070 — How the vinyl record looks and behaves
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Clicking or dragging on the record places the spotlight: the angle gives the direction, and the distance from the centre how low the light is. The record is turned by hand only if the user has chosen to pause between sides, with a button that shows only during that pause. The label is the album cover, cut to a circle. Only albums without one get two colours with title and artist, as in the mockup (corrected by the user, who had not meant a label in the colours of the cover). A setting chooses between record and cover. No tonearm.
+- **Rationale:** Decided by the user. A click can mean only one thing, and turning the record matters only when the music waits for it.
+- **Consequences:** The shader is compiled from source when the first record is shown, so building needs no Metal compiler. A disc may hold up to 52 minutes, because the specification says "approximately 50".
+- **Requirements:** VIN-010, VIN-012 to VIN-014, UI-010
+
+## D-071 — Groove spacing follows a real record
+- **Status:** Accepted (2026-12-25)
+- **Decision:** The space for each turn grows with the level, from about 0.03 mm in silence to 0.19 mm at full level (at 33⅓ RPM), and is squeezed only if the side would not fit.
+- **Rationale:** Measured on a photo of side A of "MCMXC a.D." (`Mockups/enigma-mcm.jpeg`) against the same tracks in the user's library. The spacing there went from 0.070 mm in the quietest track to 0.119 mm in the loudest. The earlier rule gave the same order, but half the difference.
+- **Requirements:** VIN-008, VIN-011
+
+## D-072 — The record as the eye sees it
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Gaps between tracks are 0.9 mm with one line, and are left out where the level never drops below about −48 dB within a quarter of a second of the join. In the user's library that is 418 of 3,189 joins, such as "Time" and "The Great Gig in the Sky". The music is spread out by up to 45 % so that most sides end 10 mm from the label. The lead-in is as on `Mockups/enigma-mcm.jpeg`, 5 mm and nearly plain. Light from everywhere is much weaker, with a few glints.
+- **Rationale:** The user's observations. The wide runout on that record is a special case, and a camera catches more light than the eye does.
+- **Consequences:** The proportions between loud and quiet tracks still follow D-071, but not the absolute spacing.
+- **Requirements:** VIN-005 to VIN-007, VIN-015
+
+## D-073 — Whatever moves all the time is not drawn by SwiftUI
+- **Status:** Accepted (2026-12-25)
+- **Decision:** The playback position is drawn by an AppKit view (`PositionControl`) that moves its own layers, without any layout. The same goes for anything else that changes several times a second. It draws nothing while the window is hidden.
+- **Rationale:** The user saw over 40 % processor use while playing on a WiiM. Every step of the position, four times a second, made SwiftUI lay out the whole window again. Measured off screen on an M1, with a simulated WiiM: 15 to 22 % before, also while paused, and 0.1 to 1.7 % after. The connection to the WiiM takes 1 to 3 %. On the real WiiM, measured once with the user's permission: 10 to 28 % before, 1 to 3 % after, on every page. A SwiftUI view of its own for the position was tried first and did not help, because AppKit still went through the layout of the whole window.
+- **Consequences:** Dragging, the keyboard and VoiceOver are handled by the AppKit view. A test checks that moving causes no layout.
+- **Requirements:** PLAY-001, PLAY-007, UI-027, UI-028
