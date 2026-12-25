@@ -43,8 +43,6 @@ struct ServerSearchTests {
         #expect(try count("urn:schemas-upnp-org:service:ContentDirectory:1") == 1)
         #expect(try count("urn:dial-multiscreen-org:service:dial:1") == 0 && count("uuid:other") == 0)
         #expect(ServerSearch(Self.search("ssdp:all", man: "x")) == nil)
-        #expect(ServerSearch(Self.search("ssdp:all"))?.client == nil)
-        #expect(ServerSearch(Self.search("ssdp:all\r\nUSER-AGENT: iOS/27 X/1"))?.client == "iOS/27 X/1")
         #expect(ServerSearch(Data("NOTIFY * HTTP/1.1\r\nNTS: ssdp:alive\r\n\r\n".utf8)) == nil)
         #expect(ServerSearch(Data([0xFF, 0, 1])) == nil && ServerSearch(Data()) == nil)
     }
@@ -96,25 +94,28 @@ struct LibraryServerTests {
         private(set) var searches = FakeSearches()
         /// The WiiM devices that Musica has found.
         let players = OSAllocatedUnfairLock<Set<String>>(initialState: ["127.0.0.1"])
+        /// What this Mac is recognised as when it plays the part of another device.
+        let device = OSAllocatedUnfairLock<String?>(initialState: "phone")
         let suite = "musica-test-\(UUID())"
         let defaults: UserDefaults
         private(set) var server: LibraryServer
         init() {
             defaults = UserDefaults(suiteName: suite)!
-            server = Self.make(defaults, network, searches, players)
+            server = Self.make(defaults, network, searches, players, device)
         }
         deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
         func restart() {
             searches = FakeSearches()
-            server = Self.make(defaults, network, searches, players)
+            server = Self.make(defaults, network, searches, players, device)
         }
         private static func make(
             _ defaults: UserDefaults, _ network: FakeNetwork, _ searches: FakeSearches,
-            _ players: OSAllocatedUnfairLock<Set<String>>
+            _ players: OSAllocatedUnfairLock<Set<String>>, _ device: OSAllocatedUnfairLock<String?>
         ) -> LibraryServer {
             LibraryServer(
                 defaults: defaults, networks: network, searches: searches, patience: .zero,
-                players: { players.withLock { $0 } })
+                holding: .milliseconds(300), identify: { _ in device.withLock { $0 } },
+                name: { _ in "iphone" }, players: { players.withLock { $0 } })
         }
         /// Where the last answer says the server is.
         var location: URL? {
@@ -149,26 +150,96 @@ struct LibraryServerTests {
         await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
     }
 
-    @Test("SRV-003: a device that is not a known WiiM gets no answer at all")
+    private static func browse(_ base: URL) async throws -> Int {
+        try await HTTPClient(timeout: 5).request(
+            URL(string: "/directory", relativeTo: base)!.absoluteURL, method: "POST",
+            fields: ["SOAPACTION": "\"\(ServerSearch.serviceTypes[0])#Browse\""],
+            body: Data("<a><ObjectID>0</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag></a>".utf8)
+        ).status
+    }
+
+    @Test("SRV-003: a new device sees that Musica exists, and browses only when the user allows it")
     func strangers() async throws {
         let s = Setup()
+        s.players.withLock { $0 = ["127.0.0.2"] }
         s.server.setOn(true)
         #expect(await s.isFound())
         let url = try #require(s.location)
-        // A WiiM that misses one question is not cut off.
-        s.players.withLock { $0 = [] }
-        s.searches.search()
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(await s.isFound())
-        // The same address, but the WiiM has moved to another one.
+        #expect(try await HTTPClient(timeout: 2).request(url).status == 200)
+        // Anything but browsing is refused without a question.
+        #expect(try await HTTPClient(timeout: 2).request(url.deletingLastPathComponent().appending(path: "track")).status == 500)
+        #expect(s.server.state.question == nil)
+        // Nobody answers. The question stays, and is asked only once.
+        #expect(try await Self.browse(url) == 500)
+        #expect(try await Self.browse(url) == 500)
+        #expect(s.server.state.question == DeviceQuestion(id: "phone", name: "iphone"))
+        // The device gets its answer while it waits.
+        async let waiting = Self.browse(url)
+        s.server.answer("phone", isAllowed: true)
+        #expect(try await waiting == 200)
+        #expect(s.server.state.question == nil && s.server.state.answered == 1)
+        s.server.forgetAnswers()
+        #expect(try await Self.browse(url) == 500)
+        s.server.answer("phone", isAllowed: false)
+        #expect(try await Self.browse(url) == 500)
+        #expect(s.server.state.question == nil && s.server.state.answered == 1)
+    }
+
+    @Test("SRV-003: a WiiM is never asked about, and a device that cannot be recognised is refused")
+    func withoutQuestion() async throws {
+        let s = Setup()
         s.players.withLock { $0 = ["127.0.0.2"] }
-        s.searches.search()
-        try await Task.sleep(for: .milliseconds(100))
-        let count = s.searches.answers.count
-        for _ in 0..<5 { s.searches.search() }
-        #expect(s.searches.answers.count == count)
-        // Not even a refusal, which would tell that something is there.
-        await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
+        s.server.setOn(true)
+        #expect(await s.isFound())
+        let url = try #require(s.location)
+        s.device.withLock { $0 = nil }
+        #expect(try await Self.browse(url) == 500)
+        #expect(s.server.state.question == nil)
+        // Found by Musica only now.
+        s.players.withLock { $0 = ["127.0.0.1"] }
+        #expect(try await Self.browse(url) == 200)
+        #expect(s.server.state.question == nil)
+    }
+
+    @Test("SRV-003: a question goes away with the network, and an answer survives a restart")
+    func questions() async throws {
+        let s = Setup()
+        s.players.withLock { $0 = [] }
+        s.server.setOn(true)
+        #expect(await s.isFound())
+        #expect(try await Self.browse(#require(s.location)) == 500)
+        s.network.move(to: .networks(["cafe"]))
+        #expect(s.server.state.question == nil)
+        // Too late.
+        s.server.answer("phone", isAllowed: true)
+        #expect(s.server.state.answered == 0)
+        s.network.move(to: .networks(["home"]))
+        #expect(await s.isFound())
+        #expect(await eventually { s.searches.isListening })
+        #expect(await s.isFound())
+        #expect(try await Self.browse(#require(s.location)) == 500)
+        s.server.answer("phone", isAllowed: true)
+        s.restart()
+        #expect(await s.isFound())
+        #expect(try await Self.browse(#require(s.location)) == 200)
+    }
+
+    @Test("SRV-003: a flood of devices gives few questions, and names cannot disturb the dialog")
+    func limits() async {
+        let suite = "musica-test-\(UUID())"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let access = DeviceAccess(
+            defaults: UserDefaults(suiteName: suite)!, holding: .zero,
+            identify: { $0 }, name: { _ in nil }, changed: {})
+        for number in 0..<20 {
+            #expect(await !access.isAllowed("\(number)", asks: true, unless: { false }))
+        }
+        #expect(access.state.question?.name == "A device at 0")
+        for number in 0..<20 { access.answer("\(number)", false) }
+        #expect(access.state.question == nil && access.state.answered == DeviceAccess.limit)
+        #expect(Neighbours.shortName("Kitchen-iPad.lan") == "Kitchen-iPad")
+        #expect(Neighbours.shortName("a\n\u{202E}b\"") == "ab" && Neighbours.shortName(".lan") == nil)
+        #expect(Neighbours.shortName(String(repeating: "a", count: 200))?.count == 40)
     }
 
     @Test("SRV-002: another network closes the server at once, and coming home opens it again")

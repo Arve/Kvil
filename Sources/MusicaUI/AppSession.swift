@@ -242,6 +242,15 @@ public final class AppSession {
         self.window = window
         applyAppearance()
         isFullScreen = window.styleMask.contains(.fullScreen)
+        sharing?.attach(window)
+        for (name, isOpen) in [
+            (NSWindow.didBecomeKeyNotification, true), (NSWindow.willCloseNotification, false),
+        ] {
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) {
+                [weak self, weak window] _ in
+                MainActor.assumeIsolated { self?.sharing?.attach(isOpen ? window : nil) }
+            }
+        }
         for (name, value) in [
             (NSWindow.didEnterFullScreenNotification, true),
             (NSWindow.didExitFullScreenNotification, false),

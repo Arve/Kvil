@@ -8,19 +8,27 @@ public struct SharingState: Equatable, Sendable {
     public var isOn = false
     /// It is on, but could not be started.
     public var hasFailed = false
+    /// A device that waits for the user's answer.
+    public var question: DeviceQuestion?
+    /// How many devices the user has answered for.
+    public var answered = 0
     public init() {}
 }
 
-/// Shares the library with WiiM devices. Faked in tests (TEST-001).
+/// Shares the library with other devices. Faked in tests (TEST-001).
 public protocol LibrarySharing: Sendable {
     var state: SharingState { get }
     /// Yields when the state changes. For one reader.
     func changes() -> AsyncStream<Void>
     func setOn(_ isOn: Bool)
+    func answer(_ device: DeviceQuestion.ID, isAllowed: Bool)
+    /// Musica asks again for every device.
+    func forgetAnswers()
 }
 
-/// The UPnP Media Server (WIIM-001). Runs only on networks where the user turned it on, and answers
-/// only the WiiM devices that Musica itself has found (SRV-002, SRV-003). Others get no answer.
+/// The UPnP Media Server (WIIM-001). Runs only on networks where the user turned it on (SRV-002).
+/// Every device there can see that Musica exists. Only the WiiM devices that Musica itself has found,
+/// and devices that the user has allowed, can see the library (SRV-003).
 public final class LibraryServer: LibrarySharing {
     /// The network addresses of the WiiM devices that Musica can play to.
     public typealias Players = @Sendable () async -> Set<String>
@@ -33,8 +41,6 @@ public final class LibraryServer: LibrarySharing {
         var hasFailed = false
         var players: Set<String> = []
         var askedAt: ContinuousClock.Instant?
-        /// Devices whose ignored searches are in the log already.
-        var ignored: Set<String> = []
     }
     private enum Key {
         static let networks = "sharingNetworks"
@@ -52,6 +58,7 @@ public final class LibraryServer: LibrarySharing {
     /// Stays the same, so that players recognise the server.
     let id: String
     private let http: HTTPServer
+    private let access: DeviceAccess
     private let stream = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
     private let work = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
     private let questions = AsyncStream.makeStream(
@@ -60,12 +67,15 @@ public final class LibraryServer: LibrarySharing {
     public convenience init(defaults: UserDefaults = .standard, players: @escaping Players) {
         self.init(
             defaults: defaults, networks: SystemNetwork(), searches: SearchSocket(),
+            identify: { await Neighbours.id(of: $0) }, name: { await Neighbours.name(of: $0) },
             players: players)
     }
 
     init(
         defaults: UserDefaults, networks: any NetworkSource, searches: any SearchListener,
-        patience: Duration = .seconds(5), players: @escaping Players
+        patience: Duration = .seconds(5), holding: Duration = .seconds(30),
+        identify: @escaping DeviceAccess.Lookup, name: @escaping DeviceAccess.Lookup,
+        players: @escaping Players
     ) {
         let id = defaults.string(forKey: Key.server) ?? UUID().uuidString.lowercased()
         defaults.set(id, forKey: Key.server)
@@ -80,10 +90,22 @@ public final class LibraryServer: LibrarySharing {
         self.searches = searches
         self.players = players
         self.patience = patience
+        let changed = stream.continuation
+        let access = DeviceAccess(
+            defaults: defaults, holding: holding, identify: identify, name: name,
+            changed: { changed.yield() })
+        self.access = access
         http = HTTPServer { request in
-            guard let host = request.host,
-                locked.withLock({ $0.policy.isOpen && $0.players.contains(host) })
-            else { return .silence }
+            let isOpen: @Sendable () -> Bool = { locked.withLock { $0.policy.isOpen } }
+            guard let host = request.host, isOpen() else { return .silence }
+            if !ServerDescription.isPublic(request), !locked.withLock({ $0.players.contains(host) }) {
+                // Nobody is asked about a WiiM that Musica just has not looked up yet.
+                let isAllowed = await access.isAllowed(
+                    host, asks: ServerDescription.isBrowsing(request),
+                    unless: { await players().contains(host) })
+                guard isOpen() else { return .silence }
+                guard isAllowed else { return ServerDescription.accessDenied }
+            }
             Self.log.notice("\(request.method, privacy: .public) \(request.path, privacy: .public)")
             return ServerDescription.answer(request, server: id)
         }
@@ -108,8 +130,10 @@ public final class LibraryServer: LibrarySharing {
     // MARK: - LibrarySharing
 
     public var state: SharingState {
-        locked.withLock { locked in
+        let (question, answered) = access.state
+        return locked.withLock { locked in
             var state = SharingState()
+            (state.question, state.answered) = (question, answered)
             if case .networks = locked.policy.place { state.isPossible = true }
             state.isOn = locked.policy.isOpen
             state.hasFailed = state.isOn && locked.hasFailed
@@ -118,6 +142,10 @@ public final class LibraryServer: LibrarySharing {
     }
     public func changes() -> AsyncStream<Void> { stream.stream }
     public func setOn(_ isOn: Bool) { change { $0.policy.setOpen(isOn) } }
+    public func answer(_ device: DeviceQuestion.ID, isAllowed: Bool) {
+        access.answer(device, isAllowed)
+    }
+    public func forgetAnswers() { access.forget() }
 
     // MARK: - Running
 
@@ -128,6 +156,8 @@ public final class LibraryServer: LibrarySharing {
             return (old, state.policy)
         }
         guard old != new else { return }
+        // Whoever was asking is on a network that is closed now.
+        access.withdraw()
         if old.networks != new.networks {
             defaults.withLockUnchecked { $0.set(new.networks.sorted(), forKey: Key.networks) }
         }
@@ -174,24 +204,15 @@ public final class LibraryServer: LibrarySharing {
         stream.continuation.yield()
     }
 
-    /// Players repeat their searches every few seconds, so a WiiM that is not known yet, or has a new
-    /// address, gets its answer the next time.
+    /// Every device on an open network gets an answer (D-069).
     private func heard(_ data: Data, _ host: String, _ port: UInt16) {
         guard let search = ServerSearch(data) else { return }
         let matches = search.matches(server: id)
         guard !matches.isEmpty else { return }
         questions.continuation.yield()
-        let server = locked.withLock {
-            $0.policy.isOpen && $0.players.contains(host) ? $0.port : nil
-        }
-        guard let server, let local = IPv4.localAddress(towards: host) else {
-            let isNew = locked.withLock { $0.ignored.count < 50 && $0.ignored.insert(host).inserted }
-            if isNew {
-                Self.log.notice("ignored a search for \(search.target, privacy: .public) from \(search.client ?? "a device that does not say what it is", privacy: .public)")
-            }
-            return
-        }
-        Self.log.notice("answered a search for \(search.target, privacy: .public)")
+        let server = locked.withLock { $0.policy.isOpen ? $0.port : nil }
+        guard let server, let local = IPv4.localAddress(towards: host) else { return }
+        Self.log.info("answered a search for \(search.target, privacy: .public)")
         for match in matches {
             searches.send(
                 ServerSearch.answer(

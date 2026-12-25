@@ -1,13 +1,15 @@
+import AppKit
 import MusicaNetwork
 import Observation
 import SwiftUI
 
-/// Whether WiiM devices can browse the library (SRV-002, SRV-003).
+/// Whether other devices can browse the library (SRV-002, SRV-003).
 @MainActor
 @Observable
 final class SharingModel {
     private(set) var state: SharingState
     @ObservationIgnored private let server: any LibrarySharing
+    @ObservationIgnored private let prompt = SharingPrompt()
 
     init(server: any LibrarySharing) {
         self.server = server
@@ -16,18 +18,39 @@ final class SharingModel {
         Task { [weak self] in
             for await _ in changes {
                 guard let self else { return }
-                if state != self.server.state { state = self.server.state }
+                refresh()
             }
         }
     }
 
+    /// The window that questions are shown in.
+    func attach(_ window: NSWindow?) {
+        prompt.window = window
+        ask()
+    }
+    private func refresh() {
+        if state != server.state { state = server.state }
+        ask()
+    }
+    private func ask() {
+        prompt.show(state.question) { [weak self] device, isAllowed in
+            guard let self else { return }
+            server.answer(device, isAllowed: isAllowed)
+            refresh()
+        }
+    }
+    func forgetAnswers() {
+        server.forgetAnswers()
+        refresh()
+    }
+
     func setOn(_ isOn: Bool) {
         server.setOn(isOn)
-        state = server.state
+        refresh()
     }
 }
 
-/// Part of the WiiM settings. One switch, because Musica already knows the devices.
+/// Part of the WiiM settings. One switch, and no list of devices (D-069).
 struct SharingSettings: View {
     let sharing: SharingModel
 
@@ -38,6 +61,15 @@ struct SharingSettings: View {
             isOn: Binding { state.isOn } set: { sharing.setOn($0) })
             .disabled(!state.isPossible)
         Text(Self.explanation(state)).font(.caption).foregroundStyle(.secondary)
+        if state.answered > 0 {
+            LabeledContent(Self.remembered(state.answered)) {
+                Button("Ask Again") { sharing.forgetAnswers() }
+            }
+        }
+    }
+
+    static func remembered(_ count: Int) -> String {
+        "Musica remembers your answer for \(count) \(count == 1 ? "device" : "devices")"
     }
 
     static func explanation(_ state: SharingState) -> String {
@@ -46,7 +78,10 @@ struct SharingSettings: View {
         } else if state.hasFailed {
             "Sharing could not be started. Turn it off and on to try again."
         } else {
-            "Musica appears under Home Music Share in the WiiM Home app. Only WiiM devices can find it."
+            """
+            Musica appears under Home Music Share in the WiiM Home app. Musica asks you the first time \
+            a phone or another device wants to browse.
+            """
         }
     }
 }

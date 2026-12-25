@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.21.0  
+**Version:** 0.22.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -539,7 +539,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | WIIM-016 | When a WiiM is the selected output, the app MUST show what it is playing. |
 | SRV-001 | An option, off by default, MUST let the UPnP Media Server keep running after the last window closes, discoverable by compatible streamers. Devices going offline is acceptable. |
 | SRV-002 | The UPnP Media Server MUST be off by default, and MUST run only on networks where the user has turned it on. Elsewhere it MUST NOT announce itself or answer. |
-| SRV-003 | The UPnP Media Server MUST answer only WiiM devices that Musica has found itself, without asking the user to approve each one. Other devices MUST get no answer and MUST NOT be shown. Musica MUST NOT announce itself to the whole network. |
+| SRV-003 | The UPnP Media Server MUST let WiiM devices that Musica has found itself use the library without asking. Other devices on the network MAY see that Musica exists, but nothing about the library. The first time one of them tries to browse, Musica MUST ask the user in a dialog that names the device, and MUST remember the answer. The user MUST be able to make Musica ask again. A device that cannot be recognised again MUST be refused. Musica MUST NOT list devices for approval, and MUST NOT announce itself to the whole network. |
 | SRV-004 | The UPnP Media Server MUST follow the filters for lossy music and singles, MUST NOT count towards the play history, and MUST be read-only. |
 | PERF-001 | MUST handle 8 TB with equal track counts of 24/192 ALAC and 128 kbps MP3 (roughly 100,000 tracks). |
 | PERF-002 | Scanning and library size MUST NOT block or lag the UI, or delay playback at startup. Scans run in the background and resume after interruption. |

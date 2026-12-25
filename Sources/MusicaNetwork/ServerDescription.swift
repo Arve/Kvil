@@ -18,6 +18,28 @@ enum ServerDescription {
         }
     }
 
+    /// What every device may ask for. It tells that Musica is here, and nothing about the library.
+    static func isPublic(_ request: HTTPRequest) -> Bool {
+        switch request.path {
+        case "/description.xml", "/directory.xml", "/connections.xml", "/connections": true
+        case "/directory":
+            ["GetSearchCapabilities", "GetSortCapabilities", "GetSystemUpdateID"]
+                .contains(action(request)?.name)
+        default: false
+        }
+    }
+    static func isBrowsing(_ request: HTTPRequest) -> Bool {
+        request.method == "POST" && request.path == "/directory" && action(request)?.name == "Browse"
+    }
+    static let accessDenied = fault(Refusal(code: 801, text: "Access denied"))
+
+    /// The action and its service, as named by the caller.
+    private static func action(_ request: HTTPRequest) -> (service: String, name: String)? {
+        let field = (request.fields["soapaction"] ?? "").trimmingCharacters(in: ["\"", " "])
+        let parts = field.split(separator: "#").map(String.init)
+        return parts.count == 2 ? (parts[0], parts[1]) : nil
+    }
+
     private static func xml(_ text: String, _ status: Int = 200) -> HTTPResponse {
         HTTPResponse(
             status, fields: ["Content-Type": "text/xml; charset=\"utf-8\"", "EXT": ""],
@@ -127,28 +149,31 @@ enum ServerDescription {
         _ request: HTTPRequest, _ service: String,
         _ perform: (String, (String) -> String?) throws(Refusal) -> Values
     ) -> HTTPResponse {
-        let field = (request.fields["soapaction"] ?? "").trimmingCharacters(in: ["\"", " "])
-        let parts = field.split(separator: "#")
         do throws(Refusal) {
-            guard parts.count == 2, parts[0] == service else { throw .unknownAction }
+            guard let (wanted, action) = action(request), wanted == service else {
+                throw .unknownAction
+            }
             // Never fetches anything that the document points to.
             guard let body = try? XMLDocument(
                 data: request.body, options: .nodeLoadExternalEntitiesNever)
             else { throw .badArguments }
-            let action = String(parts[1])
             let values = try perform(action) { name in
                 try? body.nodes(forXPath: "//*[local-name()='\(name)']").first?.stringValue
             }
             let result = values.map { "<\($0.name)>\(escaped($0.value))</\($0.name)>" }.joined()
             return envelope("<u:\(action)Response xmlns:u=\"\(service)\">\(result)</u:\(action)Response>")
         } catch {
-            return envelope(
-                """
-                <s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail>\
-                <UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>\(error.code)</errorCode>\
-                <errorDescription>\(error.text)</errorDescription></UPnPError></detail></s:Fault>
-                """, 500)
+            return fault(error)
         }
+    }
+
+    private static func fault(_ error: Refusal) -> HTTPResponse {
+        envelope(
+            """
+            <s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail>\
+            <UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>\(error.code)</errorCode>\
+            <errorDescription>\(error.text)</errorDescription></UPnPError></detail></s:Fault>
+            """, 500)
     }
 
     private static func envelope(_ body: String, _ status: Int = 200) -> HTTPResponse {
