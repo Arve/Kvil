@@ -189,6 +189,7 @@ struct VolumeSlider: View {
             Image(systemName: "speaker.wave.3.fill")
         }
         .labelsHidden()
+        .tint(Color(nsColor: SliderColor.native))
         .disabled(!player.isVolumeKnown)
         .help(help)
     }

@@ -39,6 +39,11 @@ struct PositionSlider: View {
     }
 }
 
+/// Sliders are not coloured, because the knob says enough (UI-039).
+enum SliderColor {
+    static let native = NSColor.secondaryLabelColor
+}
+
 final class PositionControl: NSView {
     struct Values: Equatable {
         var track: Int64
@@ -76,6 +81,7 @@ final class PositionControl: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         if let slider {
+            slider.trackFillColor = SliderColor.native
             slider.target = self
             slider.action = #selector(slid)
             slider.onDrag = { [weak self] in self?.dragging($0) }

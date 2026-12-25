@@ -159,6 +159,17 @@ struct PositionSliderTests {
         control.stop()
     }
 
+    @Test("UI-039: the position slider and the volume have no colour", arguments: [NSAppearance.Name.aqua, .darkAqua])
+    func monochrome(appearance: NSAppearance.Name) throws {
+        let control = control(isLarge: true)
+        let slider = try #require(control.subviews.first as? NSSlider)
+        #expect(slider.trackFillColor == SliderColor.native)
+        try #require(NSAppearance(named: appearance)).performAsCurrentDrawingAppearance {
+            #expect(SliderColor.native.usingColorSpace(.sRGB)?.saturationComponent == 0)
+        }
+        control.stop()
+    }
+
     @Test("VoiceOver can read and move the line")
     func accessibility() {
         let control = control(isLarge: false)

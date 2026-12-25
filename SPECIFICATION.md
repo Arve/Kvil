@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.25.0  
+**Version:** 0.26.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -525,6 +525,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-036 | Track and album menus MUST offer Edit Info, for one track, several tracks or a whole album. Album menus MUST lead to the album's folders in the file browser. |
 | UI-037 | Controls that are used often, such as the playback controls, MUST stay in a fixed place in the window, whatever a page contains. |
 | UI-038 | The cover in the playback controls MUST open a page titled "Now Playing". It shows the playing album with its controls and tracks. After its last track, each queued album follows below a divider, with its own cover and tracks. The page moves on when the next album starts. Queued albums cannot be changed or started from there (QUE-002, QUE-003). The view that fills the window (UI-008, UI-026, UI-027, AUD-012), called Now Playing in those requirements, is named "Full Window Player" in the application. |
+| UI-039 | The volume and position sliders MUST be monochrome, without the accent colour. The knob is enough to show that they can be moved. |
 | UI-019 | Favorites apply to albums and artists, and MUST be available from the media browser. A favorite artist does not make its albums favorites. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
