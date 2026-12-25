@@ -49,6 +49,7 @@ Do not begin a phase merely because it appears here. Confirm scope and dependenc
   - [x] Louder music takes about twice as much more room as before, measured on a photo of a real record (D-071).
   - [ ] The user judges the look. Suggested after comparing with `Mockups/enigma-mcm.jpeg`, not built: a calmer surface.
   - [x] The user's observations: slightly narrower gaps, none where tracks run together, a narrower runout, the lead-in of a real record, and nearly black outside the light (D-072).
+  - [x] High processor use while playing, reported by the user: the position is no longer drawn by SwiftUI (D-073, `PositionSlider.swift`, 6 new tests). Not specific to the WiiM. The user still has to check it on the real device.
 - [ ] **`vinyl-sides`** (VIN-010): turning over at the end of a side, and the option to wait there.
 
 ## Paused: P6 part B, the media server

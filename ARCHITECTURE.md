@@ -96,6 +96,9 @@ Separate from `MediaServer`, which lends files to a WiiM that Musica controls.
 
 Other subsystem design remains to be documented.
 
+## Things that move
+SwiftUI lays out the whole window for every change, so views that change several times a second are AppKit or Metal views that need no layout: `PositionControl` and `VinylDisplay` (D-073).
+
 ## Vinyl
 - `VinylLayout`: speed and sides. `VinylGrooves`: turns the stored levels into a surface: one row of levels for each turn, and a profile from the centre to the edge.
 - `VinylShader`: finds the turn of the music under each pixel, so louder passages look rougher. The light stands still while the record turns.
