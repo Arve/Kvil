@@ -5,6 +5,7 @@
 ## Current modules
 Swift package, defined in `Package.swift`:
 - `MusicaApp`: executable entry point and scenes only.
+- `MusicaVinyl`: draws the record with Metal. Knows nothing about the library or playback.
 - `MusicaUI`: views and app lifecycle. Uses `Library` only through its public interface, and `MusicaNetwork` only for the media server.
 - `MusicaPlayback`: queue, decoding, outputs and volume. No UI, and no dependency on the library.
 - `MusicaNetwork`: finds and controls WiiM devices and serves files to them. Knows nothing about the queue or the library.
@@ -94,3 +95,8 @@ Separate from `MediaServer`, which lends files to a WiiM that Musica controls.
 - `SharingModel`, `SharingPrompt`: the switch in Settings, and the dialog about a new device.
 
 Other subsystem design remains to be documented.
+
+## Vinyl
+- `VinylLayout`: speed and sides. `VinylGrooves`: turns the stored levels into a surface: one row of levels for each turn, and a profile from the centre to the edge.
+- `VinylShader`: finds the turn of the music under each pixel, so louder passages look rougher. The light stands still while the record turns.
+- `VinylLight`: where the user points, as direction and height. `VinylLabel`: colours of the cover and the text.

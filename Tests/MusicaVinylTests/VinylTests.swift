@@ -1,0 +1,126 @@
+import AppKit
+import Testing
+
+@testable import MusicaVinyl
+
+struct VinylLayoutTests {
+    @Test("VIN-010: up to 25 minutes is 45 RPM, more is 33⅓, and long albums need more discs")
+    func layout() {
+        #expect(VinylLayout(durations: [600, 900]).speed == 45)
+        #expect(abs(VinylLayout(durations: [600, 901]).speed - 33.333) < 0.001)
+        #expect(VinylLayout(durations: [Double](repeating: 300, count: 10)).sides == [0..<5, 5..<10])
+        #expect(VinylLayout(durations: [Double](repeating: 300, count: 12)).sides.count == 4)
+        // Even sides, and tracks stay whole.
+        #expect(VinylLayout(durations: [900, 200, 200, 300]).sides == [0..<1, 1..<4])
+        #expect(VinylLayout(durations: [4000]).sides == [0..<1])
+        #expect(VinylLayout(durations: []).sides.isEmpty)
+        let layout = VinylLayout(durations: (0..<57).map { Double(100 + $0 * 37 % 200) })
+        #expect(layout.sides.flatMap { Array($0) } == Array(0..<57) && layout.sides.allSatisfy { !$0.isEmpty })
+        #expect(layout.side(of: 0) == 0 && layout.side(of: 56) == layout.sides.count - 1 && layout.side(of: 57) == nil)
+    }
+}
+
+struct VinylLightTests {
+    @Test("VIN-012: the angle gives the direction, and the distance how low the light is")
+    func light() {
+        #expect(abs(VinylLight(x: -0.5, y: 0.5).angle - .pi * 0.75) < 0.0001)
+        let heights = [0.1, 0.4, 0.6, 0.8, 1.0].map { VinylLight(x: 0, y: -$0).elevation * 180 / .pi }
+        #expect(zip(heights, heights.dropFirst()).allSatisfy { $0 > $1 })
+        #expect(heights.first! <= 70 && heights.last! > 5 && heights.last! < 15)
+        // Outside the record counts as its edge.
+        let far = VinylLight(x: 30, y: 40)
+        #expect(abs(far.x - 0.6) < 0.0001 && abs(far.y - 0.8) < 0.0001)
+        #expect(VinylLight(x: .nan, y: 0) == VinylLight(x: 0, y: 0))
+    }
+}
+
+struct VinylGroovesTests {
+    static func track(_ seconds: Double, _ level: UInt8) -> VinylTrack {
+        VinylTrack(duration: seconds, levels: Data(repeating: level, count: Int(seconds * 20) * 2))
+    }
+
+    @Test("VIN-006, VIN-007: the runout is wide, however long the side is")
+    func runout() {
+        for (tracks, speed) in [([Self.track(200, 200)], 45.0), ([Self.track(1500, 255)], 100.0 / 3), ([Self.track(4000, 255)], 100.0 / 3)] {
+            let grooves = VinylGrooves(tracks, speed: speed)
+            #expect(grooves.musicEnd >= VinylGrooves.label + VinylGrooves.runout - 0.01)
+            #expect(grooves.musicEnd - VinylGrooves.label > 3 * (VinylGrooves.edge - VinylGrooves.musicStart))
+            #expect(grooves.profile.allSatisfy { $0.x.isFinite && $0.x <= Float(grooves.rows) && $0.z.isFinite })
+        }
+    }
+
+    @Test("VIN-011: loud and quiet music are in their places, with a smooth gap between the tracks")
+    func levels() throws {
+        let grooves = VinylGrooves([Self.track(300, 60), Self.track(300, 240)], speed: 100 / 3)
+        #expect(grooves.rows == 334)
+        #expect(grooves.levels.first == 60 && grooves.levels.last == 240)
+        #expect(grooves.levels.count == grooves.rows * (VinylGrooves.columns + 1) * 2)
+        let inMusic = grooves.profile.enumerated().filter { Float($0.offset) * VinylGrooves.reach / 4095 > grooves.musicEnd + 0.1 && Float($0.offset) * VinylGrooves.reach / 4095 < VinylGrooves.musicStart - 0.1 }.map(\.element)
+        // Seen from the centre: loud, gap, quiet.
+        let (inner, outer) = (try #require(inMusic.first), try #require(inMusic.last))
+        #expect(inner.w > 0.9 && outer.w < 0.3)
+        #expect(inMusic.contains { $0.y == 1 })
+        // Not measured, or shorter than expected.
+        #expect(VinylGrooves([VinylTrack(duration: 100, levels: Data())], speed: 45).rows == 75)
+        #expect(VinylGrooves([VinylTrack(duration: 100, levels: Data([1, 2]))], speed: 45).rows == 75)
+        #expect(VinylGrooves([], speed: 45).rows == 1)
+    }
+}
+
+struct VinylPictureTests {
+    private static func pixels(_ image: CGImage) -> (Int, Int) -> (Double, Double) {
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        return { x, y in
+            guard let colour = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return (0, 0) }
+            return (Double(colour.redComponent + colour.greenComponent + colour.blueComponent) / 3, Double(colour.alphaComponent))
+        }
+    }
+
+    @Test("VIN-004, VIN-005, VIN-012: the streak is where the light is, and grooves show everywhere")
+    func picture() throws {
+        let renderer = try #require(VinylRenderer(), "The shader must compile")
+        let side = VinylSide(
+            [VinylGroovesTests.track(1200, 180)], speed: 100 / 3,
+            label: VinylLabel(title: "Title", artist: "Artist", upper: .init(0, 0.5, 0), lower: .init(0.9, 0.5, 0)))
+        renderer.show(side)
+        /// Mean brightness of the music at an angle, against the clock from the right.
+        func music(_ image: CGImage, _ angle: Double) -> Double {
+            let at = Self.pixels(image)
+            let values = (0..<60).map { step in
+                let r = 100.0 + Double(step)
+                return at(Int(200 + r * cos(angle * .pi / 180)), Int(200 - r * sin(angle * .pi / 180))).0
+            }
+            return values.reduce(0, +) / Double(values.count)
+        }
+        for angle in [0.0, 135, 250] {
+            let light = VinylLight(x: 0.8 * cos(angle * .pi / 180), y: 0.8 * sin(angle * .pi / 180))
+            let image = try #require(renderer.image(size: 400, turns: 0.3, light: light))
+            let (near, far, beside) = (music(image, angle), music(image, angle + 180), music(image, angle + 90))
+            #expect(near > far * 1.2 && far > beside * 1.2)
+            #expect(beside > 0.03)
+            let at = Self.pixels(image)
+            #expect(at(2, 2).1 == 0 && at(200, 20).1 == 1)
+        }
+    }
+
+    @Test("VIN-014: the label has two colours of the cover")
+    func label() throws {
+        let context = try #require(CGContext(
+            data: nil, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(CGColor(srgbRed: 0.8, green: 0.1, blue: 0.1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 100, height: 60))
+        context.setFillColor(CGColor(srgbRed: 0.1, green: 0.2, blue: 0.8, alpha: 1))
+        context.fill(CGRect(x: 0, y: 60, width: 100, height: 40))
+        let cover = try #require(context.makeImage())
+        let inks = try #require(VinylLabel.inks(of: cover))
+        #expect(inks.upper.red > 0.6 && inks.lower.blue > 0.6)
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+        let black = try #require(context.makeImage())
+        let dark = try #require(VinylLabel.inks(of: black))
+        #expect(dark.upper.distance(dark.lower) > 0.05 && dark.upper.red > 0.2)
+        let long = VinylLabel(title: String(repeating: "Very long ", count: 40), artist: "", upper: inks.upper, lower: inks.lower)
+        #expect(long.image(size: 256)?.width == 256)
+    }
+}

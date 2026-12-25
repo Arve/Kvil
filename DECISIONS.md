@@ -56,7 +56,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** Section 9.2
 
 ## D-012 — Record flipping is visual; optional press-next side change
-- **Status:** Accepted (2026-12-21)
+- **Status:** Replaced by D-070 (2026-12-25)
 - **Requirements:** Section 10
 
 ## D-013 — Minimum macOS is 27.2.1
@@ -347,3 +347,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** Decided by the user. D-068 assumed that the WiiM fetches the library for the WiiM Home app. That was wrong: with only the WiiM let in, Musica disappeared from the app, and the log showed the phone's searches being ignored. Phones do not say what they are in their searches (the app calls itself "mac/1.0 UPnP/1.1 upnpx/1.0"), so the question cannot be limited to Apple devices. Asking about browsing, and not about searching, keeps devices quiet that only look around.
 - **Consequences:** Devices on a network with sharing on can see that Musica is running. A hardware address can be copied by somebody on the same network. A phone that changes its private address is asked about again.
 - **Requirements:** WIIM-001, SRV-002, SRV-003
+
+## D-070 — How the vinyl record looks and behaves
+- **Status:** Accepted (2026-12-25)
+- **Decision:** Clicking or dragging on the record places the spotlight: the angle gives the direction, and the distance from the centre how low the light is. The record is turned by hand only if the user has chosen to pause between sides, with a button that shows only during that pause. The label has two colours from the cover, as in the mockup. A setting chooses between record and cover. No tonearm.
+- **Rationale:** Decided by the user. A click can mean only one thing, and turning the record matters only when the music waits for it.
+- **Consequences:** The shader is compiled from source when the first record is shown, so building needs no Metal compiler. A disc may hold up to 52 minutes, because the specification says "approximately 50".
+- **Requirements:** VIN-010, VIN-012 to VIN-014, UI-010

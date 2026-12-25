@@ -42,6 +42,13 @@
 
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
 
+## P8 — Vinyl
+- [ ] **`vinyl-record`** (VIN-001 to VIN-009, VIN-011 to VIN-014, UI-010): in progress.
+  - [x] `MusicaVinyl`: layout, grooves, light, label and renderer, with still pictures of the user's albums.
+  - [ ] The user judges the pictures.
+  - [ ] In the Full Window Player: turning, moving the light, and the setting.
+- [ ] **`vinyl-sides`** (VIN-010): turning over at the end of a side, and the option to wait there.
+
 ## Paused: P6 part B, the media server
 Paused by the user on 2026-12-25. Until step 3 is done, Musica looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
 - [ ] **Step 3, `server-browse`** (WIIM-001, SRV-004). Artists, albums, genres, favorites and recently added, with covers. Original files, never converted. Follows the filters for lossy music and singles, does not count towards the play history, and is read-only.

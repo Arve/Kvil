@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.22.0  
+**Version:** 0.23.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -384,6 +384,9 @@ The application SHOULD import these as temporary values.
 | VIN-009 | Excessive skeuomorphic UI MUST be avoided. |
 | VIN-010 | Vinyl playback speed and album classification MUST follow the rules below. |
 | VIN-011 | Groove rendering SHOULD use a depth map or similar derived from the stored groove data (section 9.2). |
+| VIN-012 | The user MUST be able to place the spotlight by clicking or dragging on the record. The light comes from the direction of the point. The further the point is from the centre, the lower the light, down to almost parallel with the record. This is an indication of the wanted look and MUST NOT be a linear or physical mapping. The choice MUST be kept between launches. |
+| VIN-013 | The record takes the place of the cover in the Full Window Player. A setting MUST let the user show the cover instead (UI-010). The record is the default. |
+| VIN-014 | The label MUST show the title and artist on two colours taken from the album cover. There is no tonearm or turntable. |
 
 Only 12-inch record representations are permitted.
 - Up to 25 minutes: EP, 45 RPM.
@@ -391,9 +394,7 @@ Only 12-inch record representations are permitted.
 
 Albums exceeding approximately 50 minutes MUST be represented by multiple virtual discs, with tracks divided into approximately even sides. Tracks MUST NOT be split between sides.
 
-Manual flipping MUST be optional and disabled by default. The user MUST be able to flip by clicking the record. Flipping is visual and does not change playback order.
-
-An opt-in setting MAY require the user to press next to turn the record at the end of each side (up to about 25 minutes). Playback waits at the end of the side; order is unchanged.
+The record turns over by itself when the music reaches the next side. An opt-in setting, off by default, makes playback wait at the end of each side (up to about 25 minutes) until the user turns the record with a button. The button MUST be shown only while playback waits for it. The order of playback is unchanged.
 
 Any loudness-dependent groove modulation is an artistic approximation, not an actual reconstruction of physical groove geometry.
 
