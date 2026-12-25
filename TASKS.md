@@ -34,7 +34,9 @@
 - **Status:** built. The user saw Musica in the WiiM Home app (2026-12-25). The list of devices to approve was then removed at the user's request.
 - **Requirements:** WIIM-001 (in part), SRV-002, SRV-003.
 - **Files:** `LibraryServer.swift`, `SharingPolicy.swift`, `ServerSearch.swift`, `ServerDescription.swift`, `IPv4.swift`, `HTTPServer.swift`, `SharingSettings.swift`, `SettingsView.swift` (now scrolls), `AppSession.swift`, `Package.swift` (`MusicaUI` uses `MusicaNetwork`).
-- **Tests:** `Scripts/test.sh`, 267 pass. No test from before this step was changed.
+- **Tests:** `Scripts/test.sh`, 269 pass. No test from before this step was changed.
+- **Also fixed:** a crash when a device hung up just as a connection opened. The fault was in the code from P6 part A.
+- **Open:** the user accepts a dialog, "[device name] is trying to connect", for Apple devices whose app looks for Musica itself. Waiting for what such a device says about itself (in the log), and whether the WiiM Home app needs it at all.
 - **Not yet:** the library is empty for the WiiM (step 3). Sharing goes on after the last window closes until step 4 adds the choice (SRV-001).
 - **Decisions:** D-067, D-068.
 

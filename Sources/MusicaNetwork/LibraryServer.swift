@@ -28,6 +28,8 @@ public final class LibraryServer: LibrarySharing {
         var policy: SharingPolicy
         /// Where the running server can be reached.
         var port: UInt16?
+        /// The network that the running server was started on.
+        var startedAt: NetworkPlace?
         var hasFailed = false
         var players: Set<String> = []
         var askedAt: ContinuousClock.Instant?
@@ -145,10 +147,15 @@ public final class LibraryServer: LibrarySharing {
 
     /// Starts or stops what the rules ask for. One at a time.
     private func reconcile() async {
+        // Starting again would break off what a WiiM is fetching.
+        guard locked.withLock({ !$0.policy.isOpen || $0.startedAt != $0.policy.place }) else { return }
         searches.stop()
         http.stop()
-        locked.withLock { ($0.port, $0.hasFailed) = (nil, false) }
-        guard locked.withLock({ $0.policy.isOpen }) else {
+        let place = locked.withLock { state in
+            (state.port, state.startedAt, state.hasFailed) = (nil, nil, false)
+            return state.policy.isOpen ? state.policy.place : nil
+        }
+        guard let place else {
             Self.log.notice("not sharing")
             return
         }
@@ -156,6 +163,7 @@ public final class LibraryServer: LibrarySharing {
             let port = try await http.start()
             locked.withLock { $0.port = port }
             try searches.start { [weak self] data, host, port in self?.heard(data, host, port) }
+            locked.withLock { $0.startedAt = place }
             questions.continuation.yield()
             Self.log.notice("sharing")
         } catch {

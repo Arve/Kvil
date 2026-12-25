@@ -63,6 +63,29 @@ struct HTTPTests {
         #expect(try await client.request(url).status == 404)
     }
 
+    @Test("A connection that reports several results counts only the first")
+    func severalResults() async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            let once = Connection.Once(done)
+            once.finish(.success(()))
+            once.finish(.failure(HTTPError.malformed))
+            once.finish(.failure(CancellationError()))
+        }
+    }
+
+    @Test("Devices that are hung up on again and again do no harm")
+    func hangingUp() async throws {
+        let server = HTTPServer { _ in .silence }
+        let port = try await server.start()
+        defer { server.stop() }
+        let url = URL(string: "http://127.0.0.1:\(port)/")!
+        await withTaskGroup { group in
+            for _ in 0..<200 {
+                group.addTask { _ = try? await HTTPClient(timeout: 2).request(url) }
+            }
+        }
+    }
+
     @Test("A device that never answers does not block for long")
     func timeout() async throws {
         let server = HTTPServer { _ in

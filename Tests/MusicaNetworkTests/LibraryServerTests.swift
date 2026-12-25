@@ -92,7 +92,8 @@ struct LibraryServerTests {
     }
     private final class Setup {
         let network = FakeNetwork()
-        let searches = FakeSearches()
+        /// One for each server, because an old one stops its own when it goes away.
+        private(set) var searches = FakeSearches()
         /// The WiiM devices that Musica has found.
         let players = OSAllocatedUnfairLock<Set<String>>(initialState: ["127.0.0.1"])
         let suite = "musica-test-\(UUID())"
@@ -103,7 +104,10 @@ struct LibraryServerTests {
             server = Self.make(defaults, network, searches, players)
         }
         deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
-        func restart() { server = Self.make(defaults, network, searches, players) }
+        func restart() {
+            searches = FakeSearches()
+            server = Self.make(defaults, network, searches, players)
+        }
         private static func make(
             _ defaults: UserDefaults, _ network: FakeNetwork, _ searches: FakeSearches,
             _ players: OSAllocatedUnfairLock<Set<String>>

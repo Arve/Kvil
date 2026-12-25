@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import os
 
 /// A TCP connection with async calls. Used by both the server and the client.
 final class Connection: Sendable {
@@ -11,22 +12,37 @@ final class Connection: Sendable {
     /// local network.
     func open(on queue: DispatchQueue) async throws {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            let once = Once(done)
             raw.stateUpdateHandler = { [raw] state in
                 switch state {
-                case .ready:
-                    raw.stateUpdateHandler = nil
-                    done.resume()
+                case .ready: once.finish(.success(()))
                 case .waiting(let error), .failed(let error):
-                    raw.stateUpdateHandler = nil
+                    once.finish(.failure(error))
                     raw.cancel()
-                    done.resume(throwing: error)
                 case .cancelled:
                     raw.stateUpdateHandler = nil
-                    done.resume(throwing: CancellationError())
+                    once.finish(.failure(CancellationError()))
                 default: break
                 }
             }
             raw.start(queue: queue)
+        }
+    }
+
+    /// A connection that breaks just as it opens reports more than one result. Only the first counts,
+    /// because a second one would crash.
+    final class Once: Sendable {
+        private let waiting: OSAllocatedUnfairLock<CheckedContinuation<Void, any Error>?>
+
+        init(_ waiting: CheckedContinuation<Void, any Error>) {
+            self.waiting = OSAllocatedUnfairLock(initialState: waiting)
+        }
+        func finish(_ result: Result<Void, any Error>) {
+            let first = waiting.withLock { waiting in
+                defer { waiting = nil }
+                return waiting
+            }
+            first?.resume(with: result)
         }
     }
 
