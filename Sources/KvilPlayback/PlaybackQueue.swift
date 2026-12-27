@@ -43,7 +43,7 @@ public struct PlayableAlbum: Equatable, Sendable, Identifiable {
 }
 
 /// The playing album and the albums after it. Deliberately has no reorder, shuffle, repeat,
-/// remove or clear (QUE-002, QUE-003), and lives in memory only.
+/// remove or clear (QUE-002, QUE-003).
 public struct PlaybackQueue: Equatable, Sendable {
     public struct Entry: Equatable, Sendable, Identifiable {
         /// Differs each time an album is played or queued.
@@ -82,6 +82,12 @@ public struct PlaybackQueue: Equatable, Sendable {
         guard !album.isSingle, !album.tracks.isEmpty else { return false }
         upcoming.append(entry(album))
         return true
+    }
+
+    /// What was there when Kvil was last open.
+    mutating func restore(current album: PlayableAlbum?, at index: Int, upcoming albums: [PlayableAlbum]) {
+        if let album { play(album, at: index) }
+        upcoming = albums.filter { !$0.tracks.isEmpty }.map { entry($0) }
     }
 
     /// Moves to the next track or queued album. At the end, nothing is current.

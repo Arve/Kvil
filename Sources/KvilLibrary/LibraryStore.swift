@@ -822,6 +822,17 @@ actor LibraryStore {
         return folders
     }
 
+    /// The tracks that are still in the library, with their albums.
+    func albums(ofTracks ids: [Int64]) throws -> [Int64: Int64?] {
+        let list = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        let found = try db.query(
+            """
+            SELECT t.id, t.album_id FROM tracks t
+            WHERE \(Self.visible) AND t.id IN (SELECT value FROM json_each(?))
+            """, list) { ($0.int64(0), $0.optionalInt64(1)) }
+        return Dictionary(uniqueKeysWithValues: found)
+    }
+
     func tracks(
         album: Int64? = nil, folders: Set<String>? = nil, _ filter: LibraryFilter = LibraryFilter()
     ) throws -> [LibraryTrack] {

@@ -104,6 +104,12 @@ public final class LibraryModel {
         (try? await library?.tracks(album: album)) ?? []
     }
 
+    /// The tracks that are still in the library, with their albums. Tracks of a folder that is
+    /// offline are still there. Nil if the library does not answer.
+    func albums(ofTracks ids: [Int64]) async -> [Int64: Int64?]? {
+        try? await library?.albums(ofTracks: ids)
+    }
+
     /// Also finds albums that the filters hide.
     func album(_ id: Int64) async -> LibraryAlbum? {
         try? await library?.albums().first { $0.id == id }

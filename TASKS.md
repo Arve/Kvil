@@ -169,6 +169,12 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
   - **Checked:** Kvil's own request is refused with the limit "global", like requests that do not name Kvil, so Kvil is not singled out.
   - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, and the translations. **Tests:** `Scripts/test.sh`, 375 pass. The test "it waits between questions, and longer when asked to slow down" was changed with the user's approval, because it required asking again after a 503.
 
+## The queue after a restart
+Asked for by the user (2026-12-27), D-082. Two small branches.
+- [x] **Step 1, restore the queue** (QUE-003, UI-033). Built (2026-12-27). Waits for the user's check, also on the WiiM.
+  - **Files:** `SavedQueue.swift`, `AppSession.swift`, `PlaybackQueue.swift`, `Player.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryStore.swift`.
+  - **Tests:** `Scripts/test.sh`, 380 pass (5 new). No existing test was changed.
+
 ## Before the public alpha
 Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
 - [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
