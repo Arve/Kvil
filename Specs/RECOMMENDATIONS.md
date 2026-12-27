@@ -2,7 +2,7 @@
 
 Refer to section 12, UI-005 to UI-007 and TBD-021 of `../SPECIFICATION.md`, and D-079.
 
-**Status:** what the user meets is decided (REC-001 to REC-013). The method for similarity won the second test, and the full pass analyses how each track sounds. The row of similar albums and Home are not built yet. The numbers for Home are starting values.
+**Status:** what the user meets is decided (REC-001 to REC-013). The method for similarity won the second test, and the full pass analyses how each track sounds. The row of similar albums is built. Home is not built yet. The numbers for Home are starting values.
 
 ## Limits
 - Everything is computed on the Mac. Audio files are only read.
@@ -36,7 +36,15 @@ Each track is divided into short, overlapping windows. The median and the spread
 2. **Groups.** Measurements in one group are averaged, so that related ones do not count several times.
 3. **Albums.** An album is the mean μ and the variation σ of its tracks. `d² = Σ w · [(μa − μb)² + (σa − σb)²]` over the groups. With few tracks, σ is pulled towards what is typical for the library.
 4. **Albums that resemble everything.** `d` is divided by √(ra · rb), where r is the distance to the tenth nearest album.
-5. **Genre** adds a little when it matches (REC-002).
+5. **Similar enough** (REC-004) is a value below 1: closer than what is usual for the tenth neighbour. In the second test, 33 of 49 suggestions below 1 fitted, and 6 of 20 above 1.6.
+6. **Genre** is not used yet. REC-002 allows it to count a little, but too few albums had one to test it.
+
+**In Kvil:** `Similarity.swift` compares the albums when an album is opened, and keeps the result until tracks have been analysed or regrouped.
+- Tempos are put in steps of 1/24 octave, so that albums can be compared quickly.
+- An album counts when at least half of its tracks are analysed. The library needs 30 such albums before any row is shown.
+- The row has at most ten albums. Singles, and other copies of the same album, are left out.
+- The row does not change while the page is open, except when the user removes an album or brings one back.
+- "Not Similar" is in the context menu of an album in the row. Beside the heading, a menu lists the removed albums, and choosing one brings it back.
 
 ## Home
 The recommendations in Home are important to the user (2026-12-27).

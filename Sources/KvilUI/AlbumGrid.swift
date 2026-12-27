@@ -30,6 +30,8 @@ extension AlbumGrid where Header == EmptyView {
 struct AlbumTile: View {
     let album: LibraryAlbum
     let session: AppSession
+    /// Set where the album is shown because it is similar to another (REC-005).
+    var markNotSimilar: (() -> Void)?
     @ViewState private var isHovered = false
 
     var body: some View {
@@ -59,7 +61,13 @@ struct AlbumTile: View {
             Text(PlaybackText.artist(album)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .onHover { isHovered = $0 }
-        .contextMenu { AlbumCommands(album: album, session: session) }
+        .contextMenu {
+            if let markNotSimilar {
+                Button("Not Similar", action: markNotSimilar)
+                Divider()
+            }
+            AlbumCommands(album: album, session: session)
+        }
     }
 }
 

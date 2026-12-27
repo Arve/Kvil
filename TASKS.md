@@ -20,7 +20,7 @@
 - [x] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). In Bokmål and Nynorsk.
 
 ### P7 — Recommendations
-- **Status:** in progress. The method for similarity is tested and chosen. The full pass analyses the sound.
+- **Status:** in progress. The method for similarity is tested and chosen. The full pass analyses the sound, and album pages show similar albums.
 - [x] **Step 1, test of similarity:** measure about 40 varied albums, and let the user answer about 100 questions of the form "Is A more like B or C?".
   - **First test (2026-12-27):** 40 albums, 64 usable answers. All signals agreed with the user in 72 %, loudness alone in 64 %. That is not a clear lead, so nothing is decided yet.
   - **Second test (2026-12-27):** 200 albums with four tracks from each. The user judged suggested rows for 20 albums, without knowing which came from loudness alone. All signals fit in 69 %, loudness alone in 41 % (p = 0.038).
@@ -34,7 +34,11 @@
   - **Files:** `RatingStars.swift`, `AlbumView.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, `Browser.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryTypes.swift`, `LibraryStore.swift` (schema 9), and the translations.
   - **Tests:** `Scripts/test.sh`, 339 pass (5 new). No existing test was changed.
   - **Performance:** the same as before, measured one after the other.
-- [ ] **Step 4, similar albums** on the album page, with "Not similar" (REC-001 to REC-005, REC-008, REC-009, REC-013).
+- [x] **Step 4, similar albums** on the album page, with "Not similar" (REC-001 to REC-005, REC-008, REC-009, REC-013). Built (2026-12-27). Waits for the user's check, when the library has been analysed.
+  - **Files:** `Similarity.swift`, `SimilarAlbumsView.swift`, `AlbumView.swift`, `AlbumGrid.swift`, `Library.swift`, `LibraryStore.swift`, `LibraryModel.swift`, and the translations.
+  - **Tests:** `Scripts/test.sh`, 364 pass (8 new). No existing test was changed.
+  - **Checked:** the same first album as the tested method for 190 of 197 albums. The differences come from the steps for tempo.
+  - **Performance:** comparing the whole library takes 0.05 seconds for 913 albums and 1.6 seconds for 8,000 albums with 104,000 tracks, in the background. Opening an album page takes about 10 ms more processor time, to draw the row. Nothing at rest.
 - [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
 - [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
