@@ -3,13 +3,15 @@
 "%@ (%@)" = "%@ (%@)";
 "%@ answered with an error (HTTP %@)." = "%@ svarte med en feil (HTTP %@).";
 "%@ could not be reached: %@ (error %@)." = "%@ kunne ikke nås: %@ (feil %@).";
-"%@ is too busy (HTTP %@)." = "%@ er for opptatt (HTTP %@).";
+"%@ is limiting requests from Kvil or your address (HTTP %@, %@)." = "%@ begrenser forespørsler fra Kvil eller adressen din (HTTP %@, %@).";
+"%@ is too busy for everyone right now (HTTP %@)." = "%@ er for opptatt for alle akkurat nå (HTTP %@).";
 "%@ LUFS, range %@ LU, peak %@ dBTP" = "%@ LUFS, spenn %@ LU, topp %@ dBTP";
 "%@ could not be read" = "%@ kunne ikke leses";
 "%@ could not be read (first %@ shown)" = "%@ kunne ikke leses (viser de første %@)";
 "%@ could not be started. Playback stopped." = "%@ kunne ikke startes. Avspillingen ble stoppet.";
 "%@ of %@ measured" = "%@ av %@ er målt";
 "%@ of %@ measured. Paused." = "%@ av %@ er målt. Satt på pause.";
+"%@ refuses requests right now (HTTP %@)." = "%@ avviser forespørsler akkurat nå (HTTP %@).";
 "%@ sent an answer that Kvil cannot read." = "%@ sendte et svar som Kvil ikke kan lese.";
 "%@ stopped responding." = "%@ sluttet å svare.";
 "%@ was disconnected." = "%@ ble koblet fra.";
@@ -131,6 +133,7 @@
 "No genre" = "Uten sjanger";
 "No music in this folder" = "Ingen musikk i denne mappen";
 "No tag" = "Ingen tagg";
+"Not searched: %@." = "Ikke søkt etter: %@.";
 "Not Similar" = "Ligner ikke";
 "Not Similar (%@)" = "Ligner ikke (%@)";
 "Not in an album" = "Ikke i et album";

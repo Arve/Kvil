@@ -153,20 +153,21 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
 ## Bugs to fix later
-- [x] **Back forgets the chosen artist or genre.** Reported by the user (2026-12-27). Fixed (2026-12-27). Waits for the user's check.
+- [x] **Back forgets the chosen artist or genre.** Reported by the user (2026-12-27). Fixed (2026-12-27).
   - **Cause:** a click on the back button makes macOS report that nothing is chosen in the list, and Kvil stored that. It then showed the first artist. The choice now stays until another is made.
   - **Files:** `Browser.swift`, `AlbumGrid.swift`. **Tests:** `Scripts/test.sh`, 370 pass (1 new). No existing test was changed.
-  - **Checked:** off-screen with the real back button, in Artists and Genres. The choice was lost 8 of 8 times before, and kept 4 of 4 times after, with the same row highlighted and the list in the same position.
-- [x] **Back forgets the selected folder** in Music Folders, for the same reason, and shows the overview instead. Fixed (2026-12-27). Waits for the user's check.
+  - **Checked:** off-screen with the real back button, in Artists and Genres. The choice was lost 8 of 8 times before, and kept 4 of 4 times after, with the same row highlighted and the list in the same position. Checked by the user: it works.
+- [x] **Back forgets the selected folder** in Music Folders, for the same reason, and shows the overview instead. Fixed (2026-12-27).
   - Removing the last folder from the selection with a Cmd-click no longer works. The overview is chosen by clicking it.
   - **Files:** `Browser.swift`, `FolderBrowserView.swift`. **Tests:** `Scripts/test.sh`, 371 pass (1 new). No existing test was changed.
-  - **Checked:** off-screen with the real back button. The folder was lost 2 of 2 times before, and kept 2 of 2 times after. Artists and Genres still keep theirs.
+  - **Checked:** off-screen with the real back button. The folder was lost 2 of 2 times before, and kept 2 of 2 times after. Artists and Genres still keep theirs. Checked by the user: it works.
 - [x] **The search for album art hides why it failed.** Reported by the user (2026-12-27). Fixed (2026-12-27). Waits for the user's check. The message only says that the services could not be reached. The user wants to see the HTTP or network error, and to know whether Kvil must be approved by the services.
   - **Found:** MusicBrainz needs no approval, only a name and a contact address in each request, which Kvil sends. When it is too busy as a whole, it refuses requests from everyone with HTTP 503. On 2026-12-27 it refused 9 of 14 test requests, sent three seconds apart, for that reason. Kvil tried four times, so an album could fail by chance.
   - `AlbumArtFinder.run` dropped the error, and an answer that could not be read was also reported as a service that could not be reached.
-  - **Now:** the result names the service and gives the HTTP status, or the error and its code from macOS. MusicBrainz is asked up to eight times when it is busy, which takes about a minute.
-  - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, and the translations. **Tests:** `Scripts/test.sh`, 373 pass (2 new) together with the fix above. No existing test was changed.
-  - The errors are only tested with a pretend service.
+  - **Now:** the result names the service and gives the HTTP status, or the error and its code from macOS. For MusicBrainz it also tells whether everyone is refused or only Kvil.
+  - **Decided by the user (2026-12-27):** HTTP 503 is a deliberate refusal and is never asked again. The first one ends the search, and the result says how many albums were not searched. 429 is treated the same way. Each service is asked at most once a second.
+  - **Checked:** Kvil's own request is refused with the limit "global", like requests that do not name Kvil, so Kvil is not singled out.
+  - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, and the translations. **Tests:** `Scripts/test.sh`, 375 pass. The test "it waits between questions, and longer when asked to slow down" was changed with the user's approval, because it required asking again after a 503.
 
 ## Before the public alpha
 Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
