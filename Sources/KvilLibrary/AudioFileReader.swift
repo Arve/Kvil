@@ -79,7 +79,7 @@ enum AudioFileReader {
         else { throw AudioFileError(description: "The file contains no readable audio.") }
 
         guard format.mSampleRate <= maximumSampleRate else {
-            let rate = (format.mSampleRate / 1000).formatted(.number.locale(Locale(identifier: "en")))
+            let rate = MeasuredValue.text(format.mSampleRate / 1000, decimals: 0...3)
             throw AudioFileError(
                 description: "Its sample rate, \(rate) kHz, is not supported. The highest is 384 kHz.")
         }

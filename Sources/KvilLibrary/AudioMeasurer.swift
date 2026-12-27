@@ -195,7 +195,7 @@ enum AudioMeasurer {
 
         // Some decoders stop at damaged data without an error. Encoders pad by far less than this.
         if Int(declared) - decoded > rate / 2 {
-            let seconds = [decoded, Int(declared)].map { String(format: "%.1f", Double($0) / Double(rate)) }
+            let seconds = [decoded, Int(declared)].map { MeasuredValue.text(Double($0) / Double(rate)) }
             throw source.error("The audio is damaged. Only \(seconds[0]) of \(seconds[1]) seconds can be read")
         }
 

@@ -17,13 +17,13 @@
 - [ ] P11 — Widget for the sidebar (Notification Center) and the desktop. Discuss with the user first (TBD-019).
 - [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
 - [ ] P13 — Find missing album art through the Cover Art Archive, when the user asks for it: for one album from its menu, or for folders from the folder view, without getting in the way. Images in album folders count in any format. The interface says "album art", never "cover". **Blocked by H4.**
-- [ ] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040, UI-041). Built, with provisional Bokmål and Nynorsk. Waits for the user's review of the wording (H6).
+- [ ] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). Built, with provisional Bokmål and Nynorsk. Waits for the user's review of the wording (H6).
 
 ### P14 — Translation
 - **Status:** built (2026-12-27). Waiting for the user's check.
-- **Requirements:** UI-040, UI-041.
-- **Files:** `Translation.swift`, `SettingsView.swift`, `Resources/*.lproj`, `Scripts/check-translations.py`, `Scripts/build.sh`, `Scripts/test.sh`, and the files that hold texts.
-- **Tests:** `Scripts/test.sh`, 307 pass (4 new). No existing test was changed. 264 texts and 10 plurals are translated.
+- **Requirements:** UI-040, UI-041, UI-042.
+- **Files:** `Translation.swift`, `MeasuredValue.swift`, `SettingsView.swift`, `Resources/*.lproj`, `Scripts/check-translations.py`, `Scripts/build.sh`, `Scripts/test.sh`, and the files that hold texts.
+- **Tests:** `Scripts/test.sh`, 309 pass (6 new). No existing test was changed. 264 texts and 10 plurals are translated.
 - **Checked:** Home, Music Folders, an album, Edit Info and Settings, with window captures in both languages.
 - **Decisions:** D-077.
 

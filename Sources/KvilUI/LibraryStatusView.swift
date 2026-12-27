@@ -220,7 +220,7 @@ enum LibraryText {
 
     static func difference(_ difference: LoudnessDifference) -> String {
         func text(_ values: LoudnessDifference.Values) -> String {
-            let numbers = [values.loudness, values.range, values.truePeak].map { String(format: "%.1f", $0) }
+            let numbers = [values.loudness, values.range, values.truePeak].map { MeasuredValue.text($0) }
             return String(localized: "\(numbers[0]) LUFS, range \(numbers[1]) LU, peak \(numbers[2]) dBTP")
         }
         return String(localized: "Log: \(text(difference.logged))") + "\n"
