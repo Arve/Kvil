@@ -51,6 +51,10 @@
   - **Files:** `AlbumShelf.swift`, `HomeView.swift`, `SimilarAlbumsView.swift`.
   - **Tests:** `Scripts/test.sh`, 367 pass (3 new). No existing test was changed.
   - **Performance:** opening Home takes the same as before (about 81 ms of processor time).
+- [x] **MP3 files that could not be measured** (section 9.1). Found during the scan (2026-12-27): 89 files that play well could not be opened for measuring. Some have loose bytes between the tags and the music, others are an MP3 wrapped as WAV behind its tags. macOS recognises them by name, not by contents. They are now opened by type, or else by name, and are tried once more after the upgrade.
+  - **Files:** `AudioMeasurer.swift`, `LibraryStore.swift` (schema 13).
+  - **Tests:** `Scripts/test.sh`, 369 pass (2 new). No existing test was changed.
+  - **Checked:** all 89 files can be measured, against none before. 35 ordinary files give identical values at the same speed. Two of the failed MP3 files still fail, rightly: one is silent and one is damaged.
 - [ ] **Other versions** (later, a task of its own, discuss first): show other releases of an album on its page, where artist and album title match. Releases in separate folders are always separate albums (META-014), because the library is also the archive of the user's CDs. The same task leaves other releases out of the album's own row of similar albums, which the user has agreed to. Until then, only those with exactly the same title are left out, and a remaster with a note in its title is shown.
 - **Future, not part of P7:** language as a part of similarity.
 

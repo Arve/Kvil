@@ -101,21 +101,43 @@ enum AudioMeasurer {
         _ path: String, _ body: (AudioFileID, Source) throws -> Result
     ) throws -> Result {
         let source = try Source(path)
-        var opened: AudioFileID?
-        let status = AudioFileOpenWithCallbacks(
-            Unmanaged.passUnretained(source).toOpaque(),
-            { source, position, count, buffer, actual in
-                let source = Unmanaged<Source>.fromOpaque(source).takeUnretainedValue()
-                actual.pointee = UInt32(source.read(at: position, Int(count), into: buffer))
-                return source.failed ? kAudioFileUnspecifiedError : noErr
-            }, nil,
-            { Unmanaged<Source>.fromOpaque($0).takeUnretainedValue().size }, nil, 0, &opened)
         defer { withExtendedLifetime(source) {} }
-        guard status == noErr, let file = opened else {
-            throw source.error("The file cannot be opened as audio")
+        func open(as type: AudioFileTypeID) -> AudioFileID? {
+            var file: AudioFileID?
+            let status = AudioFileOpenWithCallbacks(
+                Unmanaged.passUnretained(source).toOpaque(),
+                { source, position, count, buffer, actual in
+                    let source = Unmanaged<Source>.fromOpaque(source).takeUnretainedValue()
+                    actual.pointee = UInt32(source.read(at: position, Int(count), into: buffer))
+                    return source.failed ? kAudioFileUnspecifiedError : noErr
+                }, nil,
+                { Unmanaged<Source>.fromOpaque($0).takeUnretainedValue().size }, nil, type, &file)
+            return status == noErr ? file : nil
         }
-        defer { AudioFileClose(file) }
-        return try body(file, source)
+        // From the contents alone, macOS does not recognise an MP3 with loose bytes before the music.
+        let isMP3 = (path as NSString).pathExtension.lowercased() == "mp3"
+        if let file = open(as: 0) ?? (isMP3 ? open(as: kAudioFileMP3Type) : nil) {
+            defer { AudioFileClose(file) }
+            return try body(file, source)
+        }
+        guard !source.failed else { throw MeasurementError.unavailable }
+
+        // By name, macOS also opens an MP3 wrapped as WAV behind its tags. Only such files are read twice.
+        var opened: AudioFileID?
+        let status = AudioFileOpenURL(URL(fileURLWithPath: path) as CFURL, .readPermission, 0, &opened)
+        do {
+            guard status == noErr, let file = opened else {
+                throw source.error("The file cannot be opened as audio")
+            }
+            defer { AudioFileClose(file) }
+            return try body(file, source)
+        } catch MeasurementError.failed(let reason) {
+            // Here the drive may be lost without `source` noticing.
+            guard FileManager.default.isReadableFile(atPath: path) else {
+                throw MeasurementError.unavailable
+            }
+            throw MeasurementError.failed(reason)
+        }
     }
 
     private static func fingerprint(_ file: AudioFileID, _ source: Source) throws -> String {

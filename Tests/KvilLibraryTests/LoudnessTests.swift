@@ -135,6 +135,47 @@ struct AudioMeasurerTests {
         }
     }
 
+    @Test("Section 9.1: MP3 files with loose bytes or a WAV wrapper behind their tags are measured")
+    func unusualMP3() throws {
+        let folder = try TestFolder()
+        let plain = try Data(contentsOf: fixtures.appending(path: "join-1.mp3"))
+        // Skips the tags of the test file itself.
+        let start = try #require(plain.indices.dropLast().first { plain[$0] == 0xFF && plain[$0 + 1] & 0xE6 == 0xE2 })
+        let music = plain[start...]
+        try folder.writeData("plain.mp3", music)
+        let expected = try AudioMeasurer.measure(folder.file("plain.mp3").path)
+
+        func bytes(_ value: Int, _ count: Int) -> Data {
+            Data((0..<count).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) })
+        }
+        let title = Data([3]) + Data("Tone".utf8)
+        let frame = Data("TIT2".utf8) + Data([0, 0, 0, UInt8(title.count), 0, 0]) + title
+        let tags = Data("ID3".utf8) + Data([4, 0, 0, 0, 0, 0, UInt8(frame.count)]) + frame
+        // MP3 as the sound of a WAV file: format 0x55, with its twelve extra bytes.
+        var format = bytes(0x55, 2) + bytes(1, 2) + bytes(44_100, 4) + bytes(16_000, 4)
+        format += bytes(1, 2) + bytes(0, 2) + bytes(12, 2) + bytes(1, 2) + bytes(2, 4)
+        format += bytes(417, 2) + bytes(1, 2) + bytes(1_393, 2)
+        var wave = Data("WAVEfmt ".utf8) + bytes(format.count, 4) + format
+        wave += Data("data".utf8) + bytes(music.count, 4) + music
+        let files = [
+            "loose": tags + Data([0x0D]) + music, "empty": tags + Data(count: 626) + music,
+            "wrapped": tags + Data("RIFF".utf8) + bytes(wave.count, 4) + wave,
+        ]
+        for (name, data) in files {
+            try folder.writeData("\(name).mp3", data)
+            let path = folder.file("\(name).mp3").path
+            let result = try AudioMeasurer.measure(path)
+            #expect(abs(result.loudness - expected.loudness) < 0.1, "\(name)")
+            #expect(result.fingerprint == expected.fingerprint, "\(name)")
+            #expect(try Data(contentsOf: folder.file("\(name).mp3")) == data)
+        }
+        // Something else with that name is still a failure.
+        try folder.writeData("not.mp3", Data("not audio".utf8))
+        #expect(throws: MeasurementError.failed("The file cannot be opened as audio.")) {
+            try AudioMeasurer.measure(folder.file("not.mp3").path)
+        }
+    }
+
     @Test("NORM-026: combined loudness from stored blocks equals that of libebur128")
     func combined() throws {
         let folder = try TestFolder()
@@ -279,6 +320,28 @@ struct FullPassTests {
         #expect(loudness.failedCount == 1 && abs(loudness.loudest! - -20) < 0.1)
         let status = try await library.store.loudnessStatus()
         #expect(status.failures.map(\.reason) == ["Silent or very short, so it has no loudness."])
+    }
+
+    @Test("Section 9.1: after the upgrade, files that could not be opened are tried once more, and no others")
+    func triedAgain() async throws {
+        let folder = try TestFolder()
+        try folder.writeData("db/empty", Data())
+        do {
+            let old = try Database(path: folder.databaseURL.path)
+            for migration in LibraryStore.migrations[..<12] { try old.script(migration) }
+            try old.script(
+                """
+                INSERT INTO tracks (id, path, folder, size, modified, added_at, measurement_state, measurement_error)
+                    VALUES (1, '/m/1.mp3', '/m', 1, 5, 0, 'failed', 'The file cannot be opened as audio.'),
+                        (2, '/m/2.mp3', '/m', 1, 5, 0, 'failed', 'The audio is damaged.'),
+                        (3, '/m/3.mp3', '/m', 1, 5, 0, 'measured', NULL);
+                PRAGMA user_version = 12;
+                """)
+        }
+        let store = try LibraryStore(path: folder.databaseURL.path)
+        let status = try await store.loudnessStatus()
+        #expect(status.failures.map(\.path) == ["/m/2.mp3"] && status.measured == 1)
+        #expect(try await store.nextToMeasure(album: nil, except: [], offline: [])?.id == 1)
     }
 
     @Test("Section 9.4: log values serve until the pass, which replaces them and reports differences")
