@@ -16,6 +16,7 @@
 "%lld LUFS" = "%lld LUFS";
 "%lld dB" = "%lld dB";
 "A device at %@" = "Ei eining på %@";
+"Add" = "Legg til";
 "Add Folders" = "Legg til mapper";
 "Add Music Folders…" = "Legg til musikkmapper …";
 "Add an album or an artist to Favorites to see it here" = "Legg til eit album eller ein artist i Favorittar for å sjå det her";
@@ -81,6 +82,7 @@
 "Home" = "Heim";
 "How these folders are grouped into albums" = "Korleis desse mappene er grupperte i album";
 "Ignore the tag and treat this as unknown" = "Sjå bort frå taggen og rekn dette som ukjent";
+"Instrumental" = "Instrumentalt";
 "Integrated Loudness" = "Integrert lydstyrke";
 "Inter-sample over protection" = "Vern mot toppar mellom sampla";
 "Is this one album: “%@”?" = "Er dette eitt album: «%@»?";
@@ -139,6 +141,7 @@
 "Open the album" = "Opne albumet";
 "Original year" = "Opphavleg år";
 "Other" = "Anna";
+"Other Language…" = "Anna språk …";
 "Output" = "Lydutgang";
 "Overview" = "Oversyn";
 "Pause" = "Pause";

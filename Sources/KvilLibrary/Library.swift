@@ -214,6 +214,13 @@ public actor Library {
         revision += 1
     }
 
+    /// META-026. `isOwn` is for one album by itself. Otherwise such albums are left alone.
+    public func setLanguage(_ change: LanguageChange, of albums: Set<Int64>, isOwn: Bool) async {
+        await attempt { try await store.setLanguage(change, of: albums, isOwn: isOwn) }
+        searchIndex = nil
+        revision += 1
+    }
+
     public func artists() async throws -> [LibraryArtist] { try await store.artists() }
 
     /// UI-019

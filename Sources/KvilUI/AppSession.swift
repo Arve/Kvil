@@ -45,6 +45,8 @@ public final class AppSession {
     private(set) var isFullScreen = false
     /// The open Edit Info sheet.
     var editor: InfoEditor?
+    /// What the open sheet with every language is for (META-026).
+    var languageTarget: LanguageTarget?
     /// AUD-012. On by default, and kept between launches.
     var keepsDisplayAwake: Bool {
         didSet { defaults?.set(!keepsDisplayAwake, forKey: Key.letsDisplaySleep) }

@@ -11,6 +11,8 @@ public final class LibraryModel {
     private(set) var artists: [LibraryArtist] = []
     /// The albums by artist.
     private(set) var artistGroups: [AlbumGroup] = []
+    /// Languages in use, by name (META-026).
+    private(set) var usedLanguages: [String] = []
     public private(set) var openError: String?
     /// False until the first state arrives, so an empty library is not shown by mistake.
     public private(set) var isLoaded = false
@@ -170,6 +172,8 @@ public final class LibraryModel {
         else { return }
         (albums, artists) = (new, newArtists)
         artistGroups = AlbumGroup.artists(new, newArtists)
+        let used = LanguageText.sorted(Set(new.flatMap(\.languages.codes)).subtracting([AlbumLanguages.instrumental]))
+        if used != usedLanguages { usedLanguages = used }
     }
 
     /// On network folders, looks for changes when an album is opened, but not too often (LIB-008).
@@ -193,6 +197,23 @@ public final class LibraryModel {
     /// UI-044
     func toggleRating(_ album: LibraryAlbum, _ stars: Int) {
         change { await $0.toggleRating(album.id, stars) }
+    }
+
+    /// META-026
+    func setLanguage(_ change: LanguageChange, of target: LanguageTarget) {
+        self.change { library in
+            switch target {
+            case .album(let album): await library.setLanguage(change, of: [album.id], isOwn: true)
+            case .artist(let artist):
+                // Also albums that the filters hide.
+                let albums = (try? await library.albums()) ?? []
+                await library.setLanguage(
+                    change, of: Set(albums.filter { $0.artistID == artist.id }.map(\.id)), isOwn: false)
+            case .folders(let folders):
+                let tracks = (try? await library.tracks(folders: folders)) ?? []
+                await library.setLanguage(change, of: Set(tracks.compactMap(\.albumID)), isOwn: false)
+            }
+        }
     }
 
     func setFavorite(_ artist: LibraryArtist, _ isFavorite: Bool) {

@@ -36,10 +36,50 @@ public struct LibraryAlbum: Identifiable, Equatable, Sendable {
     public var artistID: Int64? = nil
     /// One to five stars. Nil when not rated, which says nothing about the album (REC-010).
     public var rating: Int? = nil
+    /// Set by the user only (META-026). Empty when unknown.
+    public var languages = AlbumLanguages()
 
     /// The year of this release, as tagged.
     public var year: String? { date.flatMap(yearPart) }
     public var originalYear: String? { originalDate.flatMap(yearPart) }
+}
+
+/// The languages of an album, or that it is instrumental (META-026).
+public struct AlbumLanguages: Equatable, Sendable {
+    /// The ISO 639 code for "no linguistic content".
+    public static let instrumental = "zxx"
+    /// Such as "nb", in the order they were added.
+    public private(set) var codes: [String]
+
+    /// The album was tagged by itself, so tagging its artist or folder leaves it alone.
+    public private(set) var isOwn: Bool
+
+    init(_ text: String = "", isOwn: Bool = false) {
+        codes = text.split(separator: " ").map(String.init)
+        self.isOwn = isOwn
+    }
+    var text: String { codes.joined(separator: " ") }
+    public func contains(_ code: String) -> Bool { codes.contains(code) }
+
+    /// An instrumental album has no languages, and the other way round.
+    func applying(_ change: LanguageChange) -> AlbumLanguages {
+        var new = self
+        switch change {
+        case .add(let code) where !codes.contains(code):
+            new.codes.removeAll { code == Self.instrumental || $0 == Self.instrumental }
+            new.codes.append(code)
+        case .add: break
+        case .remove(let code): new.codes.removeAll { $0 == code }
+        case .clear: new.codes = []
+        }
+        return new
+    }
+}
+
+public enum LanguageChange: Equatable, Sendable {
+    case add(String)
+    case remove(String)
+    case clear
 }
 
 public struct LibraryTrack: Identifiable, Equatable, Sendable {

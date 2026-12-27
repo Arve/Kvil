@@ -20,6 +20,7 @@ public struct RootView: View {
                 if case .success(let urls) = result { model.addFolders(urls) }
             }
             .sheet(item: Bindable(session).editor) { InfoEditorView(editor: $0, session: session) }
+            .sheet(item: Bindable(session).languageTarget) { LanguagePicker(target: $0, session: session) }
             .task { await model.start() }
     }
 

@@ -84,6 +84,7 @@ struct AlbumCommands: View {
                     isOn: Binding { album.rating == stars } set: { _ in session.model.toggleRating(album, stars) })
             }
         }
+        LanguageMenu(target: .album(album), albums: [album], session: session)
         if !album.isSingle {
             Button("Find Missing Album Art") { session.artFinder.find(album) }
         }

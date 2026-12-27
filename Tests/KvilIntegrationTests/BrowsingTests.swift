@@ -163,6 +163,45 @@ struct BrowsingTests {
             })
     }
 
+    @Test("META-026: languages are set for an album, an artist and folders, and the menu lists those in use")
+    func languages() async throws {
+        let (rig, _, _) = try await setup()
+        let one = try #require(rig.albums("One").first)
+        let artist = try #require(rig.model.artists.first { $0.id == one.artistID })
+        rig.model.setLanguage(.add("nn"), of: .artist(artist))
+        #expect(await eventually { rig.albums("One").first?.languages.codes == ["nn"] })
+        #expect(rig.model.albums.allSatisfy { $0.artistID == artist.id || $0.languages.codes.isEmpty })
+        #expect(rig.model.usedLanguages == ["nn"])
+
+        let tagged = try #require(rig.albums("One").first)
+        #expect(LanguageMenu.changeable([tagged], .artist(artist)).count == 1)
+        rig.model.setLanguage(.add("en"), of: .album(tagged))
+        #expect(await eventually { rig.albums("One").first?.languages.isOwn == true })
+        let own = try #require(rig.albums("One").first)
+        #expect(LanguageMenu.changeable([own], .artist(artist)).isEmpty)
+        #expect(LanguageMenu.changeable([own], .album(own)).count == 1)
+
+        var folders: Set<String> = []
+        for album in rig.model.albums {
+            folders.formUnion(await rig.model.allTracks(album.id).map { ($0.path as NSString).deletingLastPathComponent })
+        }
+        rig.model.setLanguage(.add(AlbumLanguages.instrumental), of: .folders(folders))
+        #expect(
+            await eventually {
+                rig.model.albums.allSatisfy { $0.languages.codes == ($0.id == own.id ? ["nn", "en"] : ["zxx"]) }
+            })
+        #expect(rig.model.usedLanguages == ["en", "nn"])
+    }
+
+    @Test("META-026: every language can be found by name, but not codes without a meaning")
+    func languageList() {
+        #expect(LanguageText.search("norwegian").contains("nn"))
+        #expect(LanguageText.search("  sami").contains("se"))
+        #expect(LanguageText.search("qqqq").isEmpty)
+        #expect(!LanguageText.all.contains("zxx") && !LanguageText.all.contains("und"))
+        #expect(LanguageText.all.count > 150)
+    }
+
     @Test("UI-045: favorites have a heart, not a star")
     func heart() { #expect(BrowserSection.favorites.symbol == "heart") }
 
