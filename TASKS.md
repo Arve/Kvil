@@ -161,9 +161,12 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
   - Removing the last folder from the selection with a Cmd-click no longer works. The overview is chosen by clicking it.
   - **Files:** `Browser.swift`, `FolderBrowserView.swift`. **Tests:** `Scripts/test.sh`, 371 pass (1 new). No existing test was changed.
   - **Checked:** off-screen with the real back button. The folder was lost 2 of 2 times before, and kept 2 of 2 times after. Artists and Genres still keep theirs.
-- [ ] **The search for album art hides why it failed.** Reported by the user (2026-12-27): the message only says that the services could not be reached. The user wants to see the HTTP or network error, and to know whether Kvil must be approved by the services.
-  - **Found:** MusicBrainz needs no approval, only a name and a contact address in each request, which Kvil sends. When it is too busy as a whole, it refuses requests from everyone with HTTP 503. On 2026-12-27 it refused 9 of 14 test requests, sent three seconds apart, for that reason. Kvil tries four times, so an album can fail by chance.
-  - `AlbumArtFinder.run` drops the error. An answer that cannot be read is also reported as a service that could not be reached.
+- [x] **The search for album art hides why it failed.** Reported by the user (2026-12-27). Fixed (2026-12-27). Waits for the user's check. The message only says that the services could not be reached. The user wants to see the HTTP or network error, and to know whether Kvil must be approved by the services.
+  - **Found:** MusicBrainz needs no approval, only a name and a contact address in each request, which Kvil sends. When it is too busy as a whole, it refuses requests from everyone with HTTP 503. On 2026-12-27 it refused 9 of 14 test requests, sent three seconds apart, for that reason. Kvil tried four times, so an album could fail by chance.
+  - `AlbumArtFinder.run` dropped the error, and an answer that could not be read was also reported as a service that could not be reached.
+  - **Now:** the result names the service and gives the HTTP status, or the error and its code from macOS. MusicBrainz is asked up to eight times when it is busy, which takes about a minute.
+  - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, and the translations. **Tests:** `Scripts/test.sh`, 373 pass (2 new) together with the fix above. No existing test was changed.
+  - The errors are only tested with a pretend service.
 
 ## Before the public alpha
 Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
