@@ -27,16 +27,12 @@ struct SimilarAlbumsRow: View {
             }
             .padding(.horizontal, 20)
             if !row.isEmpty {
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 20) {
-                        ForEach(row) { other in
-                            AlbumTile(album: other, session: session) { set(other, isNotSimilar: true) }
-                                .frame(width: 170)
-                        }
+                AlbumShelf(margin: 20) {
+                    ForEach(row) { other in
+                        AlbumTile(album: other, session: session) { set(other, isNotSimilar: true) }
+                            .frame(width: ShelfScroll.tile)
                     }
                 }
-                .contentMargins(.horizontal, 20, for: .scrollContent)
-                .scrollIndicators(.never)
             }
         }
     }
