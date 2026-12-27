@@ -17,6 +17,7 @@
 - [ ] P11 — Widget for the sidebar (Notification Center) and the desktop. Discuss with the user first (TBD-019).
 - [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
 - [ ] P13 — Find missing album art through the Cover Art Archive, when the user asks for it: for one album from its menu, or for folders from the folder view, without getting in the way. Images in album folders count in any format. The interface says "album art", never "cover". **Blocked by H4.**
+- [ ] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040, UI-041). Discuss with the user first (TBD-022). All text is in English in the code today, and nothing is prepared for translation. The Command Line Tools lack the compiler for string catalogs (`xcstringstool`), so the older `.strings` files are the likely format (TECH-003).
 
 ### Rename to Kvil
 - **Status:** complete (2026-12-27). Checked by the user: it behaves as before, and the WiiM Home app shows the new name, with an empty library as expected until `server-browse` is built.
