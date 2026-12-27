@@ -31,7 +31,11 @@
 - [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
 - [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
-- [ ] **Language tags** (META-026). Independent of the other steps.
+- [x] **Language tags** (META-026). Independent of the other steps. Built 2026-12-27, not yet checked by the user.
+  - **Files:** `LanguageViews.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, `FolderBrowserView.swift`, `RootView.swift`, `AppSession.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryTypes.swift`, `LibraryStore.swift` (schema 10), and the translations.
+  - **Tests:** `Scripts/test.sh`, 345 pass (6 new). No existing test was changed.
+  - **Performance:** the same as before, measured one after the other.
+  - The menu for folders shows no ticks, because the albums in them are looked up only when something is chosen. A choice there adds a language, and Clear removes them.
 - **Future, not part of P7:** language as a part of similarity.
 
 ### P13 — Album art

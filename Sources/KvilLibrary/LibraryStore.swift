@@ -187,6 +187,14 @@ actor LibraryStore {
             stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5)
         );
         """,
+        // Languages set by the user (META-026), as codes with spaces between. `is_own` marks an album
+        // tagged by itself, which tagging an artist or a folder leaves alone.
+        """
+        CREATE TABLE album_languages (
+            album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+            codes TEXT NOT NULL, is_own INTEGER NOT NULL
+        );
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -533,9 +541,9 @@ actor LibraryStore {
                     $0.int64(0)
                 })
             for id in Set(albums.keys).union(claimed).subtracting(used) {
-                // A merged album keeps the favorite, the rating and the chosen cover of its parts.
+                // A merged album keeps what the user has set for its parts.
                 if let new = successor[id], new != id {
-                    for table in ["favorites", "ratings", "chosen_covers", "found_art"] {
+                    for table in ["favorites", "ratings", "album_languages", "chosen_covers", "found_art"] {
                         try db.run("UPDATE OR IGNORE \(table) SET album_id = ? WHERE album_id = ?", new, id)
                     }
                     try db.run(
@@ -724,7 +732,9 @@ actor LibraryStore {
                 min(CASE WHEN r.track_id IS NULL THEN t.date ELSE r.value END),
                 EXISTS (SELECT 1 FROM favorites f WHERE f.album_id = a.id), min(t.added_at),
                 min(CASE WHEN o.track_id IS NULL THEN t.original_date ELSE o.value END),
-                a.artist_id, (SELECT stars FROM ratings WHERE album_id = a.id)
+                a.artist_id, (SELECT stars FROM ratings WHERE album_id = a.id),
+                (SELECT codes FROM album_languages WHERE album_id = a.id),
+                (SELECT is_own FROM album_languages WHERE album_id = a.id)
             FROM albums a JOIN tracks t ON t.album_id = a.id
                 LEFT JOIN track_corrections r ON r.track_id = t.id AND r.field = 'releaseYear'
                 LEFT JOIN track_corrections o ON o.track_id = t.id AND o.field = 'originalYear'
@@ -741,7 +751,8 @@ actor LibraryStore {
                 isFavorite: $0.bool(9), lastPlayed: played[$0.int64(0)],
                 addedAt: Date(timeIntervalSince1970: $0.double(10)),
                 originalDate: $0.optionalString(11), artistID: $0.optionalInt64(12),
-                rating: $0.optionalInt64(13).map(Int.init))
+                rating: $0.optionalInt64(13).map(Int.init),
+                languages: AlbumLanguages($0.optionalString(14) ?? "", isOwn: $0.optionalInt64(15) == 1))
         }
     }
 
@@ -848,6 +859,26 @@ actor LibraryStore {
                 try db.run("DELETE FROM ratings WHERE album_id = ?", album)
             } else {
                 try db.run("INSERT OR REPLACE INTO ratings SELECT id, ? FROM albums WHERE id = ?", stars, album)
+            }
+        }
+    }
+
+    /// META-026
+    func setLanguage(_ change: LanguageChange, of albums: Set<Int64>, isOwn: Bool) throws {
+        try db.transaction {
+            for album in albums {
+                let old = try db.query("SELECT codes, is_own FROM album_languages WHERE album_id = ?", album) {
+                    ($0.string(0), $0.bool(1))
+                }.first
+                if !isOwn, old?.1 == true { continue }
+                let languages = AlbumLanguages(old?.0 ?? "").applying(change)
+                if languages.codes.isEmpty {
+                    try db.run("DELETE FROM album_languages WHERE album_id = ?", album)
+                } else {
+                    try db.run(
+                        "INSERT OR REPLACE INTO album_languages SELECT id, ?, ? FROM albums WHERE id = ?",
+                        languages.text, isOwn, album)
+                }
             }
         }
     }
