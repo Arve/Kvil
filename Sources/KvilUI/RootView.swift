@@ -61,7 +61,7 @@ private struct BrowserView: View {
                 Section("Library") { ForEach(BrowserSection.library) { item($0) } }
                 Section("Files") { ForEach(BrowserSection.files) { item($0) } }
             }
-            .albumArtStatus(session.artFinder)
+            .albumArtStatus(session.artFinder, session.queueNotice)
             .navigationSplitViewColumnWidth(min: 160, ideal: 190)
         } detail: {
             NavigationStack(path: $browser.path) {

@@ -86,7 +86,8 @@ struct FolderBrowserView: View {
 
     @ViewBuilder private var detail: some View {
         if browser.selectedFolders.isEmpty {
-            LibraryStatusView(model: session.model, addFolders: addFolders)
+            LibraryStatusView(
+                model: session.model, removedFromQueue: session.queueNotice.titles, addFolders: addFolders)
         } else {
             FolderDetailView(folders: browser.selectedFolders, session: session)
         }

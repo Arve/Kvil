@@ -155,6 +155,19 @@ public final class Player {
         queue.restore(current: current, at: index, upcoming: upcoming)
     }
 
+    /// Takes out albums that are gone from the library, and returns them (QUE-003). The playing
+    /// album is not cut off: it stays until playback stops.
+    public func remove(_ entries: Set<Int>) -> [PlayableAlbum] {
+        let removed = queue.entries.filter {
+            entries.contains($0.id) && (state == .stopped || $0.id != queue.current?.id)
+        }
+        guard !removed.isEmpty else { return [] }
+        let before = wanted
+        queue.remove(Set(removed.map(\.id)))
+        if state != .stopped, !isWaitingToTurn { restart(insteadOf: before) }
+        return removed.map(\.album)
+    }
+
     // MARK: - Transport
 
     public var canPlay: Bool { queue.current != nil || !queue.upcoming.isEmpty }

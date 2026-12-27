@@ -1,5 +1,6 @@
 import AppKit
 import KvilLibrary
+import KvilPlayback
 import Observation
 
 /// Connects the views to the library. Lives as long as the app, not a window.
@@ -205,6 +206,12 @@ public final class LibraryModel {
             checked[folder] = .now
             perform { await $0.checkFolder(folder) }
         }
+    }
+
+    /// Looks whether the files are still there. Does nothing for folders that are offline.
+    func check(_ tracks: [PlayableTrack]) {
+        let folders = Set(tracks.map { $0.url.deletingLastPathComponent().path })
+        perform { library in for folder in folders { await library.checkFolder(folder) } }
     }
 
     // MARK: - Listening

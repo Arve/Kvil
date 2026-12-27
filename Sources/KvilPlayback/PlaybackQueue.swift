@@ -43,7 +43,7 @@ public struct PlayableAlbum: Equatable, Sendable, Identifiable {
 }
 
 /// The playing album and the albums after it. Deliberately has no reorder, shuffle, repeat,
-/// remove or clear (QUE-002, QUE-003).
+/// remove or clear for the user (QUE-002, QUE-003).
 public struct PlaybackQueue: Equatable, Sendable {
     public struct Entry: Equatable, Sendable, Identifiable {
         /// Differs each time an album is played or queued.
@@ -88,6 +88,12 @@ public struct PlaybackQueue: Equatable, Sendable {
     mutating func restore(current album: PlayableAlbum?, at index: Int, upcoming albums: [PlayableAlbum]) {
         if let album { play(album, at: index) }
         upcoming = albums.filter { !$0.tracks.isEmpty }.map { entry($0) }
+    }
+
+    /// Only for albums that are gone from the library (QUE-003).
+    mutating func remove(_ entries: Set<Int>) {
+        upcoming.removeAll { entries.contains($0.id) }
+        if let current, entries.contains(current.id) { finish() }
     }
 
     /// Moves to the next track or queued album. At the end, nothing is current.
