@@ -211,6 +211,8 @@
 "The loudness of “%@” is not known yet, so it plays at its normal level." = "Lydstyrken til «%@» er ikkje kjend enno, så albumet blir spelt med sitt vanlege nivå.";
 "The output" = "Lydutgangen";
 "The services could not be reached for some of them. Try again later." = "Tenestene var ikkje tilgjengelege for nokre av dei. Prøv igjen seinare.";
+"The sound of %@ of %@ analysed" = "Lyden til %@ av %@ er analysert";
+"The sound of %@ of %@ analysed. Paused." = "Lyden til %@ av %@ er analysert. Sett på pause.";
 "This Mac lost its network connection." = "Denne Macen mista nettverkssambandet.";
 "This album is hidden or no longer in the library" = "Dette albumet er skjult eller ikkje lenger i biblioteket";
 "This artist is hidden or no longer in the library" = "Denne artisten er skjult eller ikkje lenger i biblioteket";

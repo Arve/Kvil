@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.40.1  
+**Version:** 0.41.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -359,6 +359,8 @@ Recheck fingerprints when file size or modification time changes. A tag-only cha
 
 **Groove data:** the full pass MUST also store a compact left/right level curve for each track in the database, for vinyl rendering (VIN-011). It is a summary, not decoded audio (PERF-003). It holds the peak level of each side 20 times a second, one byte each.
 
+**Sound data:** the full pass MUST also store a short description of how each track sounds, in the database only (REC-002, D-079). Tracks measured before this existed are read once more, after those that have not been measured.
+
 ### 9.3 Sidecar format
 
 The extension is `.r128x.json`. Album title and artist are those that Kvil shows, including corrections. They are left out if the folder holds several albums. The time is that of the newest measurement.
@@ -502,7 +504,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-018 | (P10) What does a menu bar icon show about what is playing, and what can be controlled from it? Discussed with the user when P10 starts. |
 | TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
 | TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
-| TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-013).** Still open: which measurements and weights are used, and whether a new analysis of all files is worth it. A test decides. Language as a part of similarity is left for a future version. |
+| TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-013).** **Similarity is resolved (2026-12-27): a test chose the measurements and weights, and all files are analysed (`Specs/RECOMMENDATIONS.md`).** Still open: the numbers for Home, which a test decides. Language as a part of similarity is left for a future version. |
 | TBD-022 | (P14) Languages. **Resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Measured values look the same in every language (UI-042). |
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. |
 

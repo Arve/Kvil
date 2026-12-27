@@ -31,6 +31,8 @@ public struct LoudnessDifference: Identifiable, Equatable, Sendable {
 public struct LoudnessStatus: Equatable, Sendable {
     public var measured = 0
     public var total = 0
+    /// Measured tracks whose sound still has to be analysed.
+    public var soundWaiting = 0
     public var isPaused = false
     public var isRunning = false
     public var temporary = 0
@@ -58,7 +60,8 @@ enum ReplayGain {
 // MARK: - The full pass
 
 extension Library {
-    /// Measures every track that has no current values, in the background (section 9).
+    /// Measures every track that has no current values, in the background (section 9). Then analyses
+    /// how the other tracks sound, if they were measured before that was possible (D-079).
     func measureLoudness() {
         guard measuresLoudness, !isMeasuringPaused, !isScanning else { return }
         guard measuring == nil else {
@@ -107,12 +110,12 @@ extension Library {
     private func runMeasuring() async {
         /// Files that could not be reached. They are tried again after the next scan or launch.
         var unavailable: Set<Int64> = []
-        var results: [(PendingTrack, Result<Measurement, MeasurementError>)] = []
+        var results: [(PendingTrack, Result<PassResult, MeasurementError>)] = []
         var active: Set<Int64> = []
         var lastSave = ContinuousClock.now
 
         await publishProgress()
-        await withTaskGroup(of: (PendingTrack, Result<Measurement, MeasurementError>?).self) { group in
+        await withTaskGroup(of: (PendingTrack, Result<PassResult, MeasurementError>?).self) { group in
             while true {
                 // Each file is read and then measured, so it takes six to keep a network share busy.
                 // A scan goes first.
@@ -153,7 +156,7 @@ extension Library {
         await save(results)
     }
 
-    private func save(_ batch: [(PendingTrack, Result<Measurement, MeasurementError>)]) async {
+    private func save(_ batch: [(PendingTrack, Result<PassResult, MeasurementError>)]) async {
         guard !batch.isEmpty else { return }
         await attempt {
             try await store.save(batch)
@@ -164,16 +167,19 @@ extension Library {
     }
 
     @concurrent
-    private static func measured(_ track: PendingTrack) async -> Result<Measurement, MeasurementError>? {
+    private static func measured(_ track: PendingTrack) async -> Result<PassResult, MeasurementError>? {
         do {
-            let measurement = try AudioMeasurer.measure(track.path)
+            let result: PassResult =
+                track.needsOnlySound
+                ? .sound(try AudioMeasurer.sound(track.path))
+                : .full(try AudioMeasurer.measure(track.path))
             // If the file changed meanwhile, a scan has to look at it first.
             let values = try? URL(fileURLWithPath: track.path).resourceValues(
                 forKeys: [.fileSizeKey, .contentModificationDateKey])
             guard Int64(values?.fileSize ?? -1) == track.stamp.size,
                 values?.contentModificationDate?.timeIntervalSince1970 == track.stamp.modified
             else { return .failure(.unavailable) }
-            return .success(measurement)
+            return .success(result)
         } catch let error as MeasurementError {
             return .failure(error)
         } catch {
@@ -211,6 +217,14 @@ struct PendingTrack: Sendable {
     var path: String
     var album: Int64?
     var stamp: FileStamp
+    /// Measured before Kvil analysed how tracks sound.
+    var needsOnlySound = false
+}
+
+/// What reading one file gave.
+enum PassResult: Sendable {
+    case full(Measurement)
+    case sound(Sound?)
 }
 
 // MARK: - Storage
@@ -220,14 +234,16 @@ extension LibraryStore {
         try db.run(
             """
             UPDATE tracks SET full_fingerprint = NULL, measurement_state = 'not_measured',
-                measurement_error = NULL WHERE id = ? AND measurement_state <> 'not_measured'
+                measurement_error = NULL, sound_version = 0
+            WHERE id = ? AND measurement_state <> 'not_measured'
             """, id)
-        for table in ["measurements", "grooves"] {
+        for table in ["measurements", "grooves", "sounds"] {
             try db.run("DELETE FROM \(table) WHERE track_id = ?", id)
         }
     }
 
-    /// The next track without current values, of one album or of all.
+    /// The next track without current values, of one album or of all. When all have them, the next
+    /// whose sound has not been analysed.
     func nextToMeasure(album: Int64?, except: Set<Int64>, offline: [String]) throws -> PendingTrack? {
         func json(_ values: some Encodable) throws -> String {
             String(decoding: try JSONEncoder().encode(values), as: UTF8.self)
@@ -236,24 +252,38 @@ extension LibraryStore {
             let (low, high) = Self.range(under: path)
             return [low, high]
         }
-        return try db.query(
-            """
-            SELECT t.id, t.path, t.album_id, t.size, t.modified FROM tracks t
-            WHERE t.measurement_state = 'not_measured' AND \(Self.visible)
-                \(album == nil ? "AND ?1 IS NULL" : "AND t.album_id = ?1")
-                AND t.id NOT IN (SELECT value FROM json_each(?2))
-                AND NOT EXISTS (SELECT 1 FROM json_each(?3) r WHERE
-                    t.path >= json_extract(r.value, '$[0]') AND t.path < json_extract(r.value, '$[1]'))
-            ORDER BY t.path LIMIT 1
-            """, album, try json(except.sorted()), try json(ranges)
-        ) {
-            PendingTrack(
-                id: $0.int64(0), path: $0.string(1), album: $0.optionalInt64(2),
-                stamp: FileStamp(size: $0.int64(3), modified: $0.double(4)))
-        }.first
+        func next(_ index: String, _ condition: String, _ order: String, onlySound: Bool) throws -> PendingTrack? {
+            try db.query(
+                """
+                SELECT t.id, t.path, t.album_id, t.size, t.modified FROM tracks t \(index)
+                WHERE \(condition) AND \(Self.visible)
+                    \(album == nil ? "AND ?1 IS NULL" : "AND t.album_id = ?1")
+                    AND t.id NOT IN (SELECT value FROM json_each(?2))
+                    AND NOT EXISTS (SELECT 1 FROM json_each(?3) r WHERE
+                        t.path >= json_extract(r.value, '$[0]') AND t.path < json_extract(r.value, '$[1]'))
+                ORDER BY \(order) LIMIT 1
+                """, album, try json(except.sorted()), try json(ranges)
+            ) {
+                PendingTrack(
+                    id: $0.int64(0), path: $0.string(1), album: $0.optionalInt64(2),
+                    stamp: FileStamp(size: $0.int64(3), modified: $0.double(4)),
+                    needsOnlySound: onlySound)
+            }.first
+        }
+        if let track = try next(
+            "", "t.measurement_state = 'not_measured'", "t.path", onlySound: false)
+        {
+            return track
+        }
+        // An album is only asked for because its loudness is needed.
+        guard album == nil else { return nil }
+        // SQLite would otherwise sort all measured tracks for every file.
+        return try next(
+            "INDEXED BY tracks_sound", "t.measurement_state = 'measured' AND t.sound_version < \(Sound.version)",
+            "t.sound_version, t.path", onlySound: true)
     }
 
-    func save(_ results: [(PendingTrack, Result<Measurement, MeasurementError>)]) throws {
+    func save(_ results: [(PendingTrack, Result<PassResult, MeasurementError>)]) throws {
         try db.transaction {
             for (track, result) in results {
                 // A scan may have found another version of the file in the meantime.
@@ -263,11 +293,14 @@ extension LibraryStore {
                 guard isCurrent else { continue }
                 switch result {
                 case .failure(.unavailable): continue
+                case .failure(.failed) where track.needsOnlySound:
+                    try save(nil, of: track.id)  // Its other values are still valid.
+                case .success(.sound(let sound)): try save(sound, of: track.id)
                 case .failure(.failed(let reason)):
                     try db.run(
                         "UPDATE tracks SET measurement_state = 'failed', measurement_error = ? WHERE id = ?",
                         reason, track.id)
-                case .success(var new):
+                case .success(.full(var new)):
                     // Values beside the music win if they are for exactly this audio (9.2).
                     if let (loudness, range, peak) = try db.query(
                         """
@@ -289,9 +322,24 @@ extension LibraryStore {
                         ReplayGain.gain(new.loudness), ReplayGain.peak(new.truePeak),
                         new.blocks.data, Date().timeIntervalSince1970)
                     try db.run("INSERT OR REPLACE INTO grooves VALUES (?, ?)", track.id, new.groove)
+                    try save(new.sound, of: track.id)
                 }
             }
         }
+    }
+
+    private func save(_ sound: Sound?, of track: Int64) throws {
+        try db.run("UPDATE tracks SET sound_version = \(Sound.version) WHERE id = ?", track)
+        if let sound {
+            try db.run("INSERT OR REPLACE INTO sounds VALUES (?, ?)", track, sound.data)
+        } else {
+            try db.run("DELETE FROM sounds WHERE track_id = ?", track)
+        }
+    }
+
+    func sound(_ track: Int64) throws -> Sound? {
+        try db.query("SELECT features FROM sounds WHERE track_id = ?", track) { Sound($0.data(0)) }
+            .first ?? nil
     }
 
     /// Recalculates album ReplayGain where the tracks or their measurements changed.
@@ -427,6 +475,11 @@ extension LibraryStore {
             if state == "measured" { status.measured = count }
             if state == "failed" { status.failureCount = count }
         }
+        status.soundWaiting = try db.query(
+            """
+            SELECT count(*) FROM tracks t WHERE t.measurement_state = 'measured'
+                AND t.sound_version < \(Sound.version) AND \(Self.visible)
+            """) { $0.int(0) }.first ?? 0
         status.failures = try db.query(
             """
             SELECT t.path, t.measurement_error FROM tracks t

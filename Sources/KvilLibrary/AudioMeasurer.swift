@@ -15,6 +15,8 @@ struct Measurement: Equatable, Sendable {
     var blocks: LoudnessBlocks
     /// Peak level of the left and right channel in turn, 20 times a second (VIN-011).
     var groove: Data
+    /// Nil if the sound cannot be described, as in very short tracks.
+    var sound: Sound?
 }
 
 /// The 400 ms blocks behind an Integrated Loudness, sorted into steps of 0.1 LU. Lets the combined
@@ -78,6 +80,26 @@ enum AudioMeasurer {
     static let grooveRate = 20
 
     static func measure(_ path: String) throws -> Measurement {
+        try open(path) { try measure($0, $1, fingerprint($0, $1)) }
+    }
+
+    /// Only how the audio sounds, for tracks that already have their other values. Nil if that cannot
+    /// be described.
+    static func sound(_ path: String) throws -> Sound? {
+        try open(path) { file, source in
+            var analyzer: SoundAnalyzer?
+            try decode(file, source) { _, rate, channels in
+                analyzer = SoundAnalyzer(rate: Double(rate), channels: channels)
+            } step: { samples, frames in
+                analyzer?.add(samples, frames)
+            }
+            return analyzer?.finish()
+        }
+    }
+
+    private static func open<Result>(
+        _ path: String, _ body: (AudioFileID, Source) throws -> Result
+    ) throws -> Result {
         let source = try Source(path)
         var opened: AudioFileID?
         let status = AudioFileOpenWithCallbacks(
@@ -93,8 +115,7 @@ enum AudioMeasurer {
             throw source.error("The file cannot be opened as audio")
         }
         defer { AudioFileClose(file) }
-        let fingerprint = try fingerprint(file, source)
-        return try decode(file, source, fingerprint)
+        return try body(file, source)
     }
 
     private static func fingerprint(_ file: AudioFileID, _ source: Source) throws -> String {
@@ -125,9 +146,61 @@ enum AudioMeasurer {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func decode(
+    private static func measure(
         _ file: AudioFileID, _ source: Source, _ fingerprint: String
     ) throws -> Measurement {
+        var state: UnsafeMutablePointer<ebur128_state>?
+        defer { if state != nil { ebur128_destroy(&state) } }
+        var blocks = LoudnessBlocks()
+        var groove: Groove?
+        var analyzer: SoundAnalyzer?
+        var (steps, step, channels) = (0, 0, 0)
+        try decode(file, source) { reader, rate, count in
+            let mode = EBUR128_MODE_I.rawValue | EBUR128_MODE_LRA.rawValue
+                | EBUR128_MODE_TRUE_PEAK.rawValue
+            state = ebur128_init(UInt32(count), UInt(rate), Int32(mode))
+            guard state != nil else {
+                throw MeasurementError.failed("This sample rate or number of channels cannot be measured.")
+            }
+            if count > 2 { mapChannels(reader, state!, count) }
+            (step, channels) = (stepLength(rate), count)
+            groove = Groove(rate: rate, channels: count)
+            analyzer = SoundAnalyzer(rate: Double(rate), channels: count)
+        } step: { samples, filled in
+            guard ebur128_add_frames_float(state, samples, filled) == Int32(EBUR128_SUCCESS.rawValue)
+            else { throw MeasurementError.failed("The loudness cannot be measured.") }
+            groove?.add(samples, filled)
+            analyzer?.add(samples, filled)
+            guard filled == step else { return }
+            steps += 1
+            var momentary = 0.0
+            if steps >= 4, ebur128_loudness_momentary(state, &momentary) == 0 { blocks.add(momentary) }
+        }
+
+        var (loudness, range, peak) = (0.0, 0.0, 0.0)
+        guard ebur128_loudness_global(state, &loudness) == 0, ebur128_loudness_range(state, &range) == 0
+        else { throw MeasurementError.failed("The loudness cannot be measured.") }
+        for channel in 0..<channels {
+            var value = 0.0
+            if ebur128_true_peak(state, UInt32(channel), &value) == 0 { peak = max(peak, value) }
+        }
+        guard loudness.isFinite, peak > 0 else {
+            throw MeasurementError.failed("Silent or very short, so it has no loudness.")
+        }
+        return Measurement(
+            fingerprint: fingerprint, loudness: loudness, range: range, truePeak: 20 * log10(peak),
+            blocks: blocks, groove: groove?.finish() ?? Data(), sound: analyzer?.finish())
+    }
+
+    /// The same 100 ms step as the loudness library, so that every block is seen.
+    private static func stepLength(_ rate: Int) -> Int { (rate + 5) / 10 }
+
+    /// Decodes the whole file. `start` gets the sample rate and the number of channels, and `step` the
+    /// interleaved samples, 100 ms at a time.
+    private static func decode(
+        _ file: AudioFileID, _ source: Source, start: (ExtAudioFileRef, Int, Int) throws -> Void,
+        step: ([Float], Int) throws -> Void
+    ) throws {
         var wrapped: ExtAudioFileRef?
         guard ExtAudioFileWrapAudioFileID(file, false, &wrapped) == noErr, let reader = wrapped else {
             throw source.error("The audio cannot be decoded")
@@ -146,30 +219,20 @@ enum AudioMeasurer {
             mBitsPerChannel: 32, mReserved: 0)
         guard ExtAudioFileSetProperty(reader, kExtAudioFileProperty_ClientDataFormat, size, &client) == noErr
         else { throw source.error("The audio cannot be decoded") }
-
-        let mode = EBUR128_MODE_I.rawValue | EBUR128_MODE_LRA.rawValue | EBUR128_MODE_TRUE_PEAK.rawValue
-        var state = ebur128_init(UInt32(channels), UInt(rate), Int32(mode))
-        guard state != nil else {
-            throw MeasurementError.failed("This sample rate or number of channels cannot be measured.")
-        }
-        defer { ebur128_destroy(&state) }
-        if channels > 2 { mapChannels(reader, state!, channels) }
+        try start(reader, rate, channels)
         var declared = Int64(0)
         size = UInt32(MemoryLayout<Int64>.size)
         guard ExtAudioFileGetProperty(reader, kExtAudioFileProperty_FileLengthFrames, &size, &declared) == noErr
         else { throw source.error("The audio cannot be decoded") }
 
-        // The same 100 ms step as the library, so that every block is seen.
-        let step = (rate + 5) / 10
-        var samples = [Float](repeating: 0, count: step * channels)
-        var blocks = LoudnessBlocks()
-        var groove = Groove(rate: rate, channels: channels)
-        var (steps, decoded) = (0, 0)
-        reading: while true {
+        let length = stepLength(rate)
+        var samples = [Float](repeating: 0, count: length * channels)
+        var decoded = 0
+        while true {
             try Task.checkCancellation()
             var filled = 0
-            while filled < step {  // A decoder may return less than asked.
-                var frames = UInt32(step - filled)
+            while filled < length {  // A decoder may return less than asked.
+                var frames = UInt32(length - filled)
                 let status = samples.withUnsafeMutableBytes { bytes in
                     var list = AudioBufferList(
                         mNumberBuffers: 1,
@@ -182,15 +245,10 @@ enum AudioMeasurer {
                 if frames == 0 { break }
                 filled += Int(frames)
             }
-            guard filled > 0 else { break reading }
-            guard ebur128_add_frames_float(state, samples, filled) == Int32(EBUR128_SUCCESS.rawValue)
-            else { throw MeasurementError.failed("The loudness cannot be measured.") }
-            groove.add(samples, filled)
+            guard filled > 0 else { break }
+            try step(samples, filled)
             decoded += filled
-            guard filled == step else { break reading }
-            steps += 1
-            var momentary = 0.0
-            if steps >= 4, ebur128_loudness_momentary(state, &momentary) == 0 { blocks.add(momentary) }
+            guard filled == length else { break }
         }
 
         // Some decoders stop at damaged data without an error. Encoders pad by far less than this.
@@ -198,20 +256,6 @@ enum AudioMeasurer {
             let seconds = [decoded, Int(declared)].map { MeasuredValue.text(Double($0) / Double(rate)) }
             throw source.error("The audio is damaged. Only \(seconds[0]) of \(seconds[1]) seconds can be read")
         }
-
-        var (loudness, range, peak) = (0.0, 0.0, 0.0)
-        guard ebur128_loudness_global(state, &loudness) == 0, ebur128_loudness_range(state, &range) == 0
-        else { throw MeasurementError.failed("The loudness cannot be measured.") }
-        for channel in 0..<channels {
-            var value = 0.0
-            if ebur128_true_peak(state, UInt32(channel), &value) == 0 { peak = max(peak, value) }
-        }
-        guard loudness.isFinite, peak > 0 else {
-            throw MeasurementError.failed("Silent or very short, so it has no loudness.")
-        }
-        return Measurement(
-            fingerprint: fingerprint, loudness: loudness, range: range, truePeak: 20 * log10(peak),
-            blocks: blocks, groove: groove.finish())
     }
 
     /// Surround channels weigh more, and the bass channel does not count.
