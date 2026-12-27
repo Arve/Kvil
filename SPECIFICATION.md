@@ -1,7 +1,7 @@
 # Musica — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.30.0  
+**Version:** 0.31.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -424,7 +424,7 @@ Any loudness-dependent groove modulation is an artistic approximation, not an ac
 
 ## 12. Recommendations
 
-Recommendations MUST be computed locally. They MAY use genre, artist and album relationships, listening history, recently played tracks, user behaviour and time-of-day listening patterns.
+Recommendations MUST be computed locally. They MAY use genre, artist and album relationships, listening history, recently played tracks, user behaviour and time-of-day listening patterns. They MAY also use measurements of the music itself, such as loudness and tempo, so that recommendations can follow the mood of the music. Which measurements, and how the user meets this, is open (TBD-021). A proposal is in `Specs/RECOMMENDATIONS.md`.
 
 External AI services MUST NOT be used. The recommendation system SHOULD be explainable and sufficiently deterministic to debug.
 
@@ -479,6 +479,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-018 | (P10) What does a menu bar icon show about what is playing, and what can be controlled from it? Discussed with the user when P10 starts. |
 | TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
 | TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
+| TBD-021 | (P7) How do mood-based recommendations work? Does the user pick a mood, does Musica suggest one from the time of day and habits, or both? Which measurements are used, and is a new analysis of all files worth it? Discussed with the user when P7 starts. |
 
 ## 16. Agent implementation rules
 
