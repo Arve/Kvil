@@ -44,13 +44,13 @@ struct SearchView: View {
                 guard !Task.isCancelled else { return }
                 (results, problem) = (found, nil)
             } catch let error as SearchError {
-                problem = error.message
+                problem = StoredText.translated(error.message)
             } catch {}
         }
     }
 
-    @ViewBuilder private func section(_ title: String, _ hits: [SearchHit]) -> some View {
-        if !hits.isEmpty { Section(title) { ForEach(hits) { row($0) } } }
+    @ViewBuilder private func section(_ title: LocalizedStringResource, _ hits: [SearchHit]) -> some View {
+        if !hits.isEmpty { Section(String(localized: title)) { ForEach(hits) { row($0) } } }
     }
 
     private func row(_ hit: SearchHit) -> some View {

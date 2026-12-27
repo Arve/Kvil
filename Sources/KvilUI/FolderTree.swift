@@ -143,10 +143,10 @@ enum FolderText {
 
     static func choice(_ kind: FolderRule.Kind?) -> String {
         switch kind {
-        case .sameAlbum: "One Album"
-        case .separate: "Separate Albums"
-        case .compilation: "Compilation"
-        default: "Automatic Grouping"
+        case .sameAlbum: String(localized: "One Album")
+        case .separate: String(localized: "Separate Albums")
+        case .compilation: String(localized: "Compilation")
+        default: String(localized: "Automatic Grouping")
         }
     }
 
@@ -160,23 +160,24 @@ enum FolderText {
 
     static func mark(_ mark: FolderMark) -> String {
         let others = mark.folders.count - 1
-        let shared =
-            others > 0 ? ", together with \(LibraryText.count(others, "other folder", "other folders"))" : ""
+        let shared = others > 0 ? LibraryText.count(others, "other folder", "other folders") : nil
         return switch mark.kind {
-        case .separate: "You chose to keep this folder’s albums separate"
-        case .compilation: "You marked this as a compilation\(shared)"
-        default: "You marked this as one album\(shared)"
+        case .separate: String(localized: "You chose to keep this folder’s albums separate")
+        case .compilation: shared.map { String(localized: "You marked this as a compilation, together with \($0)") }
+            ?? String(localized: "You marked this as a compilation")
+        default: shared.map { String(localized: "You marked this as one album, together with \($0)") }
+            ?? String(localized: "You marked this as one album")
         }
     }
 
     /// The album, where the folder name does not say it already.
     static func caption(_ node: FolderTree.Node, showsPath: Bool) -> String? {
         var parts: [String] = []
-        if node.isOffline, node.root != nil { parts.append("Offline") }
+        if node.isOffline, node.root != nil { parts.append(String(localized: "Offline")) }
         if showsPath { parts.append(node.path) }
         let titles = Set(node.albums)
         if titles.count > 1 {
-            parts.append("\(titles.count.formatted()) albums")
+            parts.append(LibraryText.count(titles.count, "album", "albums"))
         } else if let title = titles.first, title != node.name {
             parts.append(title)
         }
@@ -186,10 +187,10 @@ enum FolderText {
     static func question(_ request: GroupingRequest) -> String {
         let folders = LibraryText.count(request.folders.count, "folder", "folders")
         return switch request.kind {
-        case .sameAlbum: "Make one album of \(folders)?"
-        case .separate: "Keep the albums of \(folders) separate?"
-        case .compilation: "Make one compilation of \(folders)?"
-        default: "Group \(folders) automatically?"
+        case .sameAlbum: String(localized: "Make one album of \(folders)?")
+        case .separate: String(localized: "Keep the albums of \(folders) separate?")
+        case .compilation: String(localized: "Make one compilation of \(folders)?")
+        default: String(localized: "Group \(folders) automatically?")
         }
     }
 
@@ -201,8 +202,8 @@ enum FolderText {
             let parts = path.split(separator: "/").suffix(2)
             return parts.joined(separator: "/")
         }
-        if paths.count > shown { lines.append("and \((paths.count - shown).formatted()) more") }
-        return "This includes the folders below your selection:\n" + lines.joined(separator: "\n")
-            + "\n\nYour files are not changed."
+        if paths.count > shown { lines.append(String(localized: "and \((paths.count - shown).formatted()) more")) }
+        return String(localized: "This includes the folders below your selection:") + "\n"
+            + lines.joined(separator: "\n") + "\n\n" + String(localized: "Your files are not changed.")
     }
 }

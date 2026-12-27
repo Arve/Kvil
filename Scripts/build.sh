@@ -34,6 +34,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/Kvil"
 cp "$root/Resources/Info.plist" "$app/Contents/Info.plist"
 cp "$root"/Resources/*.svg "$app/Contents/Resources/"
+cp -R "$root"/Resources/*.lproj "$app/Contents/Resources/"  # UI-040
 iconutil --convert icns --output "$app/Contents/Resources/AppIcon.icns" \
     "$root/Resources/AppIcon.iconset"
 

@@ -27,7 +27,8 @@ struct ArtistCommands: View {
     let session: AppSession
 
     static func title(_ artist: LibraryArtist) -> String {
-        artist.isFavorite ? "Remove from Favorites" : "Add to Favorites"
+        artist.isFavorite
+            ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites")
     }
     var body: some View {
         Button(Self.title(artist)) { session.model.setFavorite(artist, !artist.isFavorite) }

@@ -480,7 +480,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
 | TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
 | TBD-021 | (P7) How do mood-based recommendations work? Does the user pick a mood, does Kvil suggest one from the time of day and habits, or both? Which measurements are used, and is a new analysis of all files worth it? Discussed with the user when P7 starts. |
-| TBD-022 | (P14) Which languages come first, and who checks the translations? What is shown when no translation matches (English is suggested)? Does a choice of language apply at once, or when the application is opened again? Do dates and numbers follow the chosen language or the region set in macOS? Discussed with the user when P14 starts. |
+| TBD-022 | (P14) Languages. **Partly resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Still open: the user's review of both translations, and whether decimal numbers, which have a point in some places, should follow the region set in macOS everywhere. |
 
 ## 16. Agent implementation rules
 

@@ -17,7 +17,15 @@
 - [ ] P11 — Widget for the sidebar (Notification Center) and the desktop. Discuss with the user first (TBD-019).
 - [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
 - [ ] P13 — Find missing album art through the Cover Art Archive, when the user asks for it: for one album from its menu, or for folders from the folder view, without getting in the way. Images in album folders count in any format. The interface says "album art", never "cover". **Blocked by H4.**
-- [ ] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040, UI-041). Discuss with the user first (TBD-022). All text is in English in the code today, and nothing is prepared for translation. The Command Line Tools lack the compiler for string catalogs (`xcstringstool`), so the older `.strings` files are the likely format (TECH-003).
+- [ ] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040, UI-041). Built, with provisional Bokmål and Nynorsk. Waits for the user's review of the wording (H6).
+
+### P14 — Translation
+- **Status:** built (2026-12-27). Waiting for the user's check.
+- **Requirements:** UI-040, UI-041.
+- **Files:** `Translation.swift`, `SettingsView.swift`, `Resources/*.lproj`, `Scripts/check-translations.py`, `Scripts/build.sh`, `Scripts/test.sh`, and the files that hold texts.
+- **Tests:** `Scripts/test.sh`, 307 pass (4 new). No existing test was changed. 264 texts and 10 plurals are translated.
+- **Checked:** Home, Music Folders, an album, Edit Info and Settings, with window captures in both languages.
+- **Decisions:** D-077.
 
 ### Rename to Kvil
 - **Status:** complete (2026-12-27). Checked by the user: it behaves as before, and the WiiM Home app shows the new name, with an empty library as expected until `server-browse` is built.
@@ -68,6 +76,7 @@ Added on 2026-12-26 at the user's request.
 - [x] **H3 — Contact for MusicBrainz.** Decided by the user (2026-12-27): the address of the GitHub repository, for now. A private repository cannot be seen by MusicBrainz, so the first real search for album art waits until it is public. Done: https://github.com/Arve/Kvil is public.
 - [ ] **H4 — Approve the plan for album art** (P13), including the addition to SEC-001 that a search started by the user may send artist and album title or an ID.
 - [ ] **H5 — Search the trademark registers** for "Kvil" and "Quill" in class 9 (software): Patentstyret (Norway), EUIPO (EU) and USPTO (US).
+- [ ] **H6 — Read through both Norwegian translations**, in the application or in `Resources/nb.lproj` and `Resources/nn.lproj`. They were written by the agent and are provisional.
 
 ## P8 — Vinyl
 Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-074.

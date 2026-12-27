@@ -43,11 +43,11 @@ final class SharingPrompt {
 
     static func alert(_ question: DeviceQuestion) -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "“\(question.name)” is trying to connect"
+        alert.messageText = String(localized: "“\(question.name)” is trying to connect")
         alert.informativeText =
-            "It wants to browse your music library. Kvil remembers your answer for this device."
-        alert.addButton(withTitle: "Allow")
-        alert.addButton(withTitle: "Don’t Allow").keyEquivalent = "\u{1b}"
+            String(localized: "It wants to browse your music library. Kvil remembers your answer for this device.")
+        alert.addButton(withTitle: String(localized: "Allow"))
+        alert.addButton(withTitle: String(localized: "Don’t Allow")).keyEquivalent = "\u{1b}"
         return alert
     }
 }

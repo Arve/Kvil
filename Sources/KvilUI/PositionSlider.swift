@@ -85,7 +85,7 @@ final class PositionControl: NSView {
             slider.target = self
             slider.action = #selector(slid)
             slider.onDrag = { [weak self] in self?.dragging($0) }
-            slider.setAccessibilityLabel("Position")
+            slider.setAccessibilityLabel(String(localized: "Position"))
             addSubview(slider)
         } else {
             for part in [track, fill] { layer?.addSublayer(part) }
@@ -241,7 +241,7 @@ final class PositionControl: NSView {
 
     override func isAccessibilityElement() -> Bool { slider == nil }
     override func accessibilityRole() -> NSAccessibility.Role? { slider == nil ? .slider : .group }
-    override func accessibilityLabel() -> String? { slider == nil ? "Position" : nil }
+    override func accessibilityLabel() -> String? { slider == nil ? String(localized: "Position") : nil }
     override func accessibilityValue() -> Any? { slider == nil ? PlaybackText.duration(seconds) : nil }
     override func isAccessibilityEnabled() -> Bool { values.canSeek }
     override func accessibilityPerformIncrement() -> Bool { step(0.1) }

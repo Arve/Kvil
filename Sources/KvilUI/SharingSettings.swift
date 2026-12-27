@@ -69,19 +69,19 @@ struct SharingSettings: View {
     }
 
     static func remembered(_ count: Int) -> String {
-        "Kvil remembers your answer for \(count) \(count == 1 ? "device" : "devices")"
+        String(localized: "Kvil remembers your answer for \(LibraryText.count(count, "device", "devices"))")
     }
 
     static func explanation(_ state: SharingState) -> String {
         if !state.isPossible {
-            "Kvil cannot recognise this network, so it does not share anything here."
+            String(localized: "Kvil cannot recognise this network, so it does not share anything here.")
         } else if state.hasFailed {
-            "Sharing could not be started. Turn it off and on to try again."
+            String(localized: "Sharing could not be started. Turn it off and on to try again.")
         } else {
-            """
+            String(localized: """
             Kvil appears under Home Music Share in the WiiM Home app. Kvil asks you the first time \
             a phone or another device wants to browse.
-            """
+            """)
         }
     }
 }
