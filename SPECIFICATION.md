@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.44.0  
+**Version:** 0.45.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -440,7 +440,7 @@ External AI services MUST NOT be used. Recommendations SHOULD be sufficiently ex
 | REC-001 | An album's page MUST show a row of similar albums. |
 | REC-002 | Similarity MUST combine several measurements of how the music sounds. It MUST NOT rest on tempo or genre alone. A matching genre MAY count a little. A missing genre MUST count neither for nor against. |
 | REC-003 | The row of similar albums MUST show at most one album by the same artist. |
-| REC-004 | If no more albums are similar enough, the row MUST show fewer, instead of poor matches. |
+| REC-004 | If no more albums are similar enough, the row MUST show fewer, instead of poor matches. A row with fewer than six albums is filled up to six with albums just past the limit. |
 | REC-005 | The context menu of a similar album MUST offer "Not similar". It removes that pair in both directions, affects no other albums, survives rescans and can be undone. |
 | REC-006 | Home MUST show recommended albums that follow the time of day, such as quiet, contemplative music after midnight. They MUST NOT change while the user looks at them. Defaults apply at first, and the user's own listening takes over as the history grows (UI-005, UI-007). |
 | REC-007 | The recommendations in Home MUST mix albums the user knows with albums that are forgotten or never played. |

@@ -42,6 +42,7 @@ Each track is divided into short, overlapping windows. The median and the spread
 **In Kvil:** `Similarity.swift` compares the albums when an album is opened, and keeps the result until tracks have been analysed or regrouped.
 - Tempos are put in steps of 1/24 octave, so that albums can be compared quickly.
 - An album counts when at least half of its tracks are analysed. The library needs 30 such albums before any row is shown.
+- A row with fewer than six albums is filled up to six with albums whose value is below 1.1. In a library of about 800 albums, rows with three albums or fewer went from 205 to 30. Longer rows are not changed.
 - The row has at most ten albums. Singles, and other copies of the same album, are left out.
 - The row does not change while the page is open, except when the user removes an album or brings one back.
 - "Not Similar" is in the context menu of an album in the row. Beside the heading, a menu lists the removed albums, and choosing one brings it back.

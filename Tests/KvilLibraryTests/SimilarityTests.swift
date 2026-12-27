@@ -81,6 +81,34 @@ struct SimilarityIndexTests {
 }
 
 extension SimilarityIndexTests {
+    @Test("REC-004: a short row is filled up to six with albums just past the limit, and no other row is")
+    func filled() {
+        let albums = (1...30).map { album($0, artist: $0) }
+        func row(_ near: ClosedRange<Int64>, _ limit: Int = 10, rejected: Set<Int64> = []) -> [Int64] {
+            var similar = SimilarAlbums()
+            (similar.nearest, similar.further, similar.rejected) = (Array(near), Array(20...30), rejected)
+            return similar.row(for: albums[0], among: albums, limit: limit).map(\.id)
+        }
+        #expect(row(2...3) == [2, 3, 20, 21, 22, 23])
+        #expect(row(2...3, rejected: [3, 20]) == [2, 21, 22, 23, 24, 25])
+        #expect(row(2...7) == Array(2...7) && row(2...9) == Array(2...9))
+        #expect(row(2...15) == Array(2...11))
+        #expect(row(2...3, 1) == [2])
+    }
+
+    @Test("REC-004: those that fill a row come after the nearest, and are not far away")
+    func margin() {
+        let index = SimilarityIndex(scale())
+        for id in Int64(1)...40 {
+            let (nearest, further) = index.matches(to: id)
+            #expect(nearest == index.nearest(to: id))
+            #expect(Set(nearest).isDisjoint(with: further) && !further.contains(id))
+            // In a scale from calm to intense, further away in the list is further away in sound.
+            let reach = nearest.map { abs($0 - id) }.max() ?? 0
+            #expect(further.allSatisfy { abs($0 - id) <= reach + 3 })
+        }
+    }
+
     @Test("REC-014: artists that are never recommended leave the row, and the next ones follow")
     func unwanted() {
         var similar = SimilarAlbums()

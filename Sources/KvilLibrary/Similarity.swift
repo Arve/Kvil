@@ -5,8 +5,13 @@ import Foundation
 /// similar to it (REC-001, REC-005).
 public struct SimilarAlbums: Equatable, Sendable {
     public var nearest: [Int64] = []
+    /// Just past the limit, nearest first. Only fill a short row.
+    public var further: [Int64] = []
     public var rejected: Set<Int64> = []
     public init() {}
+
+    /// Rows with fewer albums than this are filled up (REC-004).
+    static let enough = 6
 
     /// The row to show, from the albums that may be shown. At most one album by each artist
     /// (REC-003), only whole albums (REC-009), no copies of the album itself, and none by artists
@@ -18,7 +23,8 @@ public struct SimilarAlbums: Equatable, Sendable {
         let known = Dictionary(uniqueKeysWithValues: albums.map { ($0.id, $0) })
         var artists: Set<Int64> = []
         var row: [LibraryAlbum] = []
-        for id in nearest where row.count < limit && !rejected.contains(id) {
+        for (place, id) in (nearest + further).enumerated() where !rejected.contains(id) {
+            if row.count >= (place < nearest.count ? limit : min(limit, Self.enough)) { break }
             guard let next = known[id], id != album.id, !next.isSingle else { continue }
             if let artist = next.artistID {
                 let isCopy = artist == album.artistID && next.title != nil
@@ -137,17 +143,24 @@ struct SimilarityIndex: Sendable {
         }
     }
 
+    /// How far past the limit an album may be to fill a short row.
+    private static let margin = Float(1.1)
+
     /// Albums that are similar enough, nearest first. An album far from all others has none (REC-004).
-    func nearest(to album: Int64) -> [Int64] {
-        guard ids.count >= Self.minimum, let row = places[album] else { return [] }
+    func nearest(to album: Int64) -> [Int64] { matches(to: album).nearest }
+
+    /// Also those just past the limit.
+    func matches(to album: Int64) -> (nearest: [Int64], further: [Int64]) {
+        guard ids.count >= Self.minimum, let row = places[album] else { return ([], []) }
         // Divided by how crowded it is around both, so that albums in the middle of everything do not
         // resemble them all.
         let distances = distances(from: row)
-        return ids.indices.filter { $0 != row }
+        let sorted = ids.indices.filter { $0 != row }
             .map { (ids[$0], distances[$0] / (crowding[$0] * crowding[row]).squareRoot()) }
-            .filter { $0.1 < 1 }
+            .filter { $0.1 < Self.margin }
             .sorted { ($0.1, $0.0) < ($1.1, $1.0) }
-            .map(\.0)
+        let count = sorted.prefix { $0.1 < 1 }.count
+        return (sorted[..<count].map(\.0), sorted[count...].map(\.0))
     }
 
     private func distances(from row: Int) -> [Float] {
@@ -266,7 +279,7 @@ extension Library {
                 similarity = (state, task)
                 index = await task.value
             }
-            result.nearest = index.nearest(to: album)
+            (result.nearest, result.further) = index.matches(to: album)
         }
         return result
     }
