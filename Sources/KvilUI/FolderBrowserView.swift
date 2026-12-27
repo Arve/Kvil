@@ -7,7 +7,7 @@ struct FolderBrowserView: View {
     let addFolders: () -> Void
 
     private var browser: Browser { session.browser }
-    private static let overview = ""
+    private static let overview = Browser.overviewRow
 
     var body: some View {
         HStack(spacing: 0) {
@@ -35,10 +35,8 @@ struct FolderBrowserView: View {
     private var selection: Binding<Set<String>> {
         Binding {
             browser.selectedFolders.isEmpty ? [Self.overview] : browser.selectedFolders
-        } set: { new in
-            let folders = new.subtracting([Self.overview])
-            // Clicking the overview selects only that; adding folders to it leaves it.
-            browser.selectedFolders = folders
+        } set: {
+            browser.choose(folderRows: $0)
         }
     }
 
