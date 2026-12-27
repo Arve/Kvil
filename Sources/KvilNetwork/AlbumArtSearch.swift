@@ -21,7 +21,27 @@ public enum AlbumArtResult: Equatable, Sendable {
 }
 
 public struct AlbumArtError: Error, Equatable {
+    public enum Service: String, Sendable {
+        case musicBrainz = "MusicBrainz"
+        case coverArtArchive = "Cover Art Archive"
+    }
+    /// The HTTP status, or 0 if there was no answer.
     public var status: Int
+    public var service: Service? = nil
+    /// Why there was no answer.
+    public var network: URLError? = nil
+
+    public init(status: Int, service: Service? = nil, network: URLError? = nil) {
+        (self.status, self.service, self.network) = (status, service, network)
+    }
+
+    /// The service refuses requests for now, from this address or from everyone.
+    public var isBusy: Bool { status == 503 || status == 429 }
+
+    /// The same failure, whichever service it came from.
+    public static func == (a: Self, b: Self) -> Bool {
+        a.status == b.status && a.network?.code == b.network?.code
+    }
 }
 
 /// Finds an album at MusicBrainz and its front image at the Cover Art Archive (D-078). Only used
@@ -47,13 +67,15 @@ public actor AlbumArtSearch {
 
     public func find(_ query: AlbumArtQuery) async throws -> AlbumArtResult {
         guard let url = Self.searchURL(query) else { return .nothing }
-        let answer = try JSONDecoder().decode(Answer.self, from: try await askMusicBrainz(url))
+        let data = try await askMusicBrainz(url)
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: data)
+        else { throw AlbumArtError(status: 200, service: .musicBrainz) }
         for place in Self.places(in: answer.releases, for: query) {
             try Task.checkCancellation()
             let url = URL(string: "https://coverartarchive.org/\(place)/front-1200")!
-            let (data, status) = try await fetch(request(url))
+            let (data, status) = try await ask(.coverArtArchive, url)
             if status == 404 { continue }
-            guard status == 200 else { throw AlbumArtError(status: status) }
+            guard status == 200 else { throw AlbumArtError(status: status, service: .coverArtArchive) }
             if !data.isEmpty, data.count <= Self.largest { return .found(data) }
         }
         return .nothing
@@ -70,19 +92,29 @@ public actor AlbumArtSearch {
         return request
     }
 
+    private func ask(_ service: AlbumArtError.Service, _ url: URL) async throws -> (data: Data, status: Int) {
+        do {
+            return try await fetch(request(url))
+        } catch let error as URLError {
+            throw AlbumArtError(status: 0, service: service, network: error)
+        }
+    }
+
+    /// When MusicBrainz is busy, it refuses requests from everyone at random, so it is asked
+    /// several times. The pauses make this take about a minute before giving up.
     private func askMusicBrainz(_ url: URL) async throws -> Data {
-        var status = 0
-        for attempt in 1...4 {
+        var failure = AlbumArtError(status: 0, service: .musicBrainz)
+        for attempt in 1...8 {
             let start = max(next, .now)
             next = start + pause
             try await Task.sleep(until: start)
-            let answer = try await fetch(request(url))
+            let answer = try await ask(.musicBrainz, url)
             if answer.status == 200 { return answer.data }
-            status = answer.status
-            guard status == 503 || status == 429 else { break }  // Too many requests
+            failure.status = answer.status
+            guard failure.isBusy else { break }
             next = .now + pause * (attempt * 2)
         }
-        throw AlbumArtError(status: status)
+        throw failure
     }
 
     /// Nothing is kept on disk, and certificates are checked as usual, unlike for a WiiM.

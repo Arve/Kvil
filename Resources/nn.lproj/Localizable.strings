@@ -1,12 +1,16 @@
 /* Norwegian Nynorsk. The text in English is the key. */
 
 "%@ (%@)" = "%@ (%@)";
+"%@ answered with an error (HTTP %@)." = "%@ svarte med ein feil (HTTP %@).";
+"%@ could not be reached: %@ (error %@)." = "%@ var ikkje tilgjengeleg: %@ (feil %@).";
+"%@ is too busy (HTTP %@)." = "%@ er for oppteken (HTTP %@).";
 "%@ LUFS, range %@ LU, peak %@ dBTP" = "%@ LUFS, spenn %@ LU, topp %@ dBTP";
 "%@ could not be read" = "%@ kunne ikkje lesast";
 "%@ could not be read (first %@ shown)" = "%@ kunne ikkje lesast (viser dei første %@)";
 "%@ could not be started. Playback stopped." = "%@ kunne ikkje startast. Avspelinga vart stoppa.";
 "%@ of %@ measured" = "%@ av %@ er målte";
 "%@ of %@ measured. Paused." = "%@ av %@ er målte. Sett på pause.";
+"%@ sent an answer that Kvil cannot read." = "%@ sende eit svar som Kvil ikkje kan lese.";
 "%@ stopped responding." = "%@ slutta å svare.";
 "%@ was disconnected." = "%@ vart kopla frå.";
 "%@, %@" = "%@, %@";
@@ -214,7 +218,7 @@
 "The loudness of %@ could not be measured" = "Lydstyrken til %@ kunne ikkje målast";
 "The loudness of “%@” is not known yet, so it plays at its normal level." = "Lydstyrken til «%@» er ikkje kjend enno, så albumet blir spelt med sitt vanlege nivå.";
 "The output" = "Lydutgangen";
-"The services could not be reached for some of them. Try again later." = "Tenestene var ikkje tilgjengelege for nokre av dei. Prøv igjen seinare.";
+"The services could not be reached." = "Tenestene var ikkje tilgjengelege.";
 "The sound of %@ of %@ analysed" = "Lyden til %@ av %@ er analysert";
 "The sound of %@ of %@ analysed. Paused." = "Lyden til %@ av %@ er analysert. Sett på pause.";
 "This Mac lost its network connection." = "Denne Macen mista nettverkssambandet.";
@@ -226,6 +230,7 @@
 "Track number" = "Spornummer";
 "Tracks" = "Spor";
 "Trust the tag in the file" = "Stol på taggen i fila";
+"Try again later." = "Prøv igjen seinare.";
 "Turn the Record Over" = "Snu plata";
 "Turns an album down only if its peaks could overload the converter in your DAC." = "Dempar eit album berre om toppane kan overlaste omformaren i DAC-en din.";
 "Turns louder albums down to the target. Quieter albums are never turned up." = "Dempar kraftigare album til målet. Svakare album blir aldri skrudde opp.";

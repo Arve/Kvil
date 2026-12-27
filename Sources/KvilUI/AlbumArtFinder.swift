@@ -94,7 +94,8 @@ final class AlbumArtFinder {
     private func run() async {
         guard let search else { return }
         var albums: [LibraryAlbum] = []
-        var (done, found, failures, inRow) = (0, 0, 0, 0)
+        var (done, found, inRow) = (0, 0, 0)
+        var failures: [String] = []
         while !Task.isCancelled, inRow < 3 {
             while !requests.isEmpty, !Task.isCancelled {
                 state = .checking(done: 0, total: 0)
@@ -111,7 +112,8 @@ final class AlbumArtFinder {
                 inRow = 0
             } catch {
                 if Task.isCancelled { break }
-                failures += 1
+                let reason = Self.reason(error)
+                if !failures.contains(reason) { failures.append(reason) }
                 inRow += 1
             }
             done += 1
@@ -120,7 +122,7 @@ final class AlbumArtFinder {
         if wasStopped, albums.isEmpty {
             state = .idle
         } else {
-            state = .finished(Self.summary(found: found, of: albums.count, hasFailed: failures > 0))
+            state = .finished(Self.summary(found: found, of: albums.count, failures: failures))
         }
         if !wasStopped { requests = [] }  // Out of reach, so the rest would fail too.
         worker = nil
@@ -135,13 +137,29 @@ final class AlbumArtFinder {
         return AlbumArtQuery(artist: artist, title: title, trackCount: album.trackCount)
     }
 
-    static func summary(found: Int, of total: Int, hasFailed: Bool) -> String {
+    /// Each reason why an album could not be looked up is given once.
+    static func summary(found: Int, of total: Int, failures: [String]) -> String {
         guard total > 0 else { return String(localized: "No album art is missing.") }
         let albums = LibraryText.count(total, "album", "albums")
         let text = String(localized: "Found album art for \(found.formatted()) of \(albums).")
-        return hasFailed
-            ? text + " " + String(localized: "The services could not be reached for some of them. Try again later.")
-            : text
+        return failures.isEmpty
+            ? text : ([text] + failures + [String(localized: "Try again later.")]).joined(separator: " ")
+    }
+
+    /// Which service failed, and how, with the code that its documentation or macOS uses.
+    static func reason(_ error: any Error) -> String {
+        guard let error = error as? AlbumArtError, let service = error.service?.rawValue
+        else { return String(localized: "The services could not be reached.") }
+        if let network = error.network {
+            var text = network.localizedDescription
+            if text.hasSuffix(".") { text.removeLast() }
+            return String(localized: "\(service) could not be reached: \(text) (error \(String(network.errorCode))).")
+        }
+        let status = String(error.status)
+        if error.isBusy { return String(localized: "\(service) is too busy (HTTP \(status)).") }
+        return error.status == 200
+            ? String(localized: "\(service) sent an answer that Kvil cannot read.")
+            : String(localized: "\(service) answered with an error (HTTP \(status)).")
     }
 
     static var explanation: String {

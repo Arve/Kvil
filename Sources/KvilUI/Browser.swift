@@ -212,6 +212,15 @@ final class Browser {
         if existing != selectedFolders { selectedFolders = existing }
     }
 
+    /// The overview is a row in the list of folders.
+    static let overviewRow = ""
+
+    /// Clicking the overview selects only that; adding folders to it leaves it. A row is always
+    /// chosen: a click on the back button makes the list report none.
+    func choose(folderRows rows: Set<String>) {
+        if !rows.isEmpty { selectedFolders = rows.subtracting([Self.overviewRow]) }
+    }
+
     private func select(_ folders: Set<String>) {
         selectedFolders = folders
         for folder in folders { expandedFolders.formUnion(FolderTree.parents(of: folder)) }

@@ -86,6 +86,19 @@ struct FolderTreeTests {
         #expect(browser.acceptsTyping)
     }
 
+    @Test("UI-011: the selected folders stay when the list reports that none is, until the overview is chosen")
+    @MainActor func keepsSelection() {
+        let browser = Browser()
+        browser.choose(folderRows: [Browser.overviewRow, "/x/Music/Bach"])
+        #expect(browser.selectedFolders == ["/x/Music/Bach"])
+        browser.choose(folderRows: [])
+        #expect(browser.selectedFolders == ["/x/Music/Bach"])
+        browser.choose(folderRows: ["/x/Music/Bach", "/x/Music/Eno"])
+        #expect(browser.selectedFolders == ["/x/Music/Bach", "/x/Music/Eno"])
+        browser.choose(folderRows: [Browser.overviewRow])
+        #expect(browser.selectedFolders.isEmpty)
+    }
+
     @Test("UI-013: showing folders leaves other pages, and folders that are gone are dropped")
     @MainActor func showing() {
         let browser = Browser()
