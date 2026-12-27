@@ -152,6 +152,11 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
 - [ ] **Step 4, `server-background`** (SRV-001). Sharing stops when the last window closes, with an option, off by default, to keep it running. Today it goes on without a window, and a question about a new device then waits until a window opens.
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
+## Bugs to fix later
+- [ ] **Back does not return to the same view.** Reported by the user (2026-12-27): going back from an album page does not show the previous view exactly as it was left. Not investigated yet.
+  - **Known from the code:** Kvil itself remembers the section, the search text, and the chosen artist or genre. It does not store how far a view was scrolled, down a page or sideways in a row of albums, but leaves that to macOS.
+  - **To find out first:** which views it happens in (Home, Albums, Artists, Genres, Folders, search, another album page), and what differs.
+
 ## Before the public alpha
 Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
 - [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
