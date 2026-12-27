@@ -1,5 +1,7 @@
 # Musica
 
+> Musica is being renamed **Kvil**, nynorsk for "rest". The code and the documentation still use the old name.
+
 Musica is a local-first macOS music player for focused, album-oriented listening. It works without cloud services, telemetry or an account, and never modifies your original audio files.
 
 **Status:** early development. The app scans music folders and groups albums. You can browse by album, artist, genre and folder, search, correct metadata, and play albums without gaps on any output of the Mac or on a WiiM. Volume normalization is optional. The full window player shows the album as a turning vinyl record, drawn from the music itself. Next are a media server for other players on your network, and local recommendations.
@@ -33,3 +35,14 @@ The specification is a draft. Items marked `TBD` must not be guessed by an imple
 - `Scripts/`: build, signing and test scripts, and toolchain setup.
 - `Tests/`: test fixtures and testing rules.
 - `ThirdParty/`: approved vendored source.
+
+## Licence
+Copyright (C) 2026 Arve (https://github.com/Arve).
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3, as published by the Free Software Foundation. It comes without any warranty. See `LICENSE`.
+
+**The name is not included.** The licence gives no right to use the name Kvil or its icon (section 7(e) of the licence). Forks are welcome, but must use a name and an icon of their own.
+
+`ThirdParty/libebur128` has its own licence, in `ThirdParty/libebur128/COPYING`.
+
+Code from others is not accepted for now, because it could prevent publishing in the Mac App Store.

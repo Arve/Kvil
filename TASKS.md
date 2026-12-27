@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). Next: the user sets up GitHub (H1 and H2, see Human tasks). Nothing else starts before that. One hardware check is left for later.
+**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Next, suggested but not confirmed: the rename to Kvil. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -16,7 +16,7 @@
 - [ ] P10 — Menu bar icon with what is playing. Discuss with the user first (TBD-018).
 - [ ] P11 — Widget for the sidebar (Notification Center) and the desktop. Discuss with the user first (TBD-019).
 - [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
-- [ ] P13 — Find missing album art through the Cover Art Archive, when the user asks for it: for one album from its menu, or for folders from the folder view, without getting in the way. Images in album folders count in any format. The interface says "album art", never "cover". **Blocked by H1 to H4.**
+- [ ] P13 — Find missing album art through the Cover Art Archive, when the user asks for it: for one album from its menu, or for folders from the folder view, without getting in the way. Images in album folders count in any format. The interface says "album art", never "cover". **Blocked by H4.**
 
 ### Only the user joins artists
 - **Status:** complete (2026-12-25)
@@ -47,17 +47,18 @@
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
 
 ## Human tasks: work that only the user can do
-Added on 2026-12-26 at the user's request. No other work starts before the GitHub repository is set up.
-- [ ] **H1 — Decide about the GitHub repository.** Decided by the user (2026-12-27):
+Added on 2026-12-26 at the user's request.
+- [x] **H1 — Decide about the GitHub repository.** Decided by the user (2026-12-27):
   - The application will be renamed Kvil (nynorsk for rest). The rename itself is a task of its own, and needs an approved plan that also moves the library safely.
   - The repository is public.
-  - The commits show GitHub's no-reply address. Waiting for that address from the user.
+  - The commits show GitHub's no-reply address. The private address is removed from the history.
   - `Mockups/` is private, ignored by git and removed from the history. The specification still names its files.
-  - Still open: the licence. Forks are welcome but must stay free software, may not use the name, and the user must be able to publish in the Mac App Store.
+  - The licence is GPL version 3, without any right to the name (D-075).
   - Still open: whether bug reports move to GitHub Issues.
-- [ ] **H2 — Create the repository on GitHub**, empty, and sign in on this Mac so that it can be pushed to. Needs H1.
-- [ ] **H3 — Contact for MusicBrainz.** Decided by the user (2026-12-27): the address of the GitHub repository, for now. A private repository cannot be seen by MusicBrainz, so the first real search for album art waits until it is public. Needs H2.
-- [ ] **H4 — Approve the plan for album art** (P13), including the addition to SEC-001 that a search started by the user may send artist and album title or an ID. Needs H2.
+- [x] **H2 — Create the repository on GitHub.** Done (2026-12-27): https://github.com/Arve/Kvil
+- [x] **H3 — Contact for MusicBrainz.** Decided by the user (2026-12-27): the address of the GitHub repository, for now. A private repository cannot be seen by MusicBrainz, so the first real search for album art waits until it is public. Done: https://github.com/Arve/Kvil is public.
+- [ ] **H4 — Approve the plan for album art** (P13), including the addition to SEC-001 that a search started by the user may send artist and album title or an ID.
+- [ ] **H5 — Search the trademark registers** for "Kvil" and "Quill" in class 9 (software): Patentstyret (Norway), EUIPO (EU) and USPTO (US).
 
 ## P8 — Vinyl
 Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-074.

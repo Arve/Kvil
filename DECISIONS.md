@@ -381,3 +381,9 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** The surface simply changing, the setting and the button without a label were decided by the user. An output that runs out of music stops exactly between two tracks. Pausing it there would be too late on a WiiM, which moves on by itself.
 - **Consequences:** On a WiiM it takes a few seconds before Musica knows that the side has ended. Someone who goes back to the side before with the WiiM's own controls hears both sides without a pause.
 - **Requirements:** VIN-010
+
+## D-075 — Kvil, public under GPL version 3
+- **Status:** Accepted (2026-12-27)
+- **Decision:** The application will be named Kvil, nynorsk for rest. The source is public at https://github.com/Arve/Kvil under the GNU General Public License, version 3. The licence gives no right to the name or the icon. Code from others is not accepted for now.
+- **Rationale:** Other music players are already named Musica. Forks are welcome but must stay free software. The user must be able to publish in the Mac App Store, whose terms are widely seen as conflicting with the GPL, so every copyright holder would have to agree.
+- **Consequences:** The name in TECH-010 and in the code changes with the rename, which is a task of its own. The trademark registers have not been searched.
