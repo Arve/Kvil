@@ -144,6 +144,28 @@ struct AlbumArtSearchTests {
         #expect(ContinuousClock.now - second >= .milliseconds(40))
     }
 
+    @Test("META-024: a busy MusicBrainz is asked eight times, and the error says which service it was")
+    func busy() async throws {
+        func failure(_ search: AlbumArtSearch) async -> AlbumArtError? {
+            do { _ = try await search.find(query) } catch { return error as? AlbumArtError }
+            return nil
+        }
+        let service = FakeService(["musicbrainz": [(Data(), 503)]])
+        let busy = try #require(await failure(service.search()))
+        #expect(busy.isBusy && busy.status == 503 && busy.service == .musicBrainz)
+        #expect(service.requests.count == 8)
+        let unreadable = await failure(FakeService(["musicbrainz": [(Data("<html>".utf8), 200)]]).search())
+        #expect(unreadable?.status == 200 && unreadable?.service == .musicBrainz)
+        let images = FakeService([
+            "musicbrainz": [(json([release("a")]), 200)], "release/a/": [(Data(), 500)],
+        ])
+        let image = await failure(images.search())
+        #expect(image?.status == 500 && image?.service == .coverArtArchive)
+        let offline = await failure(
+            AlbumArtSearch(version: "1", pause: .zero) { _ in throw URLError(.notConnectedToInternet) })
+        #expect(offline?.network?.code == .notConnectedToInternet && offline?.service == .musicBrainz)
+    }
+
     @Test("META-024: a service that fails is not the same as no match")
     func failure() async throws {
         await #expect(throws: AlbumArtError(status: 500)) {

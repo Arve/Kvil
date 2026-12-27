@@ -154,6 +154,26 @@ struct AlbumArtFinderTests {
         #expect(result?.contains("could not be reached") == true)
     }
 
+    @Test("META-024: the result says which service failed and how, each reason once")
+    func reasons() async throws {
+        try await scan(["A", "B"])
+        service.answer = { _ in throw AlbumArtError(status: 503, service: .musicBrainz) }
+        finder.find(in: folders(["A", "B"]))
+        #expect(await eventually { result != nil })
+        #expect(result == "Found album art for 0 of 2 albums. MusicBrainz is too busy (HTTP 503). Try again later.")
+        #expect(
+            AlbumArtFinder.reason(AlbumArtError(status: 500, service: .coverArtArchive))
+                == "Cover Art Archive answered with an error (HTTP 500).")
+        #expect(
+            AlbumArtFinder.reason(AlbumArtError(status: 200, service: .musicBrainz))
+                == "MusicBrainz sent an answer that Kvil cannot read.")
+        let offline = URLError(
+            .notConnectedToInternet, userInfo: [NSLocalizedDescriptionKey: "You are offline."])
+        #expect(
+            AlbumArtFinder.reason(AlbumArtError(status: 0, service: .musicBrainz, network: offline))
+                == "MusicBrainz could not be reached: You are offline (error -1009).")
+    }
+
     @Test("META-025: singles and albums without a name are not looked up")
     func unnamed() {
         var album = LibraryAlbum(
