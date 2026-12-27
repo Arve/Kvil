@@ -53,3 +53,25 @@ Before Home is built, the user judges suggestions from their own library for a m
 3. The weights start equal, and are fitted to the answers but held close to equal. They are checked on albums left out of the fitting, against chance and against loudness and genre alone.
 4. Tempo is checked with synthetic files of known tempo and a few tracks that the user taps along to. No BPM tags were found in the user's files.
 5. The time for the whole library is estimated. A new analysis must not slow down the existing full pass unnoticed (PERF-004).
+
+### Result of the first test (2026-12-27)
+40 albums and 100 questions. 64 answers could be used: repeats, undecided answers and an album that the user did not know were left out.
+
+| Method | Agreed with the user |
+|---|---|
+| Loudness alone | 41 of 64 (64 %) |
+| Tempo alone | 37 of 64 (58 %) |
+| Attack alone | 50 of 64 (78 %) |
+| All measurements | 46 of 64 (72 %) |
+| All except steadiness | 50 of 64 (78 %) |
+
+- The lead over loudness alone can be chance (p = 0.44, and 0.12 without steadiness). The condition for analysing the whole library is not met.
+- Steadiness made the result worse here, and when halves of albums had to find each other. It is left out of the second test, which has to confirm this.
+- Of eight repeated questions, the user gave the same answer to five and the opposite answer to one.
+- Genre alone could not be compared, because most of the albums have none.
+- The analysis takes about 0.16 seconds for each track. Reading the files over the network takes far longer.
+
+### The second test
+- 200 albums, four tracks from each. New measurements: harmony (how many notes are in use, and how much they change, in any key) and rhythm pattern (how fast bass and treble pulse).
+- For 20 albums, the user judges three suggestions from the full method and three from loudness alone, mixed and not marked.
+- The whole library is analysed only if the full method clearly wins.
