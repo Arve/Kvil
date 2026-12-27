@@ -171,10 +171,11 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
 
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.
-- [x] **Step 1, restore the queue** (QUE-003, UI-033). Built (2026-12-27). Waits for the user's check, also on the WiiM.
+- [x] **Step 1, restore the queue** (QUE-003, UI-033). Complete (2026-12-27). Checked by the user: after quitting and after a forced quit, on this Mac and on the WiiM.
+  - After a crash, the WiiM goes on until it has played what it had already received, as expected.
   - **Files:** `SavedQueue.swift`, `AppSession.swift`, `PlaybackQueue.swift`, `Player.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryStore.swift`.
   - **Tests:** `Scripts/test.sh`, 380 pass (5 new). No existing test was changed.
-- [x] **Step 2, albums that are gone leave the queue,** with a notice in the sidebar and in the overview of Music Folders (QUE-003). Built (2026-12-27). Waits for the user's check.
+- [x] **Step 2, albums that are gone leave the queue,** with a notice in the sidebar and in the overview of Music Folders (QUE-003). Complete (2026-12-27). The user has checked that albums stay when the share is offline. Files that are gone are only tested automatically, with synthetic files.
   - Offline folders and the filters do not count as gone. The playing album is not cut off. If it is gone too, the others also wait until it stops.
   - If a queued album disappears during playback, there can be a short pause, because the output gets a new list.
   - **Files:** `QueueNotice.swift`, `AppSession.swift`, `PlaybackQueue.swift`, `Player.swift`, `LibraryModel.swift`, `LibraryStatusView.swift`, `AlbumArtFinder.swift`, `FolderBrowserView.swift`, `RootView.swift`, and the translations.
