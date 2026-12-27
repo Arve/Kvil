@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Next, suggested but not confirmed: album art (P13), which waits for H4. One hardware check is left for later.
+**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). In progress: album art (P13). One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -16,7 +16,7 @@
 - [ ] P10 — Menu bar icon with what is playing. Discuss with the user first (TBD-018).
 - [ ] P11 — Widget for the sidebar (Notification Center) and the desktop. Discuss with the user first (TBD-019).
 - [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
-- [ ] P13 — Find missing album art through the Cover Art Archive, when the user asks for it: for one album from its menu, or for folders from the folder view, without getting in the way. Images in album folders count in any format. The interface says "album art", never "cover". **Blocked by H4.**
+- [ ] P13 — Album art (META-023 to META-025, UI-021, UI-043, D-078): any image format in folders, and a search for missing album art that the user starts, for an album or for folders. The plan is approved. In progress on the branch `album-art`.
 - [x] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). In Bokmål and Nynorsk.
 
 ### P14 — Translation
@@ -74,7 +74,7 @@ Added on 2026-12-26 at the user's request.
   - Still open: whether bug reports move to GitHub Issues.
 - [x] **H2 — Create the repository on GitHub.** Done (2026-12-27): https://github.com/Arve/Kvil
 - [x] **H3 — Contact for MusicBrainz.** Decided by the user (2026-12-27): the address of the GitHub repository, for now. A private repository cannot be seen by MusicBrainz, so the first real search for album art waits until it is public. Done: https://github.com/Arve/Kvil is public.
-- [ ] **H4 — Approve the plan for album art** (P13), including the addition to SEC-001 that a search started by the user may send artist and album title or an ID.
+- [x] **H4 — Approve the plan for album art** (P13). Approved by the user (2026-12-27), including the exception in SEC-001.
 - [ ] **H5 — Search the trademark registers** for "Kvil" and "Quill" in class 9 (software): Patentstyret (Norway), EUIPO (EU) and USPTO (US).
 - [x] **H6 — Read through both Norwegian translations.** Done (2026-12-27).
 

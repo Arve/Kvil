@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.35.0  
+**Version:** 0.36.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -90,6 +90,9 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-020 | An artist MAY have several spellings, but only because the user joined them. Kvil MUST NOT join artists whose names differ, also not when only case, spaces or the slash character differ. |
 | META-021 | The database MUST allow the user to decide which artist a spelling or an album belongs to, so that artists with different names can be joined and artists with the same name kept apart. Such a decision MUST take precedence and survive rescans (META-002). The controls for this come later (TBD-015). |
 | META-022 | An album MUST NOT be identified by its title and artist. Versions of one album, such as other masters or collections, stay separate (META-014). |
+| META-023 | An image in an album's folder MUST be accepted in any format that macOS can read. If an image is damaged, the next candidate MUST be tried. |
+| META-024 | The user MUST be able to search online for missing album art, for one album from its menu, or for one or more folders, with the folders below them, from the folder view. The search MUST run in the background without getting in the way, and only when the user starts it (META-008). |
+| META-025 | An image found online MUST be used only when the match is clear. It is stored by the application, never in music folders, and only for albums without album art of their own. |
 
 #### 5.2.1 Multi-disc grouping
 
@@ -432,7 +435,7 @@ External AI services MUST NOT be used. The recommendation system SHOULD be expla
 
 | ID | Requirement |
 |---|---|
-| SEC-001 | Listening history and library data MUST NOT be uploaded. |
+| SEC-001 | Listening history and library data MUST NOT be uploaded. One exception: a search for album art that the user starts (META-024) MAY send an album's artist and title, or its MusicBrainz ID, to MusicBrainz and the Cover Art Archive, after the user has consented once (SEC-003). Nothing else about the library or the user is sent. The application identifies itself with its name, version and repository address. |
 | SEC-002 | Telemetry and analytics MUST NOT be used. |
 | SEC-003 | External lookups MUST require explicit user consent. |
 | SEC-004 | An optional application lock MAY be provided. |
@@ -513,7 +516,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | LIB-013 | Duplicates stay visible and separate. Where the app must pick one, prefer lossless, then higher bitrate. |
 | META-014 | Editions in different folders (for example, a box set copy) MUST NOT be merged just because tags match. A future duplicate search MAY relate them. |
 | UI-020 | Windows MUST NOT use tabs. |
-| UI-021 | The cover shown MUST be, in order: one the user chose, an image in the album's folder, the embedded one. Otherwise a plain cover with title and artist is shown. |
+| UI-021 | The cover shown MUST be, in order: one the user chose, an image in the album's folder, the embedded one, one found online (META-024). Otherwise a plain cover with title and artist is shown. |
 | UI-022 | The user MUST be able to choose a cover image for an album. It is stored by the app, never in music folders. |
 | UI-023 | An album counts as recently played once one of its tracks has played to its end. |
 | UI-024 | Albums without a genre MUST be shown under "No genre". Genres MUST NOT be guessed. |
@@ -535,6 +538,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-040 | The application MUST support translation of its interface. If there is a translation that matches the user's language preferences in macOS, it MUST be used by default. |
 | UI-041 | Preferences MUST let the user choose another of the available languages, regardless of the system setting. |
 | UI-042 | Measured values, such as loudness, gain and sample rates, MUST be written in the same way in every language and region: `.` before the decimals, and a narrow space (U+202F) between thousands. |
+| UI-043 | The interface MUST say "album art" in English, never "cover". In Norwegian it says "omslagsbilde" (Bokmål) and "omslagsbilete" (Nynorsk). |
 | UI-019 | Favorites apply to albums and artists, and MUST be available from the media browser. A favorite artist does not make its albums favorites. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |

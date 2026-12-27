@@ -39,7 +39,7 @@
 "Back to browsing" = "Tilbake til biblioteket";
 "Browsing" = "Blaing";
 "Cancel" = "Avbryt";
-"Choose Cover…" = "Vel albumbilete …";
+"Choose Cover…" = "Vel omslagsbilete …";
 "Choose a section" = "Vel ein del av biblioteket";
 "Choose the folders that hold your music. Your files are never changed." = "Vel mappene der musikken din ligg. Filene dine blir aldri endra.";
 "Clear" = "Tøm";
@@ -150,7 +150,7 @@
 "Regular expression" = "Regulært uttrykk";
 "Release year" = "Utgjevingsår";
 "Remove" = "Fjern";
-"Remove Chosen Cover" = "Fjern valt albumbilete";
+"Remove Chosen Cover" = "Fjern valt omslagsbilete";
 "Remove from Favorites" = "Fjern frå Favorittar";
 "Rescan" = "Skann på nytt";
 "Results could not be saved beside the music" = "Resultata kunne ikkje lagrast ved sida av musikken";
@@ -162,7 +162,7 @@
 "Separate Albums" = "Separate album";
 "Several values" = "Fleire verdiar";
 "Sharing could not be started. Turn it off and on to try again." = "Delinga kunne ikkje startast. Slå ho av og på for å prøve igjen.";
-"Show Cover" = "Vis albumbilete";
+"Show Cover" = "Vis omslagsbilete";
 "Show Full Window Player" = "Vis fullvindaugsspelaren";
 "Show Now Playing" = "Vis det som blir spelt no";
 "Show Record" = "Vis plate";
@@ -171,7 +171,7 @@
 "Show in Finder" = "Vis i Finder";
 "Show subfolders" = "Vis undermapper";
 "Show the album" = "Vis albumet";
-"Show the cover" = "Vis albumbiletet";
+"Show the cover" = "Vis omslagsbiletet";
 "Show the full window player" = "Vis fullvindaugsspelaren";
 "Show the vinyl record" = "Vis vinylplata";
 "Single" = "Singel";
@@ -185,7 +185,7 @@
 "Tag: %@" = "Tagg: %@";
 "Tags: several values" = "Taggar: fleire verdiar";
 "Target" = "Mål";
-"That file could not be used as a cover." = "Fila kunne ikkje brukast som albumbilete.";
+"That file could not be used as a cover." = "Fila kunne ikkje brukast som omslagsbilete.";
 "The filters hide everything in this folder" = "Filtera skjuler alt i denne mappa";
 "The folder “%@” is not available. Playback stopped." = "Mappa «%@» er ikkje tilgjengeleg. Avspelinga vart stoppa.";
 "The library cannot be opened" = "Biblioteket kan ikkje opnast";

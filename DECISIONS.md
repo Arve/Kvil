@@ -401,3 +401,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** String catalogs need a compiler that comes only with Xcode (TECH-003). macOS chooses the language of its own menus and dialogs when an application opens, so changing only Kvil's texts at once would mix two languages.
 - **Consequences:** `Scripts/test.sh` fails if a text has no translation, or a translation is no longer used. The compiler lists the texts, so none has to be remembered. Messages from the library stay in English in the database, and are translated when shown (`StoredText`). Titles, artists and genres are never translated.
 - **Requirements:** UI-040, UI-041
+
+## D-078 — Album art from the Cover Art Archive
+- **Status:** Accepted (2026-12-27). The plan was approved by the user.
+- **Decision:** Missing album art is looked up at MusicBrainz, which knows the albums, and fetched from the Cover Art Archive, which has the images. Only the user starts a search, after consenting once. An unclear match is left alone. In Norwegian the interface says "omslagsbilde" and "omslagsbilete", chosen by the user.
+- **Rationale:** Both services are open and need no account. Apple's service was ruled out by the user. A wrong image is worse than none.
+- **Consequences:** SEC-001 has one exception. Both services see the user's IP address, which the question about consent has to say. MusicBrainz allows one request a second, so many albums take time.
+- **Requirements:** META-007, META-008, META-010, META-023 to META-025, SEC-001, SEC-003, UI-021, UI-043
