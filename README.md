@@ -9,9 +9,23 @@ Kvil (nynorsk for "rest") is a local-first macOS music player for focused, album
 ## Build and test
 Requires an Apple silicon Mac with macOS 27.2.1 or later and Xcode Command Line Tools.
 
+To use Kvil:
+
 ```sh
-Scripts/build.sh debug        # or: production
+Scripts/build.sh production
+open build/production/Kvil.app
+```
+
+To work on it, make a debug build. It has another file name, so that you do not open it by mistake:
+
+```sh
+Scripts/build.sh debug
 open build/debug/Kvil-debug.app
+```
+
+To run the tests:
+
+```sh
 Scripts/test.sh
 ```
 
