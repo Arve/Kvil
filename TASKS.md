@@ -157,7 +157,10 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
   - **Cause:** a click on the back button makes macOS report that nothing is chosen in the list, and Kvil stored that. It then showed the first artist. The choice now stays until another is made.
   - **Files:** `Browser.swift`, `AlbumGrid.swift`. **Tests:** `Scripts/test.sh`, 370 pass (1 new). No existing test was changed.
   - **Checked:** off-screen with the real back button, in Artists and Genres. The choice was lost 8 of 8 times before, and kept 4 of 4 times after, with the same row highlighted and the list in the same position.
-- [ ] **Back forgets the selected folder** in Music Folders, for the same reason, and shows the overview instead. Found while fixing the bug above (2 of 2 times).
+- [x] **Back forgets the selected folder** in Music Folders, for the same reason, and shows the overview instead. Fixed (2026-12-27). Waits for the user's check.
+  - Removing the last folder from the selection with a Cmd-click no longer works. The overview is chosen by clicking it.
+  - **Files:** `Browser.swift`, `FolderBrowserView.swift`. **Tests:** `Scripts/test.sh`, 371 pass (1 new). No existing test was changed.
+  - **Checked:** off-screen with the real back button. The folder was lost 2 of 2 times before, and kept 2 of 2 times after. Artists and Genres still keep theirs.
 - [ ] **The search for album art hides why it failed.** Reported by the user (2026-12-27): the message only says that the services could not be reached. The user wants to see the HTTP or network error, and to know whether Kvil must be approved by the services.
   - **Found:** MusicBrainz needs no approval, only a name and a contact address in each request, which Kvil sends. When it is too busy as a whole, it refuses requests from everyone with HTTP 503. On 2026-12-27 it refused 9 of 14 test requests, sent three seconds apart, for that reason. Kvil tries four times, so an album can fail by chance.
   - `AlbumArtFinder.run` drops the error. An answer that cannot be read is also reported as a service that could not be reached.
