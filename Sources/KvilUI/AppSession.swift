@@ -70,6 +70,7 @@ public final class AppSession {
         static let letsDisplaySleep = "letsDisplaySleep"
         static let appearance = "appearance"
         static let place = "browserPlace"
+        static let queue = "playbackQueue"
         static let hidesRecord = "hidesRecord"
         static let recordLight = "recordLight"
     }
@@ -122,6 +123,7 @@ public final class AppSession {
         let playing = Observations { [player] in player.state == .playing }
         Task { [weak model] in for await value in playing { model?.setPlaying(value) } }
         restorePlace()
+        followQueue()
     }
 
     // MARK: - Between launches
@@ -148,6 +150,48 @@ public final class AppSession {
                 return
             }
         }
+    }
+
+    /// Puts the queue back when the library is there, and then saves it at every change, so that it
+    /// also survives a crash (QUE-003).
+    private func followQueue() {
+        guard let defaults else { return }
+        let loaded = Observations { [model] in model.isLoaded }
+        Task { [weak self] in
+            for await isLoaded in loaded where isLoaded { break }
+            if let data = defaults.data(forKey: Key.queue),
+                let saved = try? JSONDecoder().decode(SavedQueue.self, from: data)
+            {
+                await self?.restore(saved)
+            }
+            guard let player = self?.player else { return }
+            for await queue in Observations({ SavedQueue(player.queue) }) {
+                defaults.set(try? JSONEncoder().encode(queue), forKey: Key.queue)
+            }
+        }
+    }
+
+    private func restore(_ saved: SavedQueue) async {
+        var current: PlayableAlbum?
+        if let album = saved.current { current = await playable(album, from: saved.track) }
+        var upcoming: [PlayableAlbum] = []
+        for album in saved.upcoming {
+            if let album = await playable(album) { upcoming.append(album) }
+        }
+        let index = saved.index(in: current?.tracks.map(\.id) ?? [])
+        player.restore(current: current, at: index, upcoming: upcoming)
+    }
+
+    /// The album as the library knows it now. Nil if all of its tracks are gone.
+    private func playable(_ saved: SavedQueue.Album, from track: Int64? = nil) async -> PlayableAlbum? {
+        guard let found = await model.albums(ofTracks: saved.tracks), !found.isEmpty else { return nil }
+        // The album has another number if it was grouped anew.
+        let id = saved.tracks.lazy.compactMap { found[$0] ?? nil }.first ?? saved.id
+        guard let album = await model.album(id) else { return nil }
+        let tracks = await model.allTracks(id).filter { saved.tracks.contains($0.id) }
+        let playable = PlaybackText.playable(
+            album, tracks, picked: track, loudness: await model.loudness(id, isWanted: true))
+        return playable.tracks.isEmpty ? nil : playable
     }
 
     private func applyAppearance() { NSApp?.appearance = appearance.native }

@@ -149,7 +149,7 @@ final class Browser {
     @ObservationIgnored private var typed = ""
     @ObservationIgnored private var lastTyped = Date.distantPast
 
-    /// What is kept between launches (UI-033). Now Playing is not, because the queue is not (QUE-003).
+    /// What is kept between launches (UI-033). The queue is kept by `AppSession` (QUE-003).
     struct Place: Codable, Equatable {
         var section: BrowserSection?
         var path: [Route]

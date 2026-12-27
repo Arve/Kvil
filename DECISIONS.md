@@ -429,3 +429,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** The listening history is short, so it cannot tell which albums the user loves but has not played for years. Favorites and listening say only what the user likes, never what they do not.
 - **Consequences:** UI-019 changes. It said that there are no ratings.
 - **Requirements:** UI-044, UI-045, REC-010 to REC-013, UI-019
+
+## D-082 — The queue survives a restart
+- **Status:** Accepted (2026-12-27). Asked for by the user.
+- **Decision:** The playing album, its current track and the queued albums are restored when Kvil opens, after a quit, a crash or a restart of the Mac. Nothing starts by itself, and Play starts at the beginning of the track. An album whose files are gone leaves the queue, with a notice. An album in an offline folder stays.
+- **Rationale:** The user wants to press Play and go on. After a restart of the Mac, a network share is often not connected yet, so offline cannot count as gone.
+- **Consequences:** QUE-003 and UI-033 change. They said that the queue does not survive a restart. A restart no longer empties the queue, and the user still cannot remove albums from it. The queue is saved at every change, not when Kvil quits.
+- **Requirements:** QUE-003, UI-033, UI-018

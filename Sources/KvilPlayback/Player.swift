@@ -148,6 +148,13 @@ public final class Player {
         return true
     }
 
+    /// Puts back what was there when Kvil was last open, without starting it (QUE-003). Does
+    /// nothing if the user has been faster.
+    public func restore(current: PlayableAlbum?, at index: Int, upcoming: [PlayableAlbum]) {
+        guard state == .stopped, queue.entries.isEmpty else { return }
+        queue.restore(current: current, at: index, upcoming: upcoming)
+    }
+
     // MARK: - Transport
 
     public var canPlay: Bool { queue.current != nil || !queue.upcoming.isEmpty }

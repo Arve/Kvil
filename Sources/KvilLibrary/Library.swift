@@ -184,6 +184,10 @@ public actor Library {
         try await store.tracks(folders: folders)
     }
 
+    public func albums(ofTracks ids: [Int64]) async throws -> [Int64: Int64?] {
+        try await store.albums(ofTracks: ids)
+    }
+
     public func albums(_ filter: LibraryFilter = LibraryFilter()) async throws -> [LibraryAlbum] {
         try await store.albums(filter)
     }
