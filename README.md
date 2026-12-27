@@ -41,7 +41,7 @@ Copyright (C) 2026 Arve (https://github.com/Arve).
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3, as published by the Free Software Foundation. It comes without any warranty. See `LICENSE`.
 
-**The name is not included.** The licence gives no right to use the name Kvil or its icon (section 7(e) of the licence). Forks are welcome, but must use a name and an icon of their own.
+**The name and icon as trademarks.** Under section 7(e) of the licence, no rights are granted under trademark law to use the name Kvil or its icon. Under section 7(c), modified versions must be marked in reasonable ways as different from the original. Forks are welcome; please give them a name and an icon of their own.
 
 The copyright holder may also distribute Kvil under other terms, for example through an app store. That does not change your rights to this source code under the GPL.
 
