@@ -38,3 +38,6 @@ DEVELOPER_DIR="$XCODE" xcrun metal --version
 A version number means it works. `xcrun --find metal` is not enough: it can succeed while the toolchain is missing.
 
 Setting `DEVELOPER_DIR` per command avoids changing the system-wide `xcode-select` setting.
+
+## Translations
+Write new texts in English in the code, as `Text("…")` or `String(localized: "…")`, and add them to `Localizable.strings` in each folder `Resources/<language>.lproj`. Words that depend on a number go through `LibraryText.count` and into `Localizable.stringsdict`. `Scripts/test.sh` names what is missing (`check-translations.py`). To add a language, copy the folder `Resources/nb.lproj`, and add its code to the check in `Scripts/test.sh`.

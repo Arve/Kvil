@@ -27,7 +27,7 @@ public struct RootView: View {
         if let error = model.openError {
             ContentUnavailableView(
                 "The library cannot be opened", systemImage: "exclamationmark.triangle",
-                description: Text(error))
+                description: Text(StoredText.translated(error)))
         } else if !model.isLoaded {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -65,7 +65,7 @@ private struct BrowserView: View {
             NavigationStack(path: $browser.path) {
                 root
                     .playbackBar(session)
-                    .navigationTitle(browser.searchText.isEmpty ? browser.section?.title ?? "" : "Search")
+                    .navigationTitle(browser.searchText.isEmpty ? browser.section?.title ?? "" : String(localized: "Search"))
                     .navigationDestination(for: Route.self) { route in
                         destination(route).playbackBar(session)
                     }
@@ -104,9 +104,9 @@ private struct BrowserView: View {
         }
     }
 
-    @ViewBuilder private func grid(_ albums: [LibraryAlbum], empty: String) -> some View {
+    @ViewBuilder private func grid(_ albums: [LibraryAlbum], empty: LocalizedStringResource) -> some View {
         if albums.isEmpty {
-            ContentUnavailableView(empty, systemImage: "opticaldisc")
+            ContentUnavailableView(String(localized: empty), systemImage: "opticaldisc")
         } else {
             AlbumGrid(albums: albums, session: session)
         }

@@ -14,7 +14,7 @@ struct LibraryStatusView: View {
                 Text(LibraryText.summary(snapshot))
                 if let scan = snapshot.scan { ScanProgressRow(scan: scan) }
                 if let failure = snapshot.failure {
-                    Label(failure, systemImage: "exclamationmark.triangle")
+                    Label(StoredText.translated(failure), systemImage: "exclamationmark.triangle")
                 }
             }
             Section("Folders") {
@@ -76,7 +76,9 @@ private struct LoudnessSection: View {
             }
             if status.temporary > 0 {
                 Text(
-                    "\(LibraryText.count(status.temporary, "track uses", "tracks use")) values from an earlier scan until then."
+                    LibraryText.count(
+                        status.temporary, "track uses values from an earlier scan until then.",
+                        "tracks use values from an earlier scan until then.")
                 )
                 .font(.callout).foregroundStyle(.secondary)
             }
@@ -98,9 +100,9 @@ private struct LoudnessSection: View {
     }
 
     @ViewBuilder private func list(
-        _ title: String, _ count: Int, @ViewBuilder rows: @escaping () -> some View
+        _ title: LocalizedStringResource, _ count: Int, @ViewBuilder rows: @escaping () -> some View
     ) -> some View {
-        if count > 0 { DisclosureGroup("\(title) (\(count.formatted()))", content: rows) }
+        if count > 0 { DisclosureGroup("\(String(localized: title)) (\(count.formatted()))", content: rows) }
     }
 }
 
@@ -114,7 +116,7 @@ private struct PathRow: View {
             Text((path as NSString).lastPathComponent)
             Group {
                 Text(path)
-                Text(detail)
+                Text(StoredText.translated(detail))
             }
             .font(.caption).foregroundStyle(.secondary)
         }
@@ -165,7 +167,7 @@ private struct SuggestionRow: View {
         HStack {
             VStack(alignment: .leading) {
                 Text(LibraryText.question(suggestion))
-                Text(suggestion.reason).font(.caption).foregroundStyle(.secondary)
+                Text(StoredText.translated(suggestion.reason)).font(.caption).foregroundStyle(.secondary)
                 Text(suggestion.folders.joined(separator: "\n"))
                     .font(.caption).foregroundStyle(.secondary)
             }
@@ -178,8 +180,14 @@ private struct SuggestionRow: View {
 
 /// Wording, kept apart from the views so it can be tested.
 enum LibraryText {
+    /// Such as "1 track" and "2 tracks". Translations have their forms in `Localizable.stringsdict`,
+    /// under the plural form in English, because languages differ in how many forms they need.
     static func count(_ number: Int, _ one: String, _ many: String) -> String {
-        "\(number.formatted()) \(number == 1 ? one : many)"
+        let key = "%lld \(many)"
+        let format = Bundle.main.localizedString(forKey: key, value: nil, table: nil)
+        return format == key
+            ? "\(number.formatted()) \(number == 1 ? one : many)"
+            : String.localizedStringWithFormat(format, number)
     }
 
     static func summary(_ snapshot: LibrarySnapshot) -> String {
@@ -192,36 +200,37 @@ enum LibraryText {
 
     static func folderStatus(_ root: LibraryRoot) -> String {
         let tracks = count(root.trackCount, "track", "tracks")
-        return root.isOnline ? tracks : "Offline, \(tracks) kept"
+        return root.isOnline ? tracks : String(localized: "Offline, \(tracks) kept")
     }
 
     static func question(_ suggestion: GroupingSuggestion) -> String {
         switch suggestion.kind {
-        case .merge: "Is this one album: “\(suggestion.title)”?"
-        case .compilation: "Is “\(suggestion.title)” a compilation?"
+        case .merge: String(localized: "Is this one album: “\(suggestion.title)”?")
+        case .compilation: String(localized: "Is “\(suggestion.title)” a compilation?")
         }
     }
 
     static func loudness(_ status: LoudnessStatus) -> String {
-        let progress =
-            "\(status.measured.formatted()) of \(count(status.total, "track", "tracks")) measured"
-        if status.isPaused { return progress + ". Paused." }
+        let (measured, total) = (status.measured.formatted(), count(status.total, "track", "tracks"))
+        if status.isPaused { return String(localized: "\(measured) of \(total) measured. Paused.") }
         return status.measured < status.total || status.total == 0
-            ? progress : "Every track has been measured"
+            ? String(localized: "\(measured) of \(total) measured")
+            : String(localized: "Every track has been measured")
     }
 
     static func difference(_ difference: LoudnessDifference) -> String {
         func text(_ values: LoudnessDifference.Values) -> String {
-            String(
-                format: "%.1f LUFS, range %.1f LU, peak %.1f dBTP", values.loudness, values.range,
-                values.truePeak)
+            let numbers = [values.loudness, values.range, values.truePeak].map { MeasuredValue.text($0) }
+            return String(localized: "\(numbers[0]) LUFS, range \(numbers[1]) LU, peak \(numbers[2]) dBTP")
         }
-        return "Log: \(text(difference.logged))\nMeasured: \(text(difference.measured))"
+        return String(localized: "Log: \(text(difference.logged))") + "\n"
+            + String(localized: "Measured: \(text(difference.measured))")
     }
 
     static func issues(_ snapshot: LibrarySnapshot) -> String {
-        let all = count(snapshot.issueCount, "file", "files") + " could not be read"
+        let files = count(snapshot.issueCount, "file", "files")
         return snapshot.issues.count < snapshot.issueCount
-            ? all + " (first \(snapshot.issues.count) shown)" : all
+            ? String(localized: "\(files) could not be read (first \(snapshot.issues.count.formatted()) shown)")
+            : String(localized: "\(files) could not be read")
     }
 }

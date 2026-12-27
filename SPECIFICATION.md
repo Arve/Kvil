@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.33.0  
+**Version:** 0.35.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -480,7 +480,8 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
 | TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
 | TBD-021 | (P7) How do mood-based recommendations work? Does the user pick a mood, does Kvil suggest one from the time of day and habits, or both? Which measurements are used, and is a new analysis of all files worth it? Discussed with the user when P7 starts. |
-| TBD-022 | (P14) Which languages come first, and who checks the translations? What is shown when no translation matches (English is suggested)? Does a choice of language apply at once, or when the application is opened again? Do dates and numbers follow the chosen language or the region set in macOS? Discussed with the user when P14 starts. |
+| TBD-022 | (P14) Languages. **Resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Measured values look the same in every language (UI-042). |
+| TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. |
 
 ## 16. Agent implementation rules
 
@@ -533,6 +534,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-039 | The volume and position sliders MUST be monochrome, without the accent colour. The knob is enough to show that they can be moved. |
 | UI-040 | The application MUST support translation of its interface. If there is a translation that matches the user's language preferences in macOS, it MUST be used by default. |
 | UI-041 | Preferences MUST let the user choose another of the available languages, regardless of the system setting. |
+| UI-042 | Measured values, such as loudness, gain and sample rates, MUST be written in the same way in every language and region: `.` before the decimals, and a narrow space (U+202F) between thousands. |
 | UI-019 | Favorites apply to albums and artists, and MUST be available from the media browser. A favorite artist does not make its albums favorites. There are no ratings. |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |

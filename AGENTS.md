@@ -20,6 +20,7 @@ You are working on Kvil, a local-first macOS music player.
 - Do not introduce cloud services, telemetry or external AI.
 - Always erase geolocation data (such as GPS coordinates in photos) from files that are added to the project, unless the user has said explicitly that it is relevant and important. Check before committing. This does not permit changes to audio files.
 - Preserve module boundaries.
+- A release for Linux or Windows is an open question (TBD-023). If a request is known to conflict heavily with it, explain the conflict and ask the user before implementing. Use of Apple's frameworks where Kvil already depends on them is not such a conflict.
 - Add tests for implemented requirements.
 - Do not change, delete or disable existing tests without approval.
 - Every performance regression is a blocking bug (PERF-004). Fix it before the task counts as complete and before merging.

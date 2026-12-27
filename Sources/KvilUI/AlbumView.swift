@@ -216,10 +216,13 @@ struct TrackRow: View {
 
 /// Wording and conversion, kept apart from the views so they can be tested.
 enum PlaybackText {
-    static func title(_ album: LibraryAlbum) -> String { album.title ?? "Unknown album" }
+    static var unknownArtist: String { String(localized: "Unknown artist") }
+    static var variousArtists: String { String(localized: "Various Artists") }
+
+    static func title(_ album: LibraryAlbum) -> String { album.title ?? String(localized: "Unknown album") }
 
     static func artist(_ album: LibraryAlbum) -> String {
-        album.artist ?? (album.isCompilation ? "Various Artists" : "Unknown artist")
+        album.artist ?? (album.isCompilation ? variousArtists : unknownArtist)
     }
 
     static func title(_ track: LibraryTrack) -> String {
@@ -231,7 +234,7 @@ enum PlaybackText {
         var parts: [String] = []
         if !album.genres.isEmpty { parts.append(album.genres.joined(separator: ", ")) }
         if let years = years(album) { parts.append(years) }
-        if album.isSingle { parts.append("Single") }
+        if album.isSingle { parts.append(String(localized: "Single")) }
         if formats.count == 1 { parts.append(formats[0]) }
         return parts.joined(separator: " · ")
     }
@@ -240,21 +243,21 @@ enum PlaybackText {
     static func years(_ album: LibraryAlbum) -> String? {
         guard let original = album.originalYear else { return album.year }
         guard let release = album.year, release > original else { return original }
-        return "\(original), reissued \(release)"
+        return String(localized: "\(original), reissued \(release)")
     }
 
     /// What the user should know about how the album was put together.
     static func remarks(_ album: LibraryAlbum) -> [String] {
         var remarks: [String] = []
-        if album.isInferred { remarks.append("Grouped by folder, not by tags") }
-        if album.hasNumberClash { remarks.append("Some track numbers are used twice") }
+        if album.isInferred { remarks.append(String(localized: "Grouped by folder, not by tags")) }
+        if album.hasNumberClash { remarks.append(String(localized: "Some track numbers are used twice")) }
         return remarks
     }
 
     /// NORM-018. Nil when there is nothing to point out.
     static func remark(_ loudness: AlbumLoudness?) -> String? {
         guard let count = loudness?.failedCount, count > 0 else { return nil }
-        return "The loudness of \(LibraryText.count(count, "track", "tracks")) could not be measured"
+        return String(localized: "The loudness of \(LibraryText.count(count, "track", "tracks")) could not be measured")
     }
 
     static func formats(_ tracks: [LibraryTrack]) -> [String] {
@@ -286,7 +289,7 @@ enum PlaybackText {
 
     static func title(_ other: OtherPlayback) -> String {
         let known = [other.title, other.artist].compactMap { $0 }
-        return known.isEmpty ? "Another source" : known.joined(separator: " — ")
+        return known.isEmpty ? String(localized: "Another source") : known.joined(separator: " — ")
     }
 
     static func playable(

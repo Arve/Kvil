@@ -41,19 +41,21 @@ final class InfoEditor: Identifiable {
             change == .original ? false : change != nil || isCorrected
         }
         var canClear: Bool { result != .same(nil) }
-        var placeholder: String { result == .several ? "Several values" : "Unknown" }
+        var placeholder: String {
+            result == .several ? String(localized: "Several values") : String(localized: "Unknown")
+        }
 
         /// What the tag says, if something else is in use.
         var note: String? {
             guard isValid else {
                 return id == .releaseYear || id == .originalYear
-                    ? "Use a year with four digits" : "Use a whole number above zero"
+                    ? String(localized: "Use a year with four digits") : String(localized: "Use a whole number above zero")
             }
             guard change != .original, change != nil || isCorrected else { return nil }
             return switch tag {
-            case .same(let text?): "Tag: \(text)"
-            case .same(nil): "No tag"
-            case .several: "Tags: several values"
+            case .same(let text?): String(localized: "Tag: \(text)")
+            case .same(nil): String(localized: "No tag")
+            case .several: String(localized: "Tags: several values")
             }
         }
     }
@@ -123,15 +125,15 @@ final class InfoEditor: Identifiable {
 
     static func label(_ field: CorrectableField) -> String {
         switch field {
-        case .title: "Title"
-        case .artist: "Artist"
-        case .album: "Album"
-        case .albumArtist: "Album artist"
-        case .genre: "Genre"
-        case .releaseYear: "Release year"
-        case .originalYear: "Original year"
-        case .trackNumber: "Track number"
-        case .discNumber: "Disc number"
+        case .title: String(localized: "Title")
+        case .artist: String(localized: "Artist")
+        case .album: String(localized: "Album")
+        case .albumArtist: String(localized: "Album artist")
+        case .genre: String(localized: "Genre")
+        case .releaseYear: String(localized: "Release year")
+        case .originalYear: String(localized: "Original year")
+        case .trackNumber: String(localized: "Track number")
+        case .discNumber: String(localized: "Disc number")
         }
     }
 }

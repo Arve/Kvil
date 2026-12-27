@@ -37,6 +37,7 @@ public struct SettingsView: View {
                 .pickerStyle(.segmented)
                 Toggle("Show a vinyl record in the Full Window Player", isOn: $session.showsRecord)
             }
+            if let language = AppLanguage.main { LanguageSettings(language: language) }
             Section("Browsing") {
                 Toggle("Hide lossy music", isOn: $model.filter.hidesLossy)
                 Toggle("Hide singles", isOn: $model.filter.hidesSingles)
@@ -51,6 +52,32 @@ public struct SettingsView: View {
         // Scrolls, because everything at once is taller than the screen of a small Mac.
         .frame(width: 440)
         .frame(minHeight: 640, idealHeight: 720, maxHeight: .infinity)
+    }
+}
+
+/// UI-041
+private struct LanguageSettings: View {
+    let language: AppLanguage
+    @ViewState private var chosen: String?
+
+    init(language: AppLanguage) {
+        self.language = language
+        _chosen = ViewState(wrappedValue: language.chosen)
+    }
+
+    var body: some View {
+        Section("Language") {
+            Picker("Language", selection: Binding { chosen } set: { new in
+                language.choose(new)
+                chosen = new
+            }) {
+                Text("System").tag(String?.none)
+                ForEach(language.available.sorted(), id: \.self) { code in
+                    Text(verbatim: AppLanguage.name(code)).tag(String?.some(code))
+                }
+            }
+            Text("Applies the next time Kvil opens.").font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -152,11 +179,11 @@ private struct NormalizationSettings: View {
 
     private var explanation: String {
         switch player.normalization.mode {
-        case .off: "Music plays at its own level."
+        case .off: String(localized: "Music plays at its own level.")
         case .preventClipping:
-            "Turns an album down only if its peaks could overload the converter in your DAC."
+            String(localized: "Turns an album down only if its peaks could overload the converter in your DAC.")
         case .integratedLoudness:
-            "Turns louder albums down to the target. Quieter albums are never turned up."
+            String(localized: "Turns louder albums down to the target. Quieter albums are never turned up.")
         }
     }
 

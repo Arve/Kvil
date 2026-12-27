@@ -61,7 +61,7 @@ final class DeviceAccess: Sendable {
         // A device that cannot be recognised again cannot be asked about just once.
         guard asks, let id else { return false }
         if !locked.withLock({ $0.questions.contains { $0.id == id } }) {
-            let question = DeviceQuestion(id: id, name: await name(host) ?? "A device at \(host)")
+            let question = DeviceQuestion(id: id, name: await name(host) ?? String(localized: "A device at \(host)"))
             let isNew = locked.withLock { state in
                 guard state.round == round, state.answers[id] == nil,
                     state.questions.count < Self.limit,

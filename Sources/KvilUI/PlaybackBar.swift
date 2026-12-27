@@ -162,7 +162,7 @@ struct OutputMenu: View {
                 .disabled(player.isOnNetwork)
         } label: {
             Label(
-                player.outputs.first { $0.id == player.outputID }?.name ?? "No Output",
+                player.outputs.first { $0.id == player.outputID }?.name ?? String(localized: "No Output"),
                 systemImage: "hifispeaker")
         }
         .fixedSize()
@@ -173,11 +173,11 @@ struct VolumeSlider: View {
     let player: Player
     private var help: String {
         if !player.isOnNetwork {
-            "Volume in Kvil for this output. The system volume is not changed."
+            String(localized: "Volume in Kvil for this output. The system volume is not changed.")
         } else if player.isVolumeKnown {
-            "Volume of \(player.outputName)"
+            String(localized: "Volume of \(player.outputName)")
         } else {
-            "Waiting for \(player.outputName) to tell its volume"
+            String(localized: "Waiting for \(player.outputName) to tell its volume")
         }
     }
     var body: some View {

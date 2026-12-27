@@ -12,13 +12,13 @@ enum BrowserSection: String, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .home: "Home"
-        case .recentlyPlayed: "Recently Played"
-        case .artists: "Artists"
-        case .albums: "Albums"
-        case .genres: "Genres"
-        case .favorites: "Favorites"
-        case .folders: "Music Folders"
+        case .home: String(localized: "Home")
+        case .recentlyPlayed: String(localized: "Recently Played")
+        case .artists: String(localized: "Artists")
+        case .albums: String(localized: "Albums")
+        case .genres: String(localized: "Genres")
+        case .favorites: String(localized: "Favorites")
+        case .folders: String(localized: "Music Folders")
         }
     }
     var symbol: String {
@@ -81,11 +81,11 @@ struct AlbumGroup: Identifiable, Equatable {
                 others.append(album)
             }
         }
-        let rest = group(others, unknown: "Unknown artist") {
-            [$0.artist ?? ($0.isCompilation ? "Various Artists" : nil)]
+        let rest = group(others, unknown: PlaybackText.unknownArtist) {
+            [$0.artist ?? ($0.isCompilation ? PlaybackText.variousArtists : nil)]
         }
-        let unknown = rest.filter { $0.name == "Unknown artist" }
-        return (groups.values + rest.filter { $0.name != "Unknown artist" }).sorted {
+        let unknown = rest.filter { $0.name == PlaybackText.unknownArtist }
+        return (groups.values + rest.filter { $0.name != PlaybackText.unknownArtist }).sorted {
             let order = $0.name.localizedStandardCompare($1.name)
             return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
         } + unknown
@@ -93,7 +93,7 @@ struct AlbumGroup: Identifiable, Equatable {
 
     /// Albums without a genre get a group of their own, last (UI-024).
     static func genres(_ albums: [LibraryAlbum]) -> [AlbumGroup] {
-        group(albums, unknown: "No genre") { $0.genres.isEmpty ? [nil] : $0.genres }
+        group(albums, unknown: String(localized: "No genre")) { $0.genres.isEmpty ? [nil] : $0.genres }
     }
 
     /// Spellings that differ only in case belong together.

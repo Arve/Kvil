@@ -63,7 +63,7 @@ public final class Player {
     }
     /// Where the run began, shown until sound is ready.
     @ObservationIgnored private var startSeconds = 0.0
-    public private(set) var outputName = "The output"
+    public private(set) var outputName = String(localized: "The output")
     /// The queue entry whose missing loudness the user has been told about.
     private var notedEntry: Int?
     /// The track the output reported last, until something interrupts it.
@@ -298,7 +298,7 @@ public final class Player {
             current.album.loudness == nil, notedEntry != current.id
         else { return }
         notedEntry = current.id
-        notice = "The loudness of “\(current.album.title)” is not known yet, so it plays at its normal level."
+        notice = String(localized: "The loudness of “\(current.album.title)” is not known yet, so it plays at its normal level.")
     }
 
     // MARK: - Output
@@ -462,7 +462,7 @@ public final class Player {
         case .skipped(let title):
             // It broke off partway, so it does not count as played.
             if queue.currentTrack?.title == title { heard = nil }
-            notice = "“\(title)” could not be played and was skipped."
+            notice = String(localized: "“\(title)” could not be played and was skipped.")
         case .finished:
             if heard != nil { trackPlayed() }
             if let end = wanted.last?.position, isSideEnd(end) { return waitToTurn(after: end) }
@@ -475,18 +475,18 @@ public final class Player {
                 state = .stopped
             }
         case .folderUnavailable(let name):
-            stop("The folder “\(name)” is not available. Playback stopped.")
-        case .networkUnavailable: stop(Self.noNetwork + " Playback stopped.")
+            stop(String(localized: "The folder “\(name)” is not available. Playback stopped."))
+        case .networkUnavailable: stop(Self.noNetwork + " " + Self.stopped)
         case .paused: if state == .playing { state = .paused }
         case .resumed: if state == .paused { state = .playing }
         case .stopped: halt()
         case .takenOver:
             halt()
-            notice = "Something else is playing on \(outputName). Kvil stopped."
+            notice = String(localized: "Something else is playing on \(outputName). Kvil stopped.")
         case .outputFailed:
             listOutputs()
             if outputs.contains(where: { $0.id == outputID }) {
-                stop("\(outputName) could not be started. Playback stopped.")
+                stop(String(localized: "\(outputName) could not be started. Playback stopped."))
             } else {
                 outputLost()
             }
@@ -505,16 +505,17 @@ public final class Player {
         notice = reason
     }
 
-    private static let noNetwork = "This Mac lost its network connection."
+    private static var noNetwork: String { String(localized: "This Mac lost its network connection.") }
+    private static var stopped: String { String(localized: "Playback stopped.") }
 
     /// AUD-014: stop, select the system default and do not resume.
     private func outputLost() {
         let what =
             !isOnNetwork
-            ? "\(outputName) was disconnected."
-            : network?.hasLostNetwork == true ? Self.noNetwork : "\(outputName) stopped responding."
+            ? String(localized: "\(outputName) was disconnected.")
+            : network?.hasLostNetwork == true ? Self.noNetwork : String(localized: "\(outputName) stopped responding.")
         if state != .stopped {
-            stop(what + " Playback stopped.")
+            stop(what + " " + Self.stopped)
         } else if selectedOutputID != nil {
             notice = what
         }

@@ -134,7 +134,7 @@ struct PlayingView: View {
                     .buttonStyle(.plain).font(isCurrent ? .title.bold() : .title2.bold())
                     .lineLimit(3).help("Show the album")
                 let album = model.albums.first { $0.id == entry.album.id }
-                Button(entry.album.artist ?? "Unknown artist") {
+                Button(entry.album.artist ?? PlaybackText.unknownArtist) {
                     if let route = album.flatMap(Route.artist) { session.browser.open(route) }
                 }
                 .buttonStyle(.plain).font(isCurrent ? .title2 : .title3).foregroundStyle(.tint)

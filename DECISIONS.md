@@ -394,3 +394,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** Changing it later resets settings and permissions, so it is done together with the new name.
 - **Consequences:** macOS asks again for access to the local network. Musica had one user, whose library and settings were copied by hand, so the application has no code for moving them.
 - **Requirements:** TECH-007, TECH-010
+
+## D-077 — Translations are plain files, with English as the key
+- **Status:** Accepted (2026-12-27). The languages were chosen by the user.
+- **Decision:** Texts are written in English in the code, and looked up in `Resources/<language>.lproj`: `Localizable.strings` for texts, `Localizable.stringsdict` for words that depend on a number, and `InfoPlist.strings` for what macOS asks on Kvil's behalf. The first translations are Norwegian Bokmål and Nynorsk. Without a match, English is shown. The choice in Settings is stored in `AppleLanguages`, as the setting for each application in System Settings does, and applies the next time Kvil opens.
+- **Rationale:** String catalogs need a compiler that comes only with Xcode (TECH-003). macOS chooses the language of its own menus and dialogs when an application opens, so changing only Kvil's texts at once would mix two languages.
+- **Consequences:** `Scripts/test.sh` fails if a text has no translation, or a translation is no longer used. The compiler lists the texts, so none has to be remembered. Messages from the library stay in English in the database, and are translated when shown (`StoredText`). Titles, artists and genres are never translated.
+- **Requirements:** UI-040, UI-041

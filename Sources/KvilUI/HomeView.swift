@@ -23,7 +23,7 @@ struct HomeView: View {
 
     /// Artists come before albums (UI-030). `all` is the section with the same content, if there is one.
     @ViewBuilder private func shelf(
-        _ title: String, _ albums: [LibraryAlbum], artists: [AlbumGroup] = [], all: BrowserSection? = nil
+        _ title: LocalizedStringResource, _ albums: [LibraryAlbum], artists: [AlbumGroup] = [], all: BrowserSection? = nil
     ) -> some View {
         if !albums.isEmpty || !artists.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
