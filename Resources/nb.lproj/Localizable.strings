@@ -127,6 +127,8 @@
 "No genre" = "Uten sjanger";
 "No music in this folder" = "Ingen musikk i denne mappen";
 "No tag" = "Ingen tagg";
+"Not Similar" = "Ligner ikke";
+"Not Similar (%@)" = "Ligner ikke (%@)";
 "Not in an album" = "Ikke i et album";
 "Not playing" = "Spiller ikke";
 "Nothing is playing" = "Ingenting spilles";
@@ -183,6 +185,7 @@
 "Show Now Playing" = "Vis det som spilles nå";
 "Show Record" = "Vis plate";
 "Show a vinyl record in the Full Window Player" = "Vis en vinylplate i fullvindusspilleren";
+"Show again as similar" = "Vis igjen som lignende";
 "Show all" = "Vis alle";
 "Show in Finder" = "Vis i Finder";
 "Show subfolders" = "Vis undermapper";
@@ -190,6 +193,7 @@
 "Show the album art" = "Vis omslagsbildet";
 "Show the full window player" = "Vis fullvindusspilleren";
 "Show the vinyl record" = "Vis vinylplaten";
+"Similar Albums" = "Lignende album";
 "Single" = "Singel";
 "Some track numbers are used twice" = "Noen spornumre er brukt to ganger";
 "Something else is playing on %@. Kvil stopped." = "Noe annet spilles på %@. Kvil stoppet.";

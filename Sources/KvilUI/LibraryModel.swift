@@ -109,6 +109,20 @@ public final class LibraryModel {
         try? await library?.albums().first { $0.id == id }
     }
 
+    // MARK: - Similar albums
+
+    func similarAlbums(to album: LibraryAlbum) async -> SimilarAlbums {
+        await library?.similarAlbums(to: album.id) ?? SimilarAlbums()
+    }
+
+    /// REC-005. Returns what is similar afterwards.
+    func setNotSimilar(
+        _ album: LibraryAlbum, _ other: LibraryAlbum, _ isNotSimilar: Bool
+    ) async -> SimilarAlbums {
+        await library?.setNotSimilar(album.id, other.id, isNotSimilar)
+        return await similarAlbums(to: album)
+    }
+
     // MARK: - Loudness
 
     /// `isWanted` measures the album next, if it still has to be.

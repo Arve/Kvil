@@ -568,6 +568,7 @@ actor LibraryStore {
                     for table in ["favorites", "ratings", "album_languages", "chosen_covers", "found_art"] {
                         try db.run("UPDATE OR IGNORE \(table) SET album_id = ? WHERE album_id = ?", new, id)
                     }
+                    try mergeNotSimilar(id, into: new)
                     try db.run(
                         """
                         UPDATE albums SET artist_by_user = 1,

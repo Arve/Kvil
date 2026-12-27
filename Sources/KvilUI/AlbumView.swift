@@ -14,6 +14,7 @@ struct AlbumView: View {
     @ViewState private var hasFoundArt = false
     @ViewState private var coverProblem = false
     @ViewState private var loudness: AlbumLoudness?
+    @ViewState private var similar = SimilarAlbums()
 
     private var model: LibraryModel { session.model }
     private var player: Player { session.player }
@@ -39,12 +40,19 @@ struct AlbumView: View {
                     )
                     .listRowInsets(Self.insets)
                 }
-                Text(PlaybackText.summary(album, tracks))
-                    .font(.callout).foregroundStyle(.secondary)
-                    .padding(.vertical, 20)
-                    .listRowInsets(Self.insets)
-                    .listRowSeparator(.hidden)
-                    .selectionDisabled()
+                // One row, which grows. Inserting a tall row makes macOS warn about its own table.
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(PlaybackText.summary(album, tracks))
+                        .font(.callout).foregroundStyle(.secondary)
+                        .padding(.horizontal, 20)
+                    if !album.isSingle, !SimilarAlbumsRow.isEmpty(similar, album, model) {
+                        SimilarAlbumsRow(album: album, session: session, similar: $similar)
+                    }
+                }
+                .padding(.vertical, 20)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
             }
             .listStyle(.plain)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -66,6 +74,8 @@ struct AlbumView: View {
             model.opened(await model.tracks(album))
             await model.refreshCover(album.id)
         }
+        // Once for each visit, so that the row stays still while tracks are being analysed.
+        .task { if !album.isSingle { similar = await model.similarAlbums(to: album) } }
         .task(id: model.coverRevision[album.id]) { hasFoundArt = await model.hasFoundArt(album.id) }
         .fileImporter(isPresented: $isChoosingCover, allowedContentTypes: [.image]) { result in
             guard case .success(let url) = result else { return }
@@ -233,6 +243,8 @@ enum PlaybackText {
     static func artist(_ album: LibraryAlbum) -> String {
         album.artist ?? (album.isCompilation ? variousArtists : unknownArtist)
     }
+
+    static func artistAndTitle(_ album: LibraryAlbum) -> String { artist(album) + " – " + title(album) }
 
     static func title(_ track: LibraryTrack) -> String {
         track.title ?? ((track.path as NSString).lastPathComponent as NSString).deletingPathExtension
