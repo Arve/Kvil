@@ -43,18 +43,14 @@ struct HomeView: View {
                 }
                 .font(.title2.bold())
                 .padding(.horizontal, 28)
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 20) {
-                        ForEach(artists.prefix(20)) {
-                            ArtistTile(group: $0, session: session).frame(width: 170)
-                        }
-                        ForEach(albums.prefix(20)) {
-                            AlbumTile(album: $0, session: session).frame(width: 170)
-                        }
+                AlbumShelf(margin: 28) {
+                    ForEach(artists.prefix(20)) {
+                        ArtistTile(group: $0, session: session).frame(width: ShelfScroll.tile)
+                    }
+                    ForEach(albums.prefix(20)) {
+                        AlbumTile(album: $0, session: session).frame(width: ShelfScroll.tile)
                     }
                 }
-                .contentMargins(.horizontal, 28, for: .scrollContent)
-                .scrollIndicators(.never)
             }
         }
     }

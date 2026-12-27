@@ -47,6 +47,11 @@
   - **Tests:** `Scripts/test.sh`, 348 pass (9 new). No test from before this step was changed.
   - **Performance:** the same as before, measured one after the other.
   - The menu for folders shows no ticks, because the albums in them are looked up only when something is chosen. A choice there adds a language, and Clear removes them.
+- [x] **Buttons for rows that overflow** (UI-046), in Home and for similar albums. Asked for by the user (2026-12-27).
+  - **Files:** `AlbumShelf.swift`, `HomeView.swift`, `SimilarAlbumsView.swift`.
+  - **Tests:** `Scripts/test.sh`, 367 pass (3 new). No existing test was changed.
+  - **Performance:** opening Home takes the same as before (about 81 ms of processor time).
+- [ ] **Other versions** (later, a task of its own, discuss first): show other releases of an album on its page, where artist and album title match. Releases in separate folders are always separate albums (META-014), because the library is also the archive of the user's CDs. The same task leaves other releases out of the album's own row of similar albums, which the user has agreed to. Until then, only those with exactly the same title are left out, and a remaster with a note in its title is shown.
 - **Future, not part of P7:** language as a part of similarity.
 
 ### P13 — Album art
