@@ -23,7 +23,7 @@
 - **Status:** in progress. The method is tested outside the app before anything is built.
 - [ ] **Step 1, test of similarity:** measure about 40 varied albums, and let the user answer about 100 questions of the form "Is A more like B or C?".
 - [ ] **Step 2, decide** with the user, from the result, whether all files are analysed again.
-- [x] **Step 3, star ratings**, and a heart for favorites (UI-044, UI-045). Built 2026-12-27, not yet checked by the user.
+- [x] **Step 3, star ratings**, and a heart for favorites (UI-044, UI-045). Complete (2026-12-27). Checked by the user, on the album page and from the context menu.
   - **Files:** `RatingStars.swift`, `AlbumView.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, `Browser.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryTypes.swift`, `LibraryStore.swift` (schema 9), and the translations.
   - **Tests:** `Scripts/test.sh`, 339 pass (5 new). No existing test was changed.
   - **Performance:** the same as before, measured one after the other.
