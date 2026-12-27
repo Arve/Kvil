@@ -34,8 +34,8 @@ unit_tests() {
     swift test "${args[@]}" && "$root/Scripts/check-translations.py" "$texts"
 }
 
-check_bundle() { # configuration
-    local app="$root/build/$1/Kvil.app" failed=0
+check_bundle() { # configuration, filename
+    local app="$root/build/$1/$2.app" failed=0
     local binary="$app/Contents/MacOS/Kvil" plist="$app/Contents/Info.plist"
     local entitlements sandbox=off
 
@@ -76,8 +76,8 @@ check_usage() {
 }
 
 unit_tests >"$logs/unit.log" 2>&1 & unit=$!
-check_bundle debug >"$logs/debug.log" 2>&1 & debug=$!
-check_bundle production >"$logs/production.log" 2>&1 & production=$!
+check_bundle debug Kvil-debug >"$logs/debug.log" 2>&1 & debug=$!
+check_bundle production Kvil >"$logs/production.log" 2>&1 & production=$!
 
 result=0
 check_usage || result=1

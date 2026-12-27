@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.36.0  
+**Version:** 0.37.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -49,7 +49,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | TECH-007 | A shell script MUST build and sign the application. |
 | TECH-008 | Ad-hoc signing MUST be supported for local development. |
 | TECH-009 | Modules SHOULD separate library, playback, outputs, networking, recommendations, UI and rendering. |
-| TECH-010 | The application MUST be named Kvil. |
+| TECH-010 | The application MUST be named Kvil. The file of a debug build MUST be named `Kvil-debug.app`, so that it is not opened by mistake. |
 | TECH-011 | App Sandbox MUST be disabled. |
 
 ## 5. Library management

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds, bundles and signs Kvil.app (TECH-003, TECH-006, TECH-007, TECH-008).
+# Builds, bundles and signs Kvil.app, or Kvil-debug.app (TECH-003, TECH-006, TECH-007, TECH-008).
 set -euo pipefail
 
 usage() {
@@ -11,8 +11,9 @@ usage() {
 
 [ $# -eq 1 ] || usage
 case "$1" in
-    debug) swift_config=debug ;;
-    production) swift_config=release ;;
+    # A filename of its own, so that it is not opened by mistake (TECH-010).
+    debug) swift_config=debug file=Kvil-debug ;;
+    production) swift_config=release file=Kvil ;;
     *) usage ;;
 esac
 config=$1
@@ -28,7 +29,7 @@ swift build "${swift_args[@]}"
 binary="$(swift build "${swift_args[@]}" --show-bin-path)/KvilApp"
 
 out="$root/build/$config"
-app="$out/Kvil.app"
+app="$out/$file.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/Kvil"

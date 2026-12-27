@@ -9,7 +9,7 @@ Requires an Apple silicon Mac with macOS 27.2.1 or later and Xcode Command Line 
 
 ```sh
 Scripts/build.sh debug        # or: production
-open build/debug/Kvil.app
+open build/debug/Kvil-debug.app
 Scripts/test.sh
 ```
 
