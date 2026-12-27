@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.40.0  
+**Version:** 0.40.1  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -93,7 +93,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-023 | An image in an album's folder MUST be accepted in any format that macOS can read. If an image is damaged, the next candidate MUST be tried. |
 | META-024 | The user MUST be able to search online for missing album art, for one album from its menu, or for one or more folders, with the folders below them, from the folder view. The search MUST run in the background without getting in the way, and only when the user starts it (META-008). |
 | META-025 | An image found online MUST be used only when the match is clear. It is stored by the application, never in music folders, and only for albums without album art of their own. |
-| META-026 | The user MUST be able to tag albums with one or more languages, or as instrumental, from the context menu of an album, an artist (all of the artist's albums) and one or more folders (all albums in them). Tagging an artist or a folder MUST NOT replace what the user has set for an album by itself. The tag can be cleared, is a user correction (META-002), and is never taken from the language field in audio files, which is unreliable. |
+| META-026 | The user MUST be able to tag albums with one or more languages, or as instrumental, from the context menu of an album, an artist (all of the artist's albums) and one or more folders (all albums in them). Tagging an artist or a folder MUST NOT replace what the user has set for an album by itself. The first language chosen for an album by itself MUST replace those from its artist or folder. The tag can be cleared, is a user correction (META-002), and is never taken from the language field in audio files, which is unreliable. |
 | META-027 | Language belongs to albums and tracks. An artist has none, so the menus for artists and folders MUST say that they tag all albums. The user MUST be able to give one or more tracks languages of their own from their context menu. A track follows its album until then. An album also counts the languages of its tracks. |
 
 #### 5.2.1 Multi-disc grouping

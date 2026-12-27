@@ -887,7 +887,10 @@ actor LibraryStore {
                     ($0.string(0), $0.bool(1))
                 }.first
                 if !isOwn, old?.1 == true { continue }
-                let languages = AlbumLanguages(old?.0 ?? "").applying(change)
+                var languages = AlbumLanguages(old?.0 ?? "")
+                // The first choice for the album itself replaces what came from its artist or folder.
+                if isOwn, old?.1 == false, case .add = change { languages = AlbumLanguages() }
+                languages = languages.applying(change)
                 if languages.codes.isEmpty {
                     try db.run("DELETE FROM album_languages WHERE album_id = ?", album)
                 } else {

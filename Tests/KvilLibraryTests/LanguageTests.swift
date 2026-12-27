@@ -112,4 +112,21 @@ struct LanguageTests {
         await library.setLanguage(.clear, ofTracks: Set(ids))
         #expect(try await library.albums().first?.allLanguages == [])
     }
+
+    @Test("META-026: the first language chosen for an album replaces the one from its artist, and later ones are added")
+    func firstChoice() async throws {
+        let folder = try TestFolder()
+        try folder.album("music/One", seed: 10)
+        let library = try await library(folder)
+        let id = try #require(try await library.albums().first).id
+        for (change, isOwn, expected) in [
+            (.add("en"), false, ["en"]), (.add("sv"), false, ["en", "sv"]), (.add("nb"), true, ["nb"]),
+            (.add("en"), true, ["nb", "en"]), (.add("sv"), false, ["nb", "en"]), (.clear, true, []),
+            (.add("en"), false, ["en"]), (.add("sv"), false, ["en", "sv"]), (.remove("en"), true, ["sv"]),
+            (.add("fi"), false, ["sv"]),
+        ] as [(LanguageChange, Bool, [String])] {
+            await library.setLanguage(change, of: [id], isOwn: isOwn)
+            #expect(try await library.albums().first?.languages.codes == expected)
+        }
+    }
 }

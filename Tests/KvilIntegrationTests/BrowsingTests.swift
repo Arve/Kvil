@@ -179,7 +179,7 @@ struct BrowsingTests {
         #expect(await eventually { rig.albums("One").first?.languages.isOwn == true })
         let own = try #require(rig.albums("One").first)
         #expect(LanguageMenu.current(.artist(artist), [own])?.isEmpty == true)
-        #expect(LanguageMenu.current(.album(own), [own])?.map(\.codes) == [["nn", "en"]])
+        #expect(LanguageMenu.current(.album(own), [own])?.map(\.codes) == [["en"]])
 
         var folders: Set<String> = []
         for album in rig.model.albums {
@@ -188,9 +188,9 @@ struct BrowsingTests {
         rig.model.setLanguage(.add(AlbumLanguages.instrumental), of: .folders(folders))
         #expect(
             await eventually {
-                rig.model.albums.allSatisfy { $0.languages.codes == ($0.id == own.id ? ["nn", "en"] : ["zxx"]) }
+                rig.model.albums.allSatisfy { $0.languages.codes == ($0.id == own.id ? ["en"] : ["zxx"]) }
             })
-        #expect(rig.model.usedLanguages == ["en", "nn"])
+        #expect(rig.model.usedLanguages == ["en"])
     }
 
     @Test("META-027: a track gets a language of its own, which its album counts and the menu lists")
