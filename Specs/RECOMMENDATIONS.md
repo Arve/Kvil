@@ -2,7 +2,7 @@
 
 Refer to section 12, UI-005 to UI-007 and TBD-021 of `../SPECIFICATION.md`, and D-079.
 
-**Status:** what the user meets is decided (REC-001 to REC-013). The method below is a proposal under test. Its numbers are starting values. Nothing is built.
+**Status:** what the user meets is decided (REC-001 to REC-013). The method for similarity won the second test, and the full pass analyses how each track sounds. The row of similar albums and Home are not built yet. The numbers for Home are starting values.
 
 ## Limits
 - Everything is computed on the Mac. Audio files are only read.
@@ -18,13 +18,18 @@ Each track is divided into short, overlapping windows. The median and the spread
 | Attack | How hard and sharp the hits are | New analysis |
 | Busyness | Notes and hits per second | New analysis |
 | Brightness and roughness | Smooth or harsh, dark or bright | New analysis |
-| Steadiness | Constant pressure, or rising and falling | Loudness Range and loudness blocks, stored by the full pass |
+| Harmony | How many of the twelve notes are in use, and how much they change, in any key | New analysis |
+| Rhythm | How fast bass and treble pulse | New analysis |
 | Tempo | Slow or fast. Counts less when the beat is unclear | New analysis |
-| Loudness | Small weight: it mostly tells how the album was mastered | Stored by the full pass |
+| Loudness | Small weight: it mostly tells how the album was mastered | New analysis |
 
 - Volume is removed before the other measurements.
 - Half and double tempo are easily confused, so 70 and 140 BPM count as close. Music without a steady beat has an unknown tempo.
 - Major and minor keys are not used. They say little about mood.
+- Steadiness (constant pressure, or rising and falling) was tried and made the result worse, so it is not used.
+- Weights: tempo 0.5, loudness 0.3, all others 1.
+
+**In Kvil:** `Sound.swift` finds these values during the full pass, in the same read as the loudness. Tracks measured before this existed are read once more, after all others, for the sound only. The values are stored in the database, never in sidecars. Only the first hour of a track is used. A track without them (very short, or silent) is measured as usual, but says nothing about its album. When the meaning of the values changes, `Sound.version` is raised, and every track is analysed again.
 
 ## From measurements to similarity
 1. **Scale.** Skewed values are put on a logarithmic scale. Then `z = (x − median) / (1.4826 × MAD)` against the library, limited to ±3. MAD is the median distance from the median.
@@ -53,3 +58,38 @@ Before Home is built, the user judges suggestions from their own library for a m
 3. The weights start equal, and are fitted to the answers but held close to equal. They are checked on albums left out of the fitting, against chance and against loudness and genre alone.
 4. Tempo is checked with synthetic files of known tempo and a few tracks that the user taps along to. No BPM tags were found in the user's files.
 5. The time for the whole library is estimated. A new analysis must not slow down the existing full pass unnoticed (PERF-004).
+
+### Result of the first test (2026-12-27)
+40 albums and 100 questions. 64 answers could be used: repeats, undecided answers and an album that the user did not know were left out.
+
+| Method | Agreed with the user |
+|---|---|
+| Loudness alone | 41 of 64 (64 %) |
+| Tempo alone | 37 of 64 (58 %) |
+| Attack alone | 50 of 64 (78 %) |
+| All measurements | 46 of 64 (72 %) |
+| All except steadiness | 50 of 64 (78 %) |
+
+- The lead over loudness alone can be chance (p = 0.44, and 0.12 without steadiness). The condition for analysing the whole library is not met.
+- Steadiness made the result worse here, and when halves of albums had to find each other. It is left out of the second test, which has to confirm this.
+- Of eight repeated questions, the user gave the same answer to five and the opposite answer to one.
+- Genre alone could not be compared, because most of the albums have none.
+- The analysis takes about 0.16 seconds for each track. Reading the files over the network takes far longer.
+
+### The second test
+- 200 albums, four tracks from each. New measurements: harmony (how many notes are in use, and how much they change, in any key) and rhythm pattern (how fast bass and treble pulse).
+- For 20 albums, the user judges three suggestions from the full method and three from loudness alone, mixed and not marked.
+- The whole library is analysed only if the full method clearly wins.
+
+### Result of the second test (2026-12-27)
+117 suggestions were judged. 106 could be used. The others were undecided.
+
+| Method | Fits | First suggestion | Second | Third |
+|---|---|---|---|---|
+| Full method | 36 of 52 (69 %) | 15 of 18 | 11 of 17 | 10 of 17 |
+| Loudness alone | 22 of 54 (41 %) | 3 of 16 | 10 of 18 | 9 of 20 |
+
+- The chance of a gap this large without a real difference is about 4 % (p = 0.038).
+- No measurement decides alone. Leaving out any one of them changes little, so the weights stay as they were.
+- About three in ten suggestions still missed. The test had one listener, 20 albums and 200 albums to choose from, with four tracks of each.
+- **Decided by the user (2026-12-27):** the whole library is analysed.

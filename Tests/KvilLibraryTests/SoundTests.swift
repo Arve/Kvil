@@ -1,0 +1,175 @@
+import AVFAudio
+import Foundation
+import Testing
+
+@testable import KvilLibrary
+
+private let rate = 44_100
+
+/// Writes one channel of synthetic audio, or two.
+private func write(_ folder: TestFolder, _ name: String, _ channels: [[Float]]) throws -> String {
+    let url = folder.file(name)
+    try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let format = AVAudioFormat(
+        standardFormatWithSampleRate: Double(rate), channels: UInt32(channels.count))!
+    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: UInt32(channels[0].count))!
+    buffer.frameLength = buffer.frameCapacity
+    for (i, samples) in channels.enumerated() {
+        buffer.floatChannelData![i].update(from: samples, count: samples.count)
+    }
+    let settings: [String: Any] = [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 24,
+        AVSampleRateKey: rate, AVNumberOfChannelsKey: channels.count,
+    ]
+    try AVAudioFile(forWriting: url, settings: settings).write(from: buffer)
+    return url.path
+}
+
+private func tone(_ frequencies: [Double], seconds: Int, level: Float = 0.1) -> [Float] {
+    (0..<seconds * rate).map { i in
+        frequencies.reduce(0) { $0 + level * Float(sin(2 * .pi * $1 * Double(i) / Double(rate))) }
+    }
+}
+
+/// Short bursts of noise over a faint tone.
+private func beat(_ tempo: Double, seconds: Int, level: Float = 0.5) -> [Float] {
+    var state = UInt32(1)
+    let gap = Double(rate) * 60 / tempo
+    return (0..<seconds * rate).map { i in
+        state = state &* 1_664_525 &+ 1_013_904_223
+        let since = Double(i).truncatingRemainder(dividingBy: gap)
+        let noise = Float(state >> 16) / 32_768 - 1
+        return level * (noise * Float(exp(-since / 800)) + 0.02 * sin(Float(i) * 0.06))
+    }
+}
+
+struct SoundTests {
+    private func sound(_ channels: [[Float]]) throws -> Sound {
+        let folder = try TestFolder()
+        return try #require(try AudioMeasurer.sound(write(folder, "a.wav", channels)))
+    }
+
+    @Test("REC-002: volume does not change how a track sounds")
+    func volume() throws {
+        let (loud, quiet) = (
+            try sound([beat(120, seconds: 12)]), try sound([beat(120, seconds: 12, level: 0.05)]))
+        #expect(abs(loud[.level] - quiet[.level] - 20) < 0.1)
+        for feature in Sound.Feature.allCases where feature != .level {
+            #expect(abs(loud[feature] - quiet[feature]) < 0.02 * max(1, abs(loud[feature])))
+        }
+    }
+
+    @Test("REC-002: a steady beat is found, where half and double count as the same", arguments: [80.0, 120, 150])
+    func tempo(expected: Double) throws {
+        let sound = try sound([beat(expected, seconds: 20)])
+        let octaves = log2(Double(sound[.tempo]) / expected)
+        #expect(abs(octaves - octaves.rounded()) < 0.03)
+        #expect(sound[.beat] > 0.5)
+        #expect(abs(Double(sound[.busy]) - expected / 60) < 0.3)
+    }
+
+    @Test("REC-002: bass, brightness, noise and harmony are told apart")
+    func character() throws {
+        let deep = try sound([tone([50, 65, 80, 95, 220], seconds: 10)])
+        let high = try sound([tone([1_500, 5_000], seconds: 10)])
+        #expect(deep[.bass] > 0.4 && high[.bass] < 0.01)
+        #expect(high[.bright] > deep[.bright] + 2)
+        let note = try sound([tone([440], seconds: 10)])
+        let chord = try sound([tone([262, 330, 392, 494], seconds: 10)])
+        #expect(chord[.notes] > note[.notes] + 1)
+        // A steady tone has no hits, so it has no tempo either.
+        #expect(note[.busy] < 0.3 && note[.tempo] == 0)
+        #expect(try sound([beat(300, seconds: 10)])[.flat] > note[.flat])
+    }
+
+    @Test("The same music in one and two channels sounds the same, and is stored exactly")
+    func channels() throws {
+        let music = beat(100, seconds: 10)
+        let (one, two) = (try sound([music]), try sound([music, music]))
+        for (a, b) in zip(one.values, two.values) { #expect(abs(a - b) < 0.01 * max(1, abs(a))) }
+        #expect(Sound(one.data) == one)
+        #expect(Sound(Data([1, 2, 3])) == nil)
+    }
+
+    @Test("Very short tracks have no sound, but are measured")
+    func short() throws {
+        let folder = try TestFolder()
+        let measurement = try AudioMeasurer.measure(write(folder, "a.wav", [tone([440], seconds: 2)]))
+        #expect(measurement.sound == nil && measurement.loudness < 0)
+    }
+}
+
+struct SoundPassTests {
+    private func library(_ folder: TestFolder) throws -> Library {
+        try Library(databaseURL: folder.databaseURL, monitorsFolders: false, measuresLoudness: true)
+    }
+
+    @Test("D-079: tracks measured before are read once more, for the sound only, and never changed")
+    func upgrade() async throws {
+        let folder = try TestFolder()
+        _ = try write(folder, "music/A/1.wav", [beat(120, seconds: 8)])
+        _ = try write(folder, "music/A/2.wav", [tone([440], seconds: 2)])  // Too short to describe.
+        let before = try folder.contents("music")
+        var ids: [Int64] = []
+        var measured: [Double] = []
+        do {
+            let library = try library(folder)
+            await library.addRoot(folder.file("music"))
+            await library.waitUntilIdle()
+            #expect(await library.filesMeasured == 2)  // Both at once, for new tracks.
+            ids = try await library.tracks().map(\.id)
+            #expect(try await library.store.sound(ids[0]) != nil)
+            #expect(try await library.store.loudnessStatus().soundWaiting == 0)
+            // As it was before Kvil could analyse the sound.
+            try await library.store.forgetSounds()
+            measured = try await library.store.measuredAt()
+        }
+        let library = try library(folder)
+        await library.setMeasuringPaused(true)
+        #expect(try await library.store.loudnessStatus().soundWaiting == 2)
+        await library.setMeasuringPaused(false)
+        await library.waitUntilIdle()
+        #expect(await library.filesMeasured == 2)
+        #expect(try await library.store.sound(ids[0]) != nil)
+        #expect(try await library.store.sound(ids[1]) == nil)
+        let status = try await library.store.loudnessStatus()
+        #expect(status.soundWaiting == 0 && status.measured == 2 && status.failureCount == 0)
+        #expect(try await library.store.measuredAt() == measured)
+        #expect(try folder.contents("music") == before)
+
+        // Nothing is left, so nothing is read again.
+        await library.rescan()
+        await library.waitUntilIdle()
+        #expect(await library.filesMeasured == 2)
+    }
+
+    @Test("Section 9.2: a changed file loses its sound, and gets a new one")
+    func changed() async throws {
+        let folder = try TestFolder()
+        _ = try write(folder, "music/A/1.wav", [beat(120, seconds: 8)])
+        let library = try library(folder)
+        await library.addRoot(folder.file("music"))
+        await library.waitUntilIdle()
+        let id = try #require(try await library.tracks().first?.id)
+        let old = try #require(try await library.store.sound(id))
+        await library.setMeasuringPaused(true)
+        _ = try write(folder, "music/A/1.wav", [tone([440], seconds: 9)])
+        await library.rescan()
+        await library.waitUntilIdle()
+        #expect(try await library.store.sound(id) == nil)
+        await library.setMeasuringPaused(false)
+        await library.waitUntilIdle()
+        #expect(try await library.store.sound(id).map { $0 != old } == true)
+    }
+}
+
+extension LibraryStore {
+    fileprivate func forgetSounds() throws {
+        try db.script("DELETE FROM sounds; UPDATE tracks SET sound_version = 0;")
+    }
+
+    fileprivate func measuredAt() throws -> [Double] {
+        try db.query("SELECT measured_at FROM measurements ORDER BY track_id") { $0.double(0) }
+    }
+}

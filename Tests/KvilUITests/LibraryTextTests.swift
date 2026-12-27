@@ -12,6 +12,21 @@ struct LibraryTextTests {
         #expect(LibraryText.count(0, "track", "tracks") == "0 tracks")
     }
 
+    @Test("The overview tells measuring from analysing the sound of tracks measured earlier")
+    func soundProgress() {
+        var status = LoudnessStatus()
+        (status.total, status.measured, status.failureCount, status.soundWaiting) = (10, 4, 1, 3)
+        #expect(LibraryText.loudness(status) == "4 of 10 tracks measured")
+        #expect(LibraryText.progress(status) == 0.5)
+        (status.measured, status.soundWaiting) = (9, 6)
+        #expect(LibraryText.loudness(status) == "The sound of 3 of 9 tracks analysed")
+        #expect(abs(LibraryText.progress(status) - 1.0 / 3) < 0.001)
+        status.isPaused = true
+        #expect(LibraryText.loudness(status) == "The sound of 3 of 9 tracks analysed. Paused.")
+        (status.isPaused, status.soundWaiting, status.measured, status.failureCount) = (false, 0, 10, 0)
+        #expect(LibraryText.loudness(status) == "Every track has been measured")
+    }
+
     @Test("The model opens an empty library and reports its state")
     func modelStarts() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

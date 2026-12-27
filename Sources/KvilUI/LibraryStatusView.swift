@@ -61,8 +61,7 @@ private struct LoudnessSection: View {
             HStack {
                 if status.isRunning {
                     ProgressView(
-                        value: Double(status.measured + status.failureCount),
-                        total: Double(max(1, status.total))
+                        value: LibraryText.progress(status), total: 1
                     ) { Text(LibraryText.loudness(status)) }
                 } else {
                     Text(LibraryText.loudness(status))
@@ -210,8 +209,25 @@ enum LibraryText {
         }
     }
 
+    /// From 0 to 1, for what is being done now: measuring first, then analysing the rest.
+    static func progress(_ status: LoudnessStatus) -> Double {
+        let done = status.measured + status.failureCount
+        guard done >= status.total, status.soundWaiting > 0 else {
+            return Double(done) / Double(max(1, status.total))
+        }
+        return Double(status.measured - status.soundWaiting) / Double(max(1, status.measured))
+    }
+
     static func loudness(_ status: LoudnessStatus) -> String {
         let (measured, total) = (status.measured.formatted(), count(status.total, "track", "tracks"))
+        // Tracks measured before Kvil could analyse how they sound are read once more.
+        if status.measured + status.failureCount >= status.total, status.soundWaiting > 0 {
+            let analysed = (status.measured - status.soundWaiting).formatted()
+            let all = count(status.measured, "track", "tracks")
+            return status.isPaused
+                ? String(localized: "The sound of \(analysed) of \(all) analysed. Paused.")
+                : String(localized: "The sound of \(analysed) of \(all) analysed")
+        }
         if status.isPaused { return String(localized: "\(measured) of \(total) measured. Paused.") }
         return status.measured < status.total || status.total == 0
             ? String(localized: "\(measured) of \(total) measured")

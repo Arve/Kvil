@@ -410,10 +410,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** META-007, META-008, META-010, META-023 to META-025, SEC-001, SEC-003, UI-021, UI-043
 
 ## D-079 — Similar albums are found by how they sound
-- **Status:** Accepted (2026-12-27). What the user meets was decided by the user. The method is being tested.
+- **Status:** Accepted (2026-12-27). What the user meets was decided by the user. The method won its second test, and the user chose to analyse the whole library.
 - **Decision:** An album's page shows similar albums, and Home shows recommendations that follow the time of day. Both compare how the music sounds, from several measurements together. "Not similar" affects only the pair. No reasons are shown.
 - **Rationale:** Someone who browses often opens an album to find something related, and hears at once whether a match is right. Tempo or genre alone misleads: rap at 83 BPM can be far more intense than a classical piece. In the user's library, 23 % of the albums have a genre, and none of those checked had tags for tempo, mood or lyrics.
-- **Consequences:** Culture and lyrics are not considered. The files may have to be read in full once more. That is decided only after a test, in which the new measurements must clearly beat loudness and genre alone.
+- **Consequences:** Culture and lyrics are not considered. Files measured before must be read in full once more. That was decided after a test, in which the new measurements clearly beat loudness alone. Genre could not be compared, because few albums have one.
 - **Requirements:** REC-001 to REC-009, UI-005 to UI-007
 
 ## D-080 — The user tags languages

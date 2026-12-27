@@ -201,6 +201,22 @@ actor LibraryStore {
             track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, codes TEXT NOT NULL
         );
         """,
+        // How tracks sound (D-079). `sound_version` tells which analysis a track has been through, also
+        // when it found nothing to describe. A pair of albums that are not similar has the lower first.
+        """
+        ALTER TABLE tracks ADD COLUMN sound_version INTEGER NOT NULL DEFAULT 0;
+        CREATE INDEX tracks_sound ON tracks(sound_version, path) WHERE measurement_state = 'measured';
+        CREATE TABLE sounds (
+            track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+            features BLOB NOT NULL
+        );
+        CREATE TABLE not_similar (
+            album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+            other_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+            PRIMARY KEY (album_id, other_id), CHECK (album_id < other_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX not_similar_other ON not_similar(other_id);
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {

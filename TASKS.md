@@ -20,9 +20,16 @@
 - [x] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). In Bokmål and Nynorsk.
 
 ### P7 — Recommendations
-- **Status:** in progress. The method is tested outside the app before anything is built.
-- [ ] **Step 1, test of similarity:** measure about 40 varied albums, and let the user answer about 100 questions of the form "Is A more like B or C?".
-- [ ] **Step 2, decide** with the user, from the result, whether all files are analysed again.
+- **Status:** in progress. The method for similarity is tested and chosen. The full pass analyses the sound.
+- [x] **Step 1, test of similarity:** measure about 40 varied albums, and let the user answer about 100 questions of the form "Is A more like B or C?".
+  - **First test (2026-12-27):** 40 albums, 64 usable answers. All signals agreed with the user in 72 %, loudness alone in 64 %. That is not a clear lead, so nothing is decided yet.
+  - **Second test (2026-12-27):** 200 albums with four tracks from each. The user judged suggested rows for 20 albums, without knowing which came from loudness alone. All signals fit in 69 %, loudness alone in 41 % (p = 0.038).
+- [x] **Step 2, decide** with the user, from the result, whether all files are analysed again. Decided (2026-12-27): yes.
+- [x] **Step 2b, analysis of the sound** in the full pass (REC-002, D-079).
+  - **Files:** `Sound.swift`, `AudioMeasurer.swift`, `Loudness.swift`, `LibraryStore.swift` (schema 12), `LibraryStatusView.swift`, and the translations.
+  - **Tests:** `Scripts/test.sh`, 356 pass (8 new). No existing test was changed.
+  - **Checked:** the same values as in the test, for 24 tracks of the user's library.
+  - **Performance:** a new track takes 1.2 seconds of processor time instead of 1.1, once. A track measured earlier takes 0.45, once. The pace of the pass, its memory, finding the next track and showing the status are as before.
 - [x] **Step 3, star ratings**, and a heart for favorites (UI-044, UI-045). Complete (2026-12-27). Checked by the user, on the album page and from the context menu.
   - **Files:** `RatingStars.swift`, `AlbumView.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, `Browser.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryTypes.swift`, `LibraryStore.swift` (schema 9), and the translations.
   - **Tests:** `Scripts/test.sh`, 339 pass (5 new). No existing test was changed.
