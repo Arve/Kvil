@@ -41,6 +41,8 @@ This program is free software: you can redistribute it and/or modify it under th
 
 **The name is not included.** The licence gives no right to use the name Kvil or its icon (section 7(e) of the licence). Forks are welcome, but must use a name and an icon of their own.
 
+The copyright holder may also distribute Kvil under other terms, for example through an app store. That does not change your rights to this source code under the GPL.
+
 `ThirdParty/libebur128` has its own licence, in `ThirdParty/libebur128/COPYING`.
 
-Code from others is not accepted for now, because it could prevent publishing in the Mac App Store.
+Code from others is not accepted for now.

@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). The rename to Kvil waits for the user's check. One hardware check is left for later.
+**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Next, suggested but not confirmed: album art (P13), which waits for H4. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -19,15 +19,11 @@
 - [ ] P13 — Find missing album art through the Cover Art Archive, when the user asks for it: for one album from its menu, or for folders from the folder view, without getting in the way. Images in album folders count in any format. The interface says "album art", never "cover". **Blocked by H4.**
 
 ### Rename to Kvil
-- **Status:** built (2026-12-27). Waiting for the user's check.
+- **Status:** complete (2026-12-27). Checked by the user: it behaves as before, and the WiiM Home app shows the new name, with an empty library as expected until `server-browse` is built.
 - **Requirements:** TECH-007, TECH-010.
 - **Files:** everywhere the name was used. Modules are now `KvilUI`, `KvilLibrary` and so on.
 - **Tests:** `Scripts/test.sh`, 303 pass. Only names were changed in tests, with approval.
 - **Decisions:** D-075, D-076.
-- **The user's checks:**
-  1. The library, favorites and settings are there.
-  2. After macOS has asked about the local network, the WiiM can be chosen and plays.
-  3. The WiiM Home app shows Kvil instead of Musica.
 - **Afterwards, when the user agrees:** delete Musica's old library, settings and builds.
 
 ### Only the user joins artists
