@@ -24,7 +24,7 @@
 - **Files:** everywhere the name was used. Modules are now `KvilUI`, `KvilLibrary` and so on.
 - **Tests:** `Scripts/test.sh`, 303 pass. Only names were changed in tests, with approval.
 - **Decisions:** D-075, D-076.
-- **Afterwards, when the user agrees:** delete Musica's old library, settings and builds.
+- **Afterwards:** Musica's old library, settings, cache and builds were deleted, with the user's approval.
 
 ### Only the user joins artists
 - **Status:** complete (2026-12-25)
