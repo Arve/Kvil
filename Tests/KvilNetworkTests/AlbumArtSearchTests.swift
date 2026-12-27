@@ -131,29 +131,58 @@ struct AlbumArtSearchTests {
         #expect(unclear.requests.count == 1)
     }
 
-    @Test("META-024: it waits between questions, and longer when asked to slow down")
+    @Test("META-024: it waits between questions to each service")
     func pace() async throws {
-        let service = FakeService(["musicbrainz": [(Data(), 503), (Data(), 503), (json([]), 200)]])
-        let search = service.search()
+        let search = FakeService(["musicbrainz": [(json([]), 200)]]).search()
         let start = ContinuousClock.now
-        #expect(try await search.find(query) == .nothing)
-        #expect(ContinuousClock.now - start >= .milliseconds(120))  // 2 and 4 pauses
-        #expect(service.requests.count == 3)
-        let second = ContinuousClock.now
         for _ in 0..<3 { _ = try await search.find(query) }
-        #expect(ContinuousClock.now - second >= .milliseconds(40))
+        #expect(ContinuousClock.now - start >= .milliseconds(40))
+        // Four places without an image, after one question to MusicBrainz.
+        let images = FakeService(["musicbrainz": [(json([release("a"), release("b"), release("c")]), 200)]])
+        let second = ContinuousClock.now
+        #expect(try await images.search().find(query) == .nothing)
+        #expect(images.requests.count == 5)
+        #expect(ContinuousClock.now - second >= .milliseconds(60))
     }
 
-    @Test("META-024: a busy MusicBrainz is asked eight times, and the error says which service it was")
-    func busy() async throws {
-        func failure(_ search: AlbumArtSearch) async -> AlbumArtError? {
-            do { _ = try await search.find(query) } catch { return error as? AlbumArtError }
-            return nil
+    private func failure(_ search: AlbumArtSearch) async -> AlbumArtError? {
+        do { _ = try await search.find(query) } catch { return error as? AlbumArtError }
+        return nil
+    }
+
+    @Test("META-024: a refusal is never asked again", arguments: [503, 429])
+    func refusal(status: Int) async throws {
+        let service = FakeService(["musicbrainz": [(Data(), status), (json([]), 200)]])
+        let error = try #require(await failure(service.search()))
+        #expect(error.isRefusal && error.status == status && error.service == .musicBrainz)
+        #expect(service.requests.count == 1)
+        let images = FakeService([
+            "musicbrainz": [(json([release("a"), release("b")]), 200)], "release/a/": [(Data(), status)],
+        ])
+        let image = try #require(await failure(images.search()))
+        #expect(image.isRefusal && image.service == .coverArtArchive)
+        #expect(images.requests.count == 2)
+    }
+
+    @Test("META-024: a refusal says whether everyone or only Kvil is refused")
+    func limits() async throws {
+        func response(_ status: Int, _ zone: String?) -> HTTPURLResponse {
+            HTTPURLResponse(
+                url: URL(string: "https://musicbrainz.org")!, statusCode: status, httpVersion: nil,
+                headerFields: zone.map { ["x-ratelimit-zone": $0] })!
         }
-        let service = FakeService(["musicbrainz": [(Data(), 503)]])
-        let busy = try #require(await failure(service.search()))
-        #expect(busy.isBusy && busy.status == 503 && busy.service == .musicBrainz)
-        #expect(service.requests.count == 8)
+        #expect(AlbumArtError(refusal: response(200, "global")) == nil)
+        #expect(AlbumArtError(refusal: response(503, "global"))?.isForEveryone == true)
+        #expect(AlbumArtError(refusal: response(503, "search"))?.isForEveryone == true)
+        #expect(AlbumArtError(refusal: response(503, "ip"))?.isForEveryone == false)
+        #expect(AlbumArtError(refusal: response(429, nil))?.isForEveryone == false)
+        let error = try #require(AlbumArtError(refusal: response(503, "ip")))
+        let passedOn = await failure(AlbumArtSearch(version: "1", pause: .zero) { _ in throw error })
+        #expect(passedOn?.limit == "ip" && passedOn?.service == .musicBrainz)
+    }
+
+    @Test("META-024: other errors say which service failed")
+    func services() async {
         let unreadable = await failure(FakeService(["musicbrainz": [(Data("<html>".utf8), 200)]]).search())
         #expect(unreadable?.status == 200 && unreadable?.service == .musicBrainz)
         let images = FakeService([

@@ -96,13 +96,14 @@ final class AlbumArtFinder {
         var albums: [LibraryAlbum] = []
         var (done, found, inRow) = (0, 0, 0)
         var failures: [String] = []
+        var (failed, isRefused) = (0, false)
         while !Task.isCancelled, inRow < 3 {
             while !requests.isEmpty, !Task.isCancelled {
                 state = .checking(done: 0, total: 0)
                 for album in await requests.removeFirst()()
                 where !albums[done...].contains(where: { $0.id == album.id }) { albums.append(album) }
             }
-            guard done < albums.count, !Task.isCancelled else { break }
+            guard done < albums.count, !isRefused, !Task.isCancelled else { break }
             state = .searching(done: done, total: albums.count)
             let album = albums[done]
             do {
@@ -114,6 +115,11 @@ final class AlbumArtFinder {
                 if Task.isCancelled { break }
                 let reason = Self.reason(error)
                 if !failures.contains(reason) { failures.append(reason) }
+                if (error as? AlbumArtError)?.isRefusal == true {
+                    isRefused = true
+                    continue  // Only to count what was asked for in the meantime.
+                }
+                failed += 1
                 inRow += 1
             }
             done += 1
@@ -122,7 +128,10 @@ final class AlbumArtFinder {
         if wasStopped, albums.isEmpty {
             state = .idle
         } else {
-            state = .finished(Self.summary(found: found, of: albums.count, failures: failures))
+            state = .finished(
+                Self.summary(
+                    found: found, of: albums.count, failures: failures,
+                    notSearched: wasStopped ? 0 : albums.count - done + failed))
         }
         if !wasStopped { requests = [] }  // Out of reach, so the rest would fail too.
         worker = nil
@@ -138,12 +147,17 @@ final class AlbumArtFinder {
     }
 
     /// Each reason why an album could not be looked up is given once.
-    static func summary(found: Int, of total: Int, failures: [String]) -> String {
+    static func summary(found: Int, of total: Int, failures: [String], notSearched: Int) -> String {
         guard total > 0 else { return String(localized: "No album art is missing.") }
         let albums = LibraryText.count(total, "album", "albums")
         let text = String(localized: "Found album art for \(found.formatted()) of \(albums).")
-        return failures.isEmpty
-            ? text : ([text] + failures + [String(localized: "Try again later.")]).joined(separator: " ")
+        guard !failures.isEmpty else { return text }
+        var parts = [text] + failures
+        if notSearched > 0, total > 1 {
+            let albums = LibraryText.count(notSearched, "album", "albums")
+            parts.append(String(localized: "Not searched: \(albums)."))
+        }
+        return (parts + [String(localized: "Try again later.")]).joined(separator: " ")
     }
 
     /// Which service failed, and how, with the code that its documentation or macOS uses.
@@ -156,7 +170,13 @@ final class AlbumArtFinder {
             return String(localized: "\(service) could not be reached: \(text) (error \(String(network.errorCode))).")
         }
         let status = String(error.status)
-        if error.isBusy { return String(localized: "\(service) is too busy (HTTP \(status)).") }
+        if error.isForEveryone {
+            return String(localized: "\(service) is too busy for everyone right now (HTTP \(status)).")
+        }
+        if let limit = error.limit {
+            return String(localized: "\(service) is limiting requests from Kvil or your address (HTTP \(status), \(limit)).")
+        }
+        if error.isRefusal { return String(localized: "\(service) refuses requests right now (HTTP \(status)).") }
         return error.status == 200
             ? String(localized: "\(service) sent an answer that Kvil cannot read.")
             : String(localized: "\(service) answered with an error (HTTP \(status)).")

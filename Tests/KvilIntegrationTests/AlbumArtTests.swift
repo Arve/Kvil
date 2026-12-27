@@ -154,13 +154,25 @@ struct AlbumArtFinderTests {
         #expect(result?.contains("could not be reached") == true)
     }
 
-    @Test("META-024: the result says which service failed and how, each reason once")
+    @Test("META-024: a refusal ends the search, and the result says which service failed and how")
     func reasons() async throws {
-        try await scan(["A", "B"])
-        service.answer = { _ in throw AlbumArtError(status: 503, service: .musicBrainz) }
-        finder.find(in: folders(["A", "B"]))
+        try await scan(["A", "B", "C"])
+        service.answer = { [service] _ in
+            if service.queries.count == 1 { return .found(Self.picture) }
+            throw AlbumArtError(status: 503, service: .musicBrainz, limit: "global")
+        }
+        finder.find(in: folders(["A", "B", "C"]))
         #expect(await eventually { result != nil })
-        #expect(result == "Found album art for 0 of 2 albums. MusicBrainz is too busy (HTTP 503). Try again later.")
+        #expect(service.queries.count == 2)  // The first refusal ends the search.
+        #expect(
+            result == "Found album art for 1 of 3 albums. MusicBrainz is too busy for everyone right now "
+                + "(HTTP 503). Not searched: 2 albums. Try again later.")
+        #expect(
+            AlbumArtFinder.reason(AlbumArtError(status: 503, service: .musicBrainz, limit: "ip"))
+                == "MusicBrainz is limiting requests from Kvil or your address (HTTP 503, ip).")
+        #expect(
+            AlbumArtFinder.reason(AlbumArtError(status: 429, service: .coverArtArchive))
+                == "Cover Art Archive refuses requests right now (HTTP 429).")
         #expect(
             AlbumArtFinder.reason(AlbumArtError(status: 500, service: .coverArtArchive))
                 == "Cover Art Archive answered with an error (HTTP 500).")

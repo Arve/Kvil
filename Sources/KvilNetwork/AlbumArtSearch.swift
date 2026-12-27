@@ -30,13 +30,22 @@ public struct AlbumArtError: Error, Equatable {
     public var service: Service? = nil
     /// Why there was no answer.
     public var network: URLError? = nil
+    /// The limit that was reached, in the words of MusicBrainz: "global" and "search" are for all
+    /// of its users together, others are for one address or application.
+    public var limit: String? = nil
 
-    public init(status: Int, service: Service? = nil, network: URLError? = nil) {
-        (self.status, self.service, self.network) = (status, service, network)
+    public init(status: Int, service: Service? = nil, network: URLError? = nil, limit: String? = nil) {
+        (self.status, self.service, self.network, self.limit) = (status, service, network, limit)
     }
 
-    /// The service refuses requests for now, from this address or from everyone.
-    public var isBusy: Bool { status == 503 || status == 429 }
+    /// The service refuses requests on purpose, so it must be left alone.
+    public var isRefusal: Bool { status == 503 || status == 429 }
+    public var isForEveryone: Bool { limit == "global" || limit == "search" }
+
+    init?(refusal response: HTTPURLResponse) {
+        self.init(status: response.statusCode, limit: response.value(forHTTPHeaderField: "X-RateLimit-Zone"))
+        if !isRefusal { return nil }
+    }
 
     /// The same failure, whichever service it came from.
     public static func == (a: Self, b: Self) -> Bool {
@@ -51,9 +60,10 @@ public actor AlbumArtSearch {
 
     private let fetch: Fetch
     private let agent: String
-    /// MusicBrainz allows one request a second.
+    /// MusicBrainz allows one request a second. The Cover Art Archive has no limit, but gets the
+    /// same care.
     private let pause: Duration
-    private var next = ContinuousClock.now
+    private var next: [AlbumArtError.Service: ContinuousClock.Instant] = [:]
     private static let largest = 20_000_000
 
     public init(
@@ -67,7 +77,8 @@ public actor AlbumArtSearch {
 
     public func find(_ query: AlbumArtQuery) async throws -> AlbumArtResult {
         guard let url = Self.searchURL(query) else { return .nothing }
-        let data = try await askMusicBrainz(url)
+        let (data, status) = try await ask(.musicBrainz, url)
+        guard status == 200 else { throw AlbumArtError(status: status, service: .musicBrainz) }
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data)
         else { throw AlbumArtError(status: 200, service: .musicBrainz) }
         for place in Self.places(in: answer.releases, for: query) {
@@ -92,29 +103,20 @@ public actor AlbumArtSearch {
         return request
     }
 
+    /// Never asks again by itself. A refusal is a decision by the service, whether or not Kvil
+    /// caused it.
     private func ask(_ service: AlbumArtError.Service, _ url: URL) async throws -> (data: Data, status: Int) {
+        let start = max(next[service] ?? .now, .now)
+        next[service] = start + pause
+        try await Task.sleep(until: start)
         do {
             return try await fetch(request(url))
         } catch let error as URLError {
             throw AlbumArtError(status: 0, service: service, network: error)
+        } catch var error as AlbumArtError {
+            error.service = service
+            throw error
         }
-    }
-
-    /// When MusicBrainz is busy, it refuses requests from everyone at random, so it is asked
-    /// several times. The pauses make this take about a minute before giving up.
-    private func askMusicBrainz(_ url: URL) async throws -> Data {
-        var failure = AlbumArtError(status: 0, service: .musicBrainz)
-        for attempt in 1...8 {
-            let start = max(next, .now)
-            next = start + pause
-            try await Task.sleep(until: start)
-            let answer = try await ask(.musicBrainz, url)
-            if answer.status == 200 { return answer.data }
-            failure.status = answer.status
-            guard failure.isBusy else { break }
-            next = .now + pause * (attempt * 2)
-        }
-        throw failure
     }
 
     /// Nothing is kept on disk, and certificates are checked as usual, unlike for a WiiM.
@@ -125,7 +127,9 @@ public actor AlbumArtSearch {
         let session = URLSession(configuration: configuration)
         return { request in
             let (data, response) = try await session.data(for: request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+            guard let response = response as? HTTPURLResponse else { return (data, 0) }
+            if let refusal = AlbumArtError(refusal: response) { throw refusal }
+            return (data, response.statusCode)
         }
     }
 
