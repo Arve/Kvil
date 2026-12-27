@@ -42,7 +42,7 @@
 - [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
 - [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012). Leaves out artists that are never recommended (REC-014).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
-- [x] **Never recommend an artist** (REC-014, D-083). Asked for by the user. Built (2026-12-27), before the test of Home. Waits for the user's check.
+- [x] **Never recommend an artist** (REC-014, D-083). Asked for by the user. Complete (2026-12-27), before the test of Home. Checked by the user: an exempt artist is gone from a page where the artist would have come first.
   - **Files:** `ArtistIdentity.swift`, `Similarity.swift`, `Library.swift`, `LibraryStore.swift` (schema 14), `LibraryModel.swift`, `ArtistViews.swift`, `AlbumGrid.swift`, `SimilarAlbumsView.swift`, and the translations.
   - **Tests:** `Scripts/test.sh`, 386 pass (3 new). No existing test was changed.
   - **Checked** on a copy of the user's library: with 69 artists exempt, none of their albums are left on 200 album pages, and the other suggestions are the same as before.
