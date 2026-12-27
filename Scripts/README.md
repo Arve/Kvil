@@ -1,7 +1,7 @@
 # Scripts
 
 ## build.sh
-`Scripts/build.sh debug|production` builds, bundles and signs `build/<configuration>/Kvil.app` using Command Line Tools.
+`Scripts/build.sh debug|production` builds, bundles and signs `build/debug/Kvil-debug.app` or `build/production/Kvil.app` using Command Line Tools.
 
 - Signing is ad-hoc by default. Set `KVIL_SIGN_IDENTITY` to use a certificate.
 - Production builds are optimised and use the hardened runtime.

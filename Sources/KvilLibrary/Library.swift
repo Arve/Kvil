@@ -60,6 +60,7 @@ public actor Library {
         store = try LibraryStore(path: databaseURL.path)
         covers = CoverStore(
             store: store, chosen: databaseURL.deletingLastPathComponent().appending(path: "Covers"),
+            found: databaseURL.deletingLastPathComponent().appending(path: "FoundArt"),
             cache: coverCacheURL ?? databaseURL.deletingLastPathComponent().appending(path: "CoverCache"))
         self.monitorsFolders = monitorsFolders
         self.measuresLoudness = measuresLoudness

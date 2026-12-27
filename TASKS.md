@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Next, suggested but not confirmed: album art (P13), which waits for H4. One hardware check is left for later.
+**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Album art is complete (P13, 2026-12-27). One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -16,8 +16,18 @@
 - [ ] P10 — Menu bar icon with what is playing. Discuss with the user first (TBD-018).
 - [ ] P11 — Widget for the sidebar (Notification Center) and the desktop. Discuss with the user first (TBD-019).
 - [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
-- [ ] P13 — Find missing album art through the Cover Art Archive, when the user asks for it: for one album from its menu, or for folders from the folder view, without getting in the way. Images in album folders count in any format. The interface says "album art", never "cover". **Blocked by H4.**
+- [x] P13 — Album art (META-023 to META-025, UI-021, UI-043, D-078): any image format in folders, and a search for missing album art that the user starts, for an album or for folders.
 - [x] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). In Bokmål and Nynorsk.
+
+### P13 — Album art
+- **Status:** complete (2026-12-27), checked by the user with the real services.
+- **Requirements:** META-007, META-008, META-010, META-023 to META-025, SEC-001, SEC-003, UI-021, UI-043.
+- **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `CoverStore.swift`, `LibraryStore.swift` (schema 8), and the menus, settings and translations.
+- **Tests:** `Scripts/test.sh`, 334 pass (25 new). No existing test was changed. The services are simulated, never contacted.
+- **Performance:** same as before on every page. Under 1 % while searching. Checking a library on a network drive takes about a minute the first time.
+- **The user's check so far (2026-12-27):** images are found and stored. The whole page moved up when the result was shown: the message took part in the page's size, and macOS asked for its height at almost no width. It is now an overlay, with a test that fails with the old layout. The shift itself could not be provoked. With the fix, the user saw everything stay in place.
+- **Also fixed:** the check in `Scripts/test.sh` that the picture for turning the record is bundled could not fail since P14.
+- **Decisions:** D-078.
 
 ### P14 — Translation
 - **Status:** complete (2026-12-27). The user's check: the translations work.
@@ -74,7 +84,7 @@ Added on 2026-12-26 at the user's request.
   - Still open: whether bug reports move to GitHub Issues.
 - [x] **H2 — Create the repository on GitHub.** Done (2026-12-27): https://github.com/Arve/Kvil
 - [x] **H3 — Contact for MusicBrainz.** Decided by the user (2026-12-27): the address of the GitHub repository, for now. A private repository cannot be seen by MusicBrainz, so the first real search for album art waits until it is public. Done: https://github.com/Arve/Kvil is public.
-- [ ] **H4 — Approve the plan for album art** (P13), including the addition to SEC-001 that a search started by the user may send artist and album title or an ID.
+- [x] **H4 — Approve the plan for album art** (P13). Approved by the user (2026-12-27), including the exception in SEC-001.
 - [ ] **H5 — Search the trademark registers** for "Kvil" and "Quill" in class 9 (software): Patentstyret (Norway), EUIPO (EU) and USPTO (US).
 - [x] **H6 — Read through both Norwegian translations.** Done (2026-12-27).
 
@@ -123,7 +133,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Files:** `Package.swift`, `Sources/`, `Resources/Info.plist`, `Scripts/build.sh`, `Scripts/test.sh`, `Tests/KvilUITests/`
 - **Tests:** `Scripts/test.sh` passes (2 unit tests; bundle checks for both configurations).
 - **Decisions:** D-033, D-034. No deviations.
-- **Manual checks:** run `Scripts/build.sh debug`, then `open build/debug/Kvil.app`.
+- **Manual checks:** run `Scripts/build.sh debug`, then `open build/debug/Kvil-debug.app`.
   1. A window titled Kvil opens with an empty state. Result (2026-12-23): pass.
   2. The green button enters native fullscreen, and Esc or the green button leaves it. Result (2026-12-23): pass.
   3. Closing the window leaves Kvil running in the Dock; clicking its Dock icon reopens a window. Result (2026-12-23): pass.
@@ -141,7 +151,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Files:** `Sources/KvilLibrary/`, `Sources/KvilUI/`, `Tests/KvilLibraryTests/`, `Tests/KvilUITests/`, `Tests/Fixtures/Audio/`
 - **Tests:** `Scripts/test.sh`. 100,000 synthetic database tracks are covered; an 8 TB library is not.
 - **Decisions:** D-035 to D-037.
-- **Manual checks:** run `Scripts/build.sh debug`, then `open build/debug/Kvil.app`.
+- **Manual checks:** run `Scripts/build.sh debug`, then `open build/debug/Kvil-debug.app`.
   1. Add a real music folder. Progress shows, the window stays responsive, and the counts look right. Result (2026-12-23): pass, 3,401 tracks on an SMB share.
   2. Suggested albums make sense, and Yes and No remove a suggestion for good. Result (2026-12-23): not testable; this library produced no suggestions, and albums cannot be inspected before P4. Automated since with synthetic folders (`LibraryJourneyTests`): pass.
   3. Quit during a scan and reopen. The scan continues. Result (2026-12-23): pass, but see the open issue below.

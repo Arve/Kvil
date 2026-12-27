@@ -11,6 +11,7 @@ struct AlbumView: View {
     @ViewState private var width: CGFloat = 0
     @ViewState private var isChoosingCover = false
     @ViewState private var hasChosenCover = false
+    @ViewState private var hasFoundArt = false
     @ViewState private var coverProblem = false
     @ViewState private var loudness: AlbumLoudness?
 
@@ -65,6 +66,7 @@ struct AlbumView: View {
             model.opened(await model.tracks(album))
             await model.refreshCover(album.id)
         }
+        .task(id: model.coverRevision[album.id]) { hasFoundArt = await model.hasFoundArt(album.id) }
         .fileImporter(isPresented: $isChoosingCover, allowedContentTypes: [.image]) { result in
             guard case .success(let url) = result else { return }
             Task { await setCover(url) }
@@ -108,7 +110,7 @@ struct AlbumView: View {
                 if isPlayingAlbum { LargeControls(player: player).padding(.top, 12) }
                 actions.padding(.top, 16)
                 if coverProblem {
-                    Label("That file could not be used as a cover.", systemImage: "exclamationmark.triangle")
+                    Label("That file could not be used as album art.", systemImage: "exclamationmark.triangle")
                         .font(.caption)
                 }
             }
@@ -138,8 +140,8 @@ struct AlbumView: View {
                     systemImage: album.isFavorite ? "star.fill" : "star"
                 ) { model.setFavorite(album, !album.isFavorite) }
                 .help(album.isFavorite ? "Remove from Favorites" : "Add to Favorites")
-                Menu("Cover", systemImage: "photo") { coverCommands }
-                    .menuIndicator(.hidden).help("Cover")
+                Menu("Album Art", systemImage: "photo") { coverCommands }
+                    .menuIndicator(.hidden).help("Album Art")
                 Menu("More", systemImage: "ellipsis") {
                     AlbumOrganisingCommands(album: album, session: session)
                 }
@@ -151,8 +153,14 @@ struct AlbumView: View {
     }
 
     @ViewBuilder private var coverCommands: some View {
-        Button("Choose Cover…") { isChoosingCover = true }
-        Button("Remove Chosen Cover") { Task { await setCover(nil) } }.disabled(!hasChosenCover)
+        Button("Choose Album Art…") { isChoosingCover = true }
+        Button("Remove Chosen Album Art") { Task { await setCover(nil) } }.disabled(!hasChosenCover)
+        if !album.isSingle {
+            Divider()
+            Button("Find Missing Album Art") { session.artFinder.find(album) }
+            Button("Remove Found Album Art") { Task { await model.removeFoundArt(album.id) } }
+                .disabled(!hasFoundArt)
+        }
     }
 
     private func setCover(_ image: URL?) async {

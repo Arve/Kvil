@@ -34,8 +34,8 @@ unit_tests() {
     swift test "${args[@]}" && "$root/Scripts/check-translations.py" "$texts"
 }
 
-check_bundle() { # configuration
-    local app="$root/build/$1/Kvil.app" failed=0
+check_bundle() { # configuration, filename
+    local app="$root/build/$1/$2.app" failed=0
     local binary="$app/Contents/MacOS/Kvil" plist="$app/Contents/Info.plist"
     local entitlements sandbox=off
 
@@ -51,9 +51,9 @@ check_bundle() { # configuration
     expect TECH-010 "$1 app icon is bundled at full size" 1024 \
         "$(sips -g pixelWidth "$icon" 2>/dev/null | awk '/pixelWidth/ {print $2}')"
     cmp -s "$root/Resources/turn-record.svg" "$app/Contents/Resources/turn-record.svg"
+    expect VIN-010 "$1 has the picture for turning the record" 0 $?
     expect UI-040 "$1 has the translations" "en nb nn" \
         "$(cd "$app/Contents/Resources" && echo *.lproj | sed 's/\.lproj//g')"
-    expect VIN-010 "$1 has the picture for turning the record" 0 $?
     expect TECH-007 "$1 bundle identifier" io.github.arve.kvil \
         "$(codesign -dv "$app" 2>&1 | sed -n 's/^Identifier=//p')"
     codesign --verify --strict "$app"
@@ -76,8 +76,8 @@ check_usage() {
 }
 
 unit_tests >"$logs/unit.log" 2>&1 & unit=$!
-check_bundle debug >"$logs/debug.log" 2>&1 & debug=$!
-check_bundle production >"$logs/production.log" 2>&1 & production=$!
+check_bundle debug Kvil-debug >"$logs/debug.log" 2>&1 & debug=$!
+check_bundle production Kvil >"$logs/production.log" 2>&1 & production=$!
 
 result=0
 check_usage || result=1

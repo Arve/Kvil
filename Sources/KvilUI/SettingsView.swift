@@ -38,6 +38,7 @@ public struct SettingsView: View {
                 Toggle("Show a vinyl record in the Full Window Player", isOn: $session.showsRecord)
             }
             if let language = AppLanguage.main { LanguageSettings(language: language) }
+            AlbumArtSettings(finder: session.artFinder)
             Section("Browsing") {
                 Toggle("Hide lossy music", isOn: $model.filter.hidesLossy)
                 Toggle("Hide singles", isOn: $model.filter.hidesSingles)

@@ -262,6 +262,42 @@ public final class LibraryModel {
         await library?.covers.hasChoice(album) ?? false
     }
 
+    func isMissingArt(_ album: Int64) async -> Bool {
+        await library?.covers.isMissing(album) ?? false
+    }
+
+    /// Leaves out singles, and albums where the user removed what was found (META-025).
+    func albumsWithoutArt(
+        in folders: Set<String>, progress: (_ done: Int, _ total: Int) -> Void
+    ) async -> [LibraryAlbum] {
+        guard let library else { return [] }
+        var missing: [LibraryAlbum] = []
+        let albums = await contents(folders).compactMap(\.album).filter { !$0.isSingle }
+        for (index, album) in albums.enumerated() {
+            if Task.isCancelled { break }
+            progress(index, albums.count)
+            if await library.covers.wasFoundRemoved(album.id) { continue }
+            if await library.covers.isMissing(album.id) { missing.append(album) }
+        }
+        return missing
+    }
+
+    /// Returns false if the data is not an image.
+    func keepFoundArt(_ image: Data, for album: Int64) async -> Bool {
+        guard await library?.covers.keepFound(image, for: album) == true else { return false }
+        coverChanged(album)
+        return true
+    }
+
+    func removeFoundArt(_ album: Int64) async {
+        await library?.covers.removeFound(album)
+        coverChanged(album)
+    }
+
+    func hasFoundArt(_ album: Int64) async -> Bool {
+        await library?.covers.hasFound(album) ?? false
+    }
+
     private func coverChanged(_ album: Int64) {
         for size in [CoverStore.Size.grid, .large] {
             images.removeObject(forKey: "\(album)-\(size.rawValue)" as NSString)
