@@ -92,6 +92,10 @@ struct QueueRestoringTests {
         let session = launch()
         #expect(await eventually { !session.player.queue.entries.isEmpty })
         #expect(titles(session) == ["One", "Three"])
+        #expect(session.queueNotice.titles == ["Two"])
+        #expect(session.queueNotice.text == "“Two” is no longer in the library and was removed from the queue.")
+        session.queueNotice.dismiss()
+        #expect(session.queueNotice.text == nil && session.queueNotice.titles == ["Two"])
         #expect(session.player.queue.currentTrack?.title == "Track 3")
     }
 
@@ -109,6 +113,61 @@ struct QueueRestoringTests {
         rig.model.filter.hidesSingles = true
         let session = launch()
         #expect(await eventually { titles(session) == ["One", "Two", "Three"] })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(titles(session).count == 3 && session.queueNotice.titles.isEmpty)
+    }
+
+    @Test("QUE-003: files that went away while Kvil was closed are noticed after it opens")
+    func goneWhileClosed() async throws {
+        defer { cleanUp() }
+        try await listen()
+        try FileManager.default.removeItem(at: rig.folder.appending(path: "music/Two"))
+        let session = launch()
+        #expect(await eventually { session.queueNotice.titles == ["Two"] })
+        #expect(titles(session) == ["One", "Three"])
+    }
+
+    @Test("QUE-003: queued albums that are gone leave at once, and the playing one when it stops")
+    func goneWhilePlaying() async throws {
+        defer { cleanUp() }
+        try await scan(["One", "Two", "Three"])
+        rig.output.hold(at: 2_000)
+        let session = launch()
+        await session.play(try album("One"))
+        await session.addToQueue(try album("Two"))
+        await session.addToQueue(try album("Three"))
+        func delete(_ title: String) throws {
+            try FileManager.default.removeItem(at: rig.folder.appending(path: "music/\(title)"))
+            rig.model.rescan()
+        }
+        try delete("Two")
+        #expect(await eventually { titles(session) == ["One", "Three"] })
+        #expect(session.player.state == .playing && session.queueNotice.titles == ["Two"])
+
+        // Together with the playing one: neither is taken out while the music goes on.
+        try FileManager.default.removeItem(at: rig.folder.appending(path: "music/Three"))
+        try delete("One")
+        #expect(await eventually { rig.model.albums.isEmpty && rig.model.snapshot.scan == nil })
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(session.player.state == .playing && titles(session) == ["One", "Three"])
+        rig.output.hold(at: .max)
+        #expect(await eventually { titles(session).isEmpty })
+        #expect(session.player.state == .stopped && session.queueNotice.titles == ["Two", "One", "Three"])
+    }
+
+    @Test("QUE-003: albums of a music folder that the user removes leave the queue")
+    func removedFolder() async throws {
+        defer { cleanUp() }
+        try await listen()
+        let session = launch()
+        #expect(await eventually { titles(session).count == 3 })
+        rig.model.removeFolder(try #require(rig.model.snapshot.roots.first))
+        #expect(await eventually { titles(session).isEmpty })
+        #expect(session.queueNotice.titles == ["One", "Two", "Three"])
+        #expect(
+            session.queueNotice.text
+                == "No longer in the library, and removed from the queue: One, Two, Three.")
+        #expect(!session.player.canPlay)
     }
 
     @Test("QUE-003: what the user plays before the queue is back is kept instead")

@@ -35,6 +35,7 @@ public final class AppSession {
     /// Nil in tests that do not need it.
     let sharing: SharingModel?
     let artFinder: AlbumArtFinder
+    let queueNotice = QueueNotice()
 
     @ObservationIgnored private let media: any MediaCenter
     @ObservationIgnored private let sleep: SleepGuard
@@ -155,7 +156,7 @@ public final class AppSession {
     /// Puts the queue back when the library is there, and then saves it at every change, so that it
     /// also survives a crash (QUE-003).
     private func followQueue() {
-        guard let defaults else { return }
+        guard let defaults else { return removeGoneAlbums() }
         let loaded = Observations { [model] in model.isLoaded }
         Task { [weak self] in
             for await isLoaded in loaded where isLoaded { break }
@@ -165,6 +166,7 @@ public final class AppSession {
                 await self?.restore(saved)
             }
             guard let player = self?.player else { return }
+            self?.removeGoneAlbums()
             for await queue in Observations({ SavedQueue(player.queue) }) {
                 defaults.set(try? JSONEncoder().encode(queue), forKey: Key.queue)
             }
@@ -174,12 +176,60 @@ public final class AppSession {
     private func restore(_ saved: SavedQueue) async {
         var current: PlayableAlbum?
         if let album = saved.current { current = await playable(album, from: saved.track) }
-        var upcoming: [PlayableAlbum] = []
+        var (upcoming, missing): ([PlayableAlbum], [String]) = ([], [])
         for album in saved.upcoming {
-            if let album = await playable(album) { upcoming.append(album) }
+            if let found = await playable(album) { upcoming.append(found) } else { missing.append(album.title) }
         }
+        var gone: [String] = []
+        if let album = saved.current, current == nil { gone.append(album.title) }
+        gone += missing
+        queueNotice.add(gone)
         let index = saved.index(in: current?.tracks.map(\.id) ?? [])
         player.restore(current: current, at: index, upcoming: upcoming)
+        // The files may have gone while Kvil was closed.
+        model.check(player.queue.entries.flatMap(\.album.tracks))
+    }
+
+    private struct QueueState: Equatable, Sendable {
+        var revision: Int
+        var entries: [Int]
+        var isStopped: Bool
+        var isScanning: Bool
+    }
+
+    /// Albums leave the queue when none of their files is in the library any more (QUE-003). While
+    /// a scan runs, files that were moved can seem to be gone.
+    private func removeGoneAlbums() {
+        let states = Observations { [model, player] in
+            QueueState(
+                revision: model.revision, entries: player.queue.entries.map(\.id),
+                isStopped: player.state == .stopped, isScanning: model.snapshot.scan != nil)
+        }
+        Task { [weak self] in
+            var (wasStopped, last) = (true, nil as QueueState?)
+            for await state in states {
+                guard let self else { return }
+                // The library also has news about each track that is analysed.
+                if state == last { continue }
+                last = state
+                // It may have stopped because the files are gone.
+                if state.isStopped, !wasStopped, let current = player.queue.current {
+                    model.check(current.album.tracks)
+                }
+                wasStopped = state.isStopped
+                guard !state.isScanning, !state.entries.isEmpty else { continue }
+                let entries = player.queue.entries
+                guard let found = await model.albums(ofTracks: entries.flatMap { $0.album.tracks.map(\.id) })
+                else { continue }
+                let gone = entries.filter { entry in !entry.album.tracks.contains { found[$0.id] != nil } }
+                // A new list makes the output open the playing file again. If that is gone too, it
+                // would cut off the music, so all of them wait until it stops.
+                if player.state != .stopped, gone.contains(where: { $0.id == player.queue.current?.id }) {
+                    continue
+                }
+                queueNotice.add(player.remove(Set(gone.map(\.id))).map(\.title))
+            }
+        }
     }
 
     /// The album as the library knows it now. Nil if all of its tracks are gone.

@@ -125,6 +125,8 @@
 "Next Track" = "Neste spor";
 "Next: %@" = "Neste: %@";
 "Next: %lld" = "Neste: %lld";
+"No longer in the library" = "Ikke lenger i biblioteket";
+"No longer in the library, and removed from the queue: %@." = "Ikke lenger i biblioteket, og fjernet fra køen: %@.";
 "No" = "Nei";
 "No Output" = "Ingen lydutgang";
 "No WiiM has been found on this network yet." = "Ingen WiiM er funnet på dette nettverket ennå.";
@@ -174,6 +176,7 @@
 "Remove Found Album Art" = "Fjern funnet omslagsbilde";
 "Remove Rating" = "Fjern vurderingen";
 "Remove from Favorites" = "Fjern fra Favoritter";
+"Removed from the queue" = "Fjernet fra køen";
 "Rescan" = "Skann på nytt";
 "Results could not be saved beside the music" = "Resultatene kunne ikke lagres ved siden av musikken";
 "Resume" = "Fortsett";
@@ -265,6 +268,7 @@
 "and %@ more" = "og %@ til";
 "macOS does not let Kvil look for devices on your network." = "macOS lar ikke Kvil lete etter enheter på nettverket ditt.";
 "“%@” could not be played and was skipped." = "«%@» kunne ikke spilles og ble hoppet over.";
+"“%@” is no longer in the library and was removed from the queue." = "«%@» er ikke lenger i biblioteket og ble fjernet fra køen.";
 "“%@” is trying to connect" = "«%@» prøver å koble seg til";
 "−14 LUFS (Spotify and YouTube)" = "−14 LUFS (Spotify og YouTube)";
 "−16 LUFS (similar to Apple Music)" = "−16 LUFS (omtrent som Apple Music)";

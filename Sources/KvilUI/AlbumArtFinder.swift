@@ -199,8 +199,30 @@ final class AlbumArtFinder {
 extension View {
     /// An overlay, because it must not take part in the size of the page. As a safe area it once
     /// pushed all of the content out of the window: macOS asked for its height at almost no width.
-    func albumArtStatus(_ finder: AlbumArtFinder) -> some View {
-        overlay(alignment: .bottom) { AlbumArtStatus(finder: finder) }
+    func albumArtStatus(_ finder: AlbumArtFinder, _ queue: QueueNotice? = nil) -> some View {
+        overlay(alignment: .bottom) {
+            VStack(spacing: 0) {
+                if let queue, let text = queue.text {
+                    StatusRow(text: text) {
+                        Button("Close", systemImage: "xmark.circle.fill") { queue.dismiss() }.help("Close")
+                    }
+                }
+                AlbumArtStatus(finder: finder)
+            }
+        }
+    }
+}
+
+private struct StatusRow<Action: View>: View {
+    let text: String
+    @ViewBuilder let button: Action
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+            button.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+        }
+        .padding(12)
     }
 }
 
@@ -218,7 +240,7 @@ private struct AlbumArtStatus: View {
                 String(localized: "Searching for album art: \((done + 1).formatted()) of \(total.formatted())"),
                 done, total)
         case .finished(let text):
-            row(text) {
+            StatusRow(text: text) {
                 Button("Close", systemImage: "xmark.circle.fill") { finder.dismiss() }.help("Close")
             }
         }
@@ -226,20 +248,12 @@ private struct AlbumArtStatus: View {
 
     private func working(_ text: String, _ done: Int, _ total: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            row(text) {
+            StatusRow(text: text) {
                 Button("Stop", systemImage: "stop.circle.fill") { finder.stop() }.help("Stop")
             }
             ProgressView(value: Double(done), total: Double(max(1, total)))
                 .controlSize(.small).padding([.horizontal, .bottom], 12)
         }
-    }
-
-    private func row(_ text: String, @ViewBuilder button: () -> some View) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(text).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-            button().labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
-        }
-        .padding(12)
     }
 }
 

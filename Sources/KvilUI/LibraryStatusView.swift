@@ -4,6 +4,7 @@ import SwiftUI
 /// Folders, scan progress, suggested groupings and problems.
 struct LibraryStatusView: View {
     let model: LibraryModel
+    let removedFromQueue: [String]
     let addFolders: () -> Void
 
     private var snapshot: LibrarySnapshot { model.snapshot }
@@ -20,6 +21,16 @@ struct LibraryStatusView: View {
             Section("Folders") {
                 ForEach(snapshot.roots) { root in
                     FolderRow(root: root) { model.removeFolder(root) }
+                }
+            }
+            if !removedFromQueue.isEmpty {
+                Section("Removed from the queue") {
+                    ForEach(removedFromQueue.indices, id: \.self) { index in
+                        VStack(alignment: .leading) {
+                            Text(removedFromQueue[index])
+                            Text("No longer in the library").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
             Section("Suggested albums") {
