@@ -32,10 +32,10 @@ struct NowPlayingView: View {
             HStack {
                 if player.queue.current != nil {
                     Button(
-                        session.showsRecord ? "Show Cover" : "Show Record",
+                        session.showsRecord ? "Show Album Art" : "Show Record",
                         systemImage: session.showsRecord ? "photo" : "opticaldisc"
                     ) { session.showsRecord.toggle() }
-                    .help(session.showsRecord ? "Show the cover" : "Show the vinyl record")
+                    .help(session.showsRecord ? "Show the album art" : "Show the vinyl record")
                 }
                 Button("Close Full Window Player", systemImage: "chevron.down") {
                     session.browser.isNowPlaying = false

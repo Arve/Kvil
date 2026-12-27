@@ -1,0 +1,158 @@
+import Foundation
+import Testing
+import os
+
+@testable import KvilNetwork
+
+/// Stands in for both services. Nothing here reaches the internet (TEST-001).
+private final class FakeService: Sendable {
+    private let state: OSAllocatedUnfairLock<(requests: [URLRequest], answers: [String: [(Data, Int)]])>
+
+    /// Answers by a part of the address. The last one repeats, and anything else is not found.
+    init(_ answers: [String: [(Data, Int)]]) { state = .init(initialState: ([], answers)) }
+
+    var requests: [URLRequest] { state.withLock { $0.requests } }
+    var paths: [String] { requests.map { $0.url!.host()! + $0.url!.path() } }
+
+    func search() -> AlbumArtSearch {
+        AlbumArtSearch(version: "1.2", pause: .milliseconds(20)) { [state] request in
+            state.withLock {
+                $0.requests.append(request)
+                guard let key = $0.answers.keys.first(where: { request.url!.absoluteString.contains($0) }),
+                    let answer = $0.answers[key]!.first
+                else { return (Data(), 404) }
+                if $0.answers[key]!.count > 1 { $0.answers[key]!.removeFirst() }
+                return answer
+            }
+        }
+    }
+}
+
+private func release(
+    _ id: String, _ title: String = "Rites", artist: String = "Jan Garbarek", group: String = "g",
+    type: String = "Album", tracks: Int = 3, status: String = "Official"
+) -> [String: Any] {
+    [
+        "id": id, "title": title, "status": status, "track-count": tracks, "score": 100,
+        "artist-credit": [["name": artist, "artist": ["id": "x", "name": artist]]],
+        "release-group": ["id": group, "primary-type": type],
+    ]
+}
+
+private func json(_ releases: [[String: Any]]) -> Data {
+    try! JSONSerialization.data(withJSONObject: ["count": releases.count, "releases": releases])
+}
+
+private let query = AlbumArtQuery(artist: "Jan Garbarek", title: "Rites", trackCount: 3)
+private let picture = Data([1, 2, 3])
+
+private func places(_ releases: [[String: Any]], _ query: AlbumArtQuery = query) throws -> [String] {
+    AlbumArtSearch.places(
+        in: try JSONDecoder().decode(AlbumArtSearch.Answer.self, from: json(releases)).releases,
+        for: query)
+}
+
+@Suite("Album art search")
+struct AlbumArtSearchTests {
+    @Test("META-024, SEC-001: only the artist and title are sent, and Kvil says who it is")
+    func request() async throws {
+        let service = FakeService(["musicbrainz": [(json([release("a")]), 200)], "release/a/": [(picture, 200)]])
+        #expect(try await service.search().find(query) == .found(picture))
+        #expect(service.paths == ["musicbrainz.org/ws/2/release", "coverartarchive.org/release/a/front-1200"])
+        let items = URLComponents(url: service.requests[0].url!, resolvingAgainstBaseURL: false)?.queryItems
+        #expect(items?.map(\.name) == ["query", "fmt", "limit"])
+        #expect(items?.first?.value == #"release:"Rites" AND artist:"Jan Garbarek""#)
+        for request in service.requests {
+            #expect(request.url?.scheme == "https")
+            #expect(request.allHTTPHeaderFields == [
+                "User-Agent": "Kvil/1.2 ( https://github.com/Arve/Kvil )", "Accept-Language": "en",
+            ])
+            #expect(!request.httpShouldHandleCookies)
+            #expect(request.httpBody == nil)
+        }
+    }
+
+    @Test("META-024: signs in names do not change the question")
+    func escaping() throws {
+        let url = try #require(AlbumArtSearch.searchURL(
+            AlbumArtQuery(artist: "A&B + C", title: #"The "One" \ 50%"#, trackCount: 1)))
+        #expect(!url.absoluteString.contains("+"))
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        #expect(items?.count == 3)
+        #expect(items?.first?.value == #"release:"The \"One\" \\ 50%" AND artist:"A&B + C""#)
+    }
+
+    @Test("META-025: case, punctuation and spaces do not matter, but words do")
+    func names() throws {
+        #expect(try places([release("a", "RITES!", artist: "Jan  garbarek")]) == ["release/a", "release-group/g"])
+        #expect(try places([release("a", "Rites II")]).isEmpty)
+        #expect(try places([release("a", artist: "Jan Garbarek Group")]).isEmpty)
+        #expect(AlbumArtSearch.plain("Don’t Stop") == AlbumArtSearch.plain("Don't  stop."))
+        #expect(AlbumArtSearch.plain("( )") != AlbumArtSearch.plain("?"))
+        #expect(AlbumArtSearch.plain("Blå") != AlbumArtSearch.plain("Bla"))
+    }
+
+    @Test("META-025: two albums of the same name are not a clear match, but a single does not count")
+    func ambiguity() throws {
+        #expect(try places([release("a"), release("b", group: "other")]).isEmpty)
+        #expect(try places([release("a"), release("b", group: "other", type: "Single")])
+            == ["release/a", "release-group/g"])
+        #expect(try places([release("a", type: "Single")]).isEmpty)
+    }
+
+    @Test("META-025: an edition has to have as many tracks, and official ones go first")
+    func editions() throws {
+        #expect(try places([release("a", tracks: 4)]).isEmpty)
+        #expect(
+            try places([
+                release("a", tracks: 4), release("b", status: "Bootleg"), release("c"),
+            ]) == ["release/c", "release/b", "release-group/g"])
+    }
+
+    @Test("META-025: artists together are compared as written")
+    func artistsTogether() throws {
+        var both = release("a")
+        both["artist-credit"] = [["name": "Jan", "joinphrase": " & "], ["name": "Bobo"]]
+        #expect(try places([both], AlbumArtQuery(artist: "Jan & Bobo", title: "Rites", trackCount: 3)).count == 2)
+        #expect(try places([both], AlbumArtQuery(artist: "Jan", title: "Rites", trackCount: 3)).isEmpty)
+    }
+
+    @Test("META-024: an edition without an image gives way to the next")
+    func withoutImage() async throws {
+        let service = FakeService([
+            "musicbrainz": [(json([release("a"), release("b")]), 200)], "release-group/g": [(picture, 200)],
+        ])
+        #expect(try await service.search().find(query) == .found(picture))
+        #expect(service.paths.count == 4)
+        let none = FakeService(["musicbrainz": [(json([release("a")]), 200)]])
+        #expect(try await none.search().find(query) == .nothing)
+        let unclear = FakeService(["musicbrainz": [(json([]), 200)]])
+        #expect(try await unclear.search().find(query) == .nothing)
+        #expect(unclear.requests.count == 1)
+    }
+
+    @Test("META-024: it waits between questions, and longer when asked to slow down")
+    func pace() async throws {
+        let service = FakeService(["musicbrainz": [(Data(), 503), (Data(), 503), (json([]), 200)]])
+        let search = service.search()
+        let start = ContinuousClock.now
+        #expect(try await search.find(query) == .nothing)
+        #expect(ContinuousClock.now - start >= .milliseconds(120))  // 2 and 4 pauses
+        #expect(service.requests.count == 3)
+        let second = ContinuousClock.now
+        for _ in 0..<3 { _ = try await search.find(query) }
+        #expect(ContinuousClock.now - second >= .milliseconds(40))
+    }
+
+    @Test("META-024: a service that fails is not the same as no match")
+    func failure() async throws {
+        await #expect(throws: AlbumArtError(status: 500)) {
+            try await FakeService(["musicbrainz": [(Data(), 500)]]).search().find(query)
+        }
+        await #expect(throws: AlbumArtError(status: 502)) {
+            try await FakeService([
+                "musicbrainz": [(json([release("a")]), 200)], "release/a/": [(Data(), 502)],
+            ]).search().find(query)
+        }
+    }
+}

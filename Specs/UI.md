@@ -13,3 +13,5 @@ Key invariants:
 - Now Playing follows `Mockups/p4a-now-playing.png` (UI-026, UI-027). The vinyl record takes the place of the cover, unless the user prefers the cover (VIN-013, UI-010).
 - Music Folders shows a folder tree with an Overview for scanning, suggestions and unreadable files. A folder without tracks of its own shows the albums below it.
 - Pages reload on `LibraryModel.revision`, not on the snapshot, because a correction can leave all counts the same.
+- Find Missing Album Art is in the menus of albums and folders (META-024). Progress and the result are at the bottom of the sidebar, where they cover nothing. One album is looked up at a time, and the search gives up after three failures in a row.
+- A match is clear (META-025) when the artist and title are the same, apart from case, punctuation and spaces, everything that matches is one album at MusicBrainz, and an edition of it has as many tracks. Singles do not count, on either side (`AlbumArtSearch.places`).

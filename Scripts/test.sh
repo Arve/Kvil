@@ -51,9 +51,9 @@ check_bundle() { # configuration
     expect TECH-010 "$1 app icon is bundled at full size" 1024 \
         "$(sips -g pixelWidth "$icon" 2>/dev/null | awk '/pixelWidth/ {print $2}')"
     cmp -s "$root/Resources/turn-record.svg" "$app/Contents/Resources/turn-record.svg"
+    expect VIN-010 "$1 has the picture for turning the record" 0 $?
     expect UI-040 "$1 has the translations" "en nb nn" \
         "$(cd "$app/Contents/Resources" && echo *.lproj | sed 's/\.lproj//g')"
-    expect VIN-010 "$1 has the picture for turning the record" 0 $?
     expect TECH-007 "$1 bundle identifier" io.github.arve.kvil \
         "$(codesign -dv "$app" 2>&1 | sed -n 's/^Identifier=//p')"
     codesign --verify --strict "$app"

@@ -1,0 +1,211 @@
+import AppKit
+import KvilLibrary
+import KvilNetwork
+import Observation
+import SwiftUI
+
+/// Searches online for missing album art, when the user asks for it (META-008, META-024). Works
+/// through the albums one by one in the background.
+@MainActor
+@Observable
+final class AlbumArtFinder {
+    typealias Search = @Sendable (AlbumArtQuery) async throws -> AlbumArtResult
+
+    enum State: Equatable {
+        case idle
+        /// Looking for albums without album art. Takes a while on a network drive.
+        case checking(done: Int, total: Int)
+        case searching(done: Int, total: Int)
+        case finished(String)
+    }
+
+    private(set) var state = State.idle
+    /// SEC-003. Asked for once, and can be withdrawn in Settings.
+    var isAllowed: Bool {
+        didSet {
+            defaults?.set(isAllowed, forKey: Self.key)
+            if !isAllowed { stop() }
+        }
+    }
+
+    private static let key = "searchesForAlbumArt"
+    @ObservationIgnored weak var window: NSWindow?
+    /// Replaced in tests.
+    @ObservationIgnored lazy var ask: @MainActor () async -> Bool = { [weak self] in
+        guard let window = self?.window else { return false }
+        return await Self.question().beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+    private let model: LibraryModel
+    private let search: Search?
+    private let defaults: UserDefaults?
+    /// Lists of albums, given when their turn comes.
+    @ObservationIgnored private var requests: [() async -> [LibraryAlbum]] = []
+    @ObservationIgnored private var worker: Task<Void, Never>?
+    @ObservationIgnored private var isAsking = false
+
+    init(model: LibraryModel, search: Search?, defaults: UserDefaults?) {
+        self.model = model
+        self.search = search
+        self.defaults = defaults
+        isAllowed = defaults?.bool(forKey: Self.key) ?? false
+    }
+
+    /// Also if the user once removed what was found, because this album was asked for by itself.
+    func find(_ album: LibraryAlbum) {
+        request { [model] in await model.isMissingArt(album.id) ? [album] : [] }
+    }
+
+    func find(in folders: Set<String>) {
+        request { [weak self, model] in
+            await model.albumsWithoutArt(in: folders) { self?.state = .checking(done: $0, total: $1) }
+        }
+    }
+
+    func stop() {
+        requests = []
+        worker?.cancel()
+    }
+
+    /// Takes the result away.
+    func dismiss() { if case .finished = state { state = .idle } }
+
+    private func request(_ albums: @escaping () async -> [LibraryAlbum]) {
+        guard search != nil else { return }
+        guard isAllowed else {
+            guard !isAsking else { return }
+            isAsking = true
+            Task {
+                let isAllowed = await ask()
+                isAsking = false
+                guard isAllowed else { return }
+                self.isAllowed = true
+                request(albums)
+            }
+            return
+        }
+        requests.append(albums)
+        startIfNeeded()
+    }
+
+    private func startIfNeeded() {
+        if worker == nil, !requests.isEmpty { worker = Task { await run() } }
+    }
+
+    private func run() async {
+        guard let search else { return }
+        var albums: [LibraryAlbum] = []
+        var (done, found, failures, inRow) = (0, 0, 0, 0)
+        while !Task.isCancelled, inRow < 3 {
+            while !requests.isEmpty, !Task.isCancelled {
+                state = .checking(done: 0, total: 0)
+                for album in await requests.removeFirst()()
+                where !albums[done...].contains(where: { $0.id == album.id }) { albums.append(album) }
+            }
+            guard done < albums.count, !Task.isCancelled else { break }
+            state = .searching(done: done, total: albums.count)
+            let album = albums[done]
+            do {
+                if let query = Self.query(album), case .found(let image) = try await search(query),
+                    await model.keepFoundArt(image, for: album.id)
+                { found += 1 }
+                inRow = 0
+            } catch {
+                if Task.isCancelled { break }
+                failures += 1
+                inRow += 1
+            }
+            done += 1
+        }
+        let wasStopped = Task.isCancelled
+        if wasStopped, albums.isEmpty {
+            state = .idle
+        } else {
+            state = .finished(Self.summary(found: found, of: albums.count, hasFailed: failures > 0))
+        }
+        if !wasStopped { requests = [] }  // Out of reach, so the rest would fail too.
+        worker = nil
+        startIfNeeded()  // Something may have been asked for right after stopping.
+    }
+
+    /// Nil for what cannot be recognised with certainty: singles, and albums without a name.
+    static func query(_ album: LibraryAlbum) -> AlbumArtQuery? {
+        guard !album.isSingle, let title = album.title,
+            let artist = album.artist ?? (album.isCompilation ? "Various Artists" : nil)
+        else { return nil }
+        return AlbumArtQuery(artist: artist, title: title, trackCount: album.trackCount)
+    }
+
+    static func summary(found: Int, of total: Int, hasFailed: Bool) -> String {
+        guard total > 0 else { return String(localized: "No album art is missing.") }
+        let albums = LibraryText.count(total, "album", "albums")
+        let text = String(localized: "Found album art for \(found.formatted()) of \(albums).")
+        return hasFailed
+            ? text + " " + String(localized: "The services could not be reached for some of them. Try again later.")
+            : text
+    }
+
+    static var explanation: String {
+        String(localized: "Kvil sends the artist and title of albums without album art to MusicBrainz, and fetches images from the Cover Art Archive, which is hosted by the Internet Archive. They also see your IP address, and that you use Kvil. Nothing else about you or your library is sent. Kvil only searches when you ask it to.")
+    }
+
+    static func question() -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Search online for missing album art?")
+        alert.informativeText = explanation
+        alert.addButton(withTitle: String(localized: "Allow"))
+        alert.addButton(withTitle: String(localized: "Don’t Allow")).keyEquivalent = "\u{1b}"
+        return alert
+    }
+}
+
+/// Progress and result, at the bottom of the sidebar, where they cover nothing.
+struct AlbumArtStatus: View {
+    let finder: AlbumArtFinder
+
+    var body: some View {
+        switch finder.state {
+        case .idle: EmptyView()
+        case .checking(let done, let total):
+            working(String(localized: "Checking for missing album art"), done, total)
+        case .searching(let done, let total):
+            working(
+                String(localized: "Searching for album art: \((done + 1).formatted()) of \(total.formatted())"),
+                done, total)
+        case .finished(let text):
+            row(text) {
+                Button("Close", systemImage: "xmark.circle.fill") { finder.dismiss() }.help("Close")
+            }
+        }
+    }
+
+    private func working(_ text: String, _ done: Int, _ total: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            row(text) {
+                Button("Stop", systemImage: "stop.circle.fill") { finder.stop() }.help("Stop")
+            }
+            ProgressView(value: Double(done), total: Double(max(1, total)))
+                .controlSize(.small).padding([.horizontal, .bottom], 12)
+        }
+    }
+
+    private func row(_ text: String, @ViewBuilder button: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            button().labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+        }
+        .padding(12)
+    }
+}
+
+/// SEC-003
+struct AlbumArtSettings: View {
+    @Bindable var finder: AlbumArtFinder
+
+    var body: some View {
+        Section("Album Art") {
+            Toggle("Allow searching online for missing album art", isOn: $finder.isAllowed)
+            Text(AlbumArtFinder.explanation).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}

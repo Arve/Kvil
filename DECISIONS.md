@@ -406,5 +406,5 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-27). The plan was approved by the user.
 - **Decision:** Missing album art is looked up at MusicBrainz, which knows the albums, and fetched from the Cover Art Archive, which has the images. Only the user starts a search, after consenting once. An unclear match is left alone. In Norwegian the interface says "omslagsbilde" and "omslagsbilete", chosen by the user.
 - **Rationale:** Both services are open and need no account. Apple's service was ruled out by the user. A wrong image is worse than none.
-- **Consequences:** SEC-001 has one exception. Both services see the user's IP address, which the question about consent has to say. MusicBrainz allows one request a second, so many albums take time.
+- **Consequences:** SEC-001 has one exception. Both services, and the Internet Archive, which hosts the images, see the user's IP address. The question about consent says so. MusicBrainz allows one request a second, so many albums take time.
 - **Requirements:** META-007, META-008, META-010, META-023 to META-025, SEC-001, SEC-003, UI-021, UI-043

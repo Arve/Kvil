@@ -26,7 +26,7 @@ let package = Package(
         .testTarget(name: "KvilVinylTests", dependencies: ["KvilVinyl"]),
         .testTarget(
             name: "KvilIntegrationTests",
-            dependencies: ["KvilLibrary", "KvilPlayback", "KvilUI"]),
+            dependencies: ["KvilLibrary", "KvilNetwork", "KvilPlayback", "KvilUI"]),
         .testTarget(
             name: "KvilUITests",
             dependencies: ["KvilNetwork", "KvilPlayback", "KvilUI", "KvilVinyl"]),

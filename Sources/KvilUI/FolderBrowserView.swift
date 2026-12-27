@@ -137,6 +137,8 @@ private struct FolderCommands: View {
     var body: some View {
         GroupingCommands(folders: folders, session: session)
         Divider()
+        Button("Find Missing Album Art") { session.findAlbumArt(in: folders) }
+        Divider()
         Button("Show in Finder") { session.showInFinder(folders.sorted()) }
             .disabled(!folders.allSatisfy(session.model.isAvailable))
     }

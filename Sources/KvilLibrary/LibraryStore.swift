@@ -174,6 +174,12 @@ actor LibraryStore {
         DELETE FROM artist_spellings WHERE NOT by_user;
         INSERT OR IGNORE INTO artist_spellings (spelling, artist_id) SELECT name, id FROM artists;
         """,
+        // Album art found online (META-025). Without a file, the user has removed it.
+        """
+        CREATE TABLE found_art (
+            album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE, file TEXT
+        );
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -522,7 +528,7 @@ actor LibraryStore {
             for id in Set(albums.keys).union(claimed).subtracting(used) {
                 // A merged album keeps the favorite and the chosen cover of its parts.
                 if let new = successor[id], new != id {
-                    for table in ["favorites", "chosen_covers"] {
+                    for table in ["favorites", "chosen_covers", "found_art"] {
                         try db.run("UPDATE OR IGNORE \(table) SET album_id = ? WHERE album_id = ?", new, id)
                     }
                     try db.run(
@@ -857,6 +863,19 @@ actor LibraryStore {
         } else {
             try db.run("DELETE FROM chosen_covers WHERE album_id = ?", album)
         }
+        return old
+    }
+
+    /// Nil if nothing was found. The inner value is nil if the user removed what was found.
+    func foundArt(_ album: Int64) throws -> String?? {
+        try db.query("SELECT file FROM found_art WHERE album_id = ?", album) { $0.optionalString(0) }
+            .first
+    }
+
+    /// Returns the replaced file, if any.
+    func setFoundArt(_ album: Int64, _ file: String?) throws -> String? {
+        let old = try foundArt(album) ?? nil
+        try db.run("INSERT OR REPLACE INTO found_art VALUES (?, ?)", album, file)
         return old
     }
 

@@ -1,0 +1,180 @@
+import Foundation
+
+/// What is sent about an album (SEC-001). The number of tracks stays here, to compare with.
+public struct AlbumArtQuery: Equatable, Sendable {
+    public var artist: String
+    public var title: String
+    public var trackCount: Int
+
+    public init(artist: String, title: String, trackCount: Int) {
+        self.artist = artist
+        self.title = title
+        self.trackCount = trackCount
+    }
+}
+
+public enum AlbumArtResult: Equatable, Sendable {
+    /// The image as it was received, so not checked.
+    case found(Data)
+    /// No match, more than one, or a match without an image.
+    case nothing
+}
+
+public struct AlbumArtError: Error, Equatable {
+    public var status: Int
+}
+
+/// Finds an album at MusicBrainz and its front image at the Cover Art Archive (D-078). Only used
+/// when the user asks for it (META-008).
+public actor AlbumArtSearch {
+    public typealias Fetch = @Sendable (URLRequest) async throws -> (data: Data, status: Int)
+
+    private let fetch: Fetch
+    private let agent: String
+    /// MusicBrainz allows one request a second.
+    private let pause: Duration
+    private var next = ContinuousClock.now
+    private static let largest = 20_000_000
+
+    public init(
+        version: String, pause: Duration = .milliseconds(1100),
+        fetch: @escaping Fetch = AlbumArtSearch.overInternet()
+    ) {
+        agent = "Kvil/\(version) ( https://github.com/Arve/Kvil )"
+        self.pause = pause
+        self.fetch = fetch
+    }
+
+    public func find(_ query: AlbumArtQuery) async throws -> AlbumArtResult {
+        guard let url = Self.searchURL(query) else { return .nothing }
+        let answer = try JSONDecoder().decode(Answer.self, from: try await askMusicBrainz(url))
+        for place in Self.places(in: answer.releases, for: query) {
+            try Task.checkCancellation()
+            let url = URL(string: "https://coverartarchive.org/\(place)/front-1200")!
+            let (data, status) = try await fetch(request(url))
+            if status == 404 { continue }
+            guard status == 200 else { throw AlbumArtError(status: status) }
+            if !data.isEmpty, data.count <= Self.largest { return .found(data) }
+        }
+        return .nothing
+    }
+
+    // MARK: - Requests
+
+    /// Leaves out what macOS would add by itself: the user's languages and cookies.
+    private func request(_ url: URL) -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: 30)
+        request.setValue(agent, forHTTPHeaderField: "User-Agent")
+        request.setValue("en", forHTTPHeaderField: "Accept-Language")
+        request.httpShouldHandleCookies = false
+        return request
+    }
+
+    private func askMusicBrainz(_ url: URL) async throws -> Data {
+        var status = 0
+        for attempt in 1...4 {
+            let start = max(next, .now)
+            next = start + pause
+            try await Task.sleep(until: start)
+            let answer = try await fetch(request(url))
+            if answer.status == 200 { return answer.data }
+            status = answer.status
+            guard status == 503 || status == 429 else { break }  // Too many requests
+            next = .now + pause * (attempt * 2)
+        }
+        throw AlbumArtError(status: status)
+    }
+
+    /// Nothing is kept on disk, and certificates are checked as usual, unlike for a WiiM.
+    public static func overInternet() -> Fetch {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        let session = URLSession(configuration: configuration)
+        return { request in
+            let (data, response) = try await session.data(for: request)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+    }
+
+    static func searchURL(_ query: AlbumArtQuery) -> URL? {
+        func quoted(_ text: String) -> String {
+            "\"" + text.replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
+        var parts = URLComponents(string: "https://musicbrainz.org/ws/2/release")
+        parts?.queryItems = [
+            URLQueryItem(
+                name: "query", value: "release:\(quoted(query.title)) AND artist:\(quoted(query.artist))"),
+            URLQueryItem(name: "fmt", value: "json"), URLQueryItem(name: "limit", value: "100"),
+        ]
+        // A plus sign would be read as a space.
+        let encoded = parts?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        parts?.percentEncodedQuery = encoded
+        return parts?.url
+    }
+
+    // MARK: - Matching
+
+    struct Answer: Decodable {
+        var releases: [Release]
+    }
+
+    struct Release: Decodable {
+        struct Credit: Decodable {
+            struct Artist: Decodable { var name: String }
+            var name: String
+            var joinphrase: String?
+            var artist: Artist?
+        }
+        struct Group: Decodable {
+            var id: String
+            var type: String?
+            enum CodingKeys: String, CodingKey { case id, type = "primary-type" }
+        }
+        var id: String
+        var title: String
+        var status: String?
+        var trackCount: Int?
+        var credits: [Credit]?
+        var group: Group?
+        enum CodingKeys: String, CodingKey {
+            case id, title, status, trackCount = "track-count", credits = "artist-credit"
+            case group = "release-group"
+        }
+
+        /// As written on this release, and the usual name if there is only one artist.
+        var artists: [String] {
+            guard let credits, let first = credits.first else { return [] }
+            let whole = credits.map { $0.name + ($0.joinphrase ?? "") }.joined()
+            return credits.count == 1 ? [whole, first.artist?.name].compactMap { $0 } : [whole]
+        }
+    }
+
+    /// Where to look for the image, the best place first. Empty unless the match is clear
+    /// (META-025): the artist and title are the same, everything that matches is one album, and an
+    /// edition of it has as many tracks.
+    static func places(in releases: [Release], for query: AlbumArtQuery) -> [String] {
+        let (artist, title) = (plain(query.artist), plain(query.title))
+        let same = releases.filter { release in
+            // A single often has the name of its album.
+            release.group != nil && release.group?.type != "Single" && plain(release.title) == title
+                && release.artists.contains { plain($0) == artist }
+        }
+        guard let group = same.first?.group?.id, same.allSatisfy({ $0.group?.id == group })
+        else { return [] }
+        let editions = same.filter { $0.trackCount == query.trackCount }
+        guard !editions.isEmpty else { return [] }
+        let official = editions.filter { $0.status == "Official" }
+        let others = editions.filter { $0.status != "Official" }
+        return (official + others).prefix(3).map { "release/\($0.id)" } + ["release-group/\(group)"]
+    }
+
+    /// Without case, punctuation and extra spaces. A name of nothing else, such as "?", is kept.
+    static func plain(_ text: String) -> String {
+        let text = text.precomposedStringWithCompatibilityMapping.lowercased()
+        let words = text.filter { !"'’‘ʼ`´".contains($0) }
+            .split { $0.isWhitespace || $0.isPunctuation }.joined(separator: " ")
+        return words.isEmpty ? text.trimmingCharacters(in: .whitespaces) : words
+    }
+}

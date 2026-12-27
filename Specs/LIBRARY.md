@@ -23,6 +23,8 @@ Key invariants:
 ## Implementation notes (P4)
 - Schema 2 makes one scan reread ALAC and AAC files without a genre, to pick up the older iTunes `gnre` tag.
 - Scaled covers are cached in `~/Library/Caches/Kvil/Covers`; chosen covers are in `~/Library/Application Support/Kvil/Covers`. "No cover" is remembered too, until the files change or the album is opened.
+- Images in a folder count in any format that macOS can read. The usual names come first (`cover`, `folder`, `front`, `album`, `artwork`), or else the only image there is. A damaged image counts as none (META-023).
+- Album art found online is in `~/Library/Application Support/Kvil/FoundArt`, with a row in `found_art` (schema 8). A row without a file means that the user removed it, so a search of folders leaves that album alone.
 - Opening an album on a network folder checks that folder for changes, at most every five minutes (LIB-008).
 - Schema 3 records which version of the tag reader last read each file. Raise `AudioFileReader.version` when more tags are read, and the next scan rereads older files once.
 - A correction equal to the tag is not stored. A batch of corrections is applied completely or not at all, with one regrouping.

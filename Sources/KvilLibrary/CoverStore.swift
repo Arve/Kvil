@@ -5,8 +5,8 @@ import UniformTypeIdentifiers
 
 /// Finds, scales and caches album covers. Only reads from music folders (META-010).
 ///
-/// Order (UI-021): the user's choice, an image in the folder, then the embedded one. Nothing is
-/// looked up online (META-008).
+/// Order (UI-021): the user's choice, an image in the folder, the embedded one, then one that was
+/// found online. This only stores the last kind; `AlbumArtSearch` finds it (META-008).
 public actor CoverStore {
     public enum Size: Int, Sendable {
         case grid = 400
@@ -15,14 +15,16 @@ public actor CoverStore {
 
     private let store: LibraryStore
     private let chosen: URL
+    private let found: URL
     private let cache: URL
     private var running = 0
     private var waiting: [CheckedContinuation<Void, Never>] = []
     private static let files = DispatchQueue(label: "io.github.arve.kvil.covers", attributes: .concurrent)
 
-    init(store: LibraryStore, chosen: URL, cache: URL) {
+    init(store: LibraryStore, chosen: URL, found: URL, cache: URL) {
         self.store = store
         self.chosen = chosen
+        self.found = found
         self.cache = cache
     }
 
@@ -35,20 +37,23 @@ public actor CoverStore {
         guard !Task.isCancelled, let tracks = try? await store.coverFiles(album), !tracks.isEmpty
         else { return nil }
         let choice = (try? await store.chosenCover(album)) ?? nil
+        let online = await foundFile(album)
 
         var hash = SHA256()
         hash.update(data: Data((choice ?? "").utf8))
         for track in tracks { hash.update(data: Data("\(track.path)|\(track.modified)|".utf8)) }
+        if let online { hash.update(data: Data(online.utf8)) }
         let stamp = hash.finalize().prefix(8).map { String(format: "%02x", $0) }.joined()
         let cached = cache.appending(path: "\(album)-\(size.rawValue)-\(stamp).jpg")
         if !refresh, let data = try? Data(contentsOf: cached) { return data.isEmpty ? nil : data }
 
-        var source: Data?
-        if let choice { source = try? Data(contentsOf: chosen.appending(path: choice)) }
-        if source == nil { source = await folderImage(tracks.map(\.path)) }
-        if source == nil { source = await embeddedImage(tracks.map(\.path)) }
+        // A damaged image counts as none, so the next one is tried (META-023).
+        let pixels = size.rawValue
+        var result = choice.flatMap { Self.scaled(chosen.appending(path: $0), to: pixels) }
+        if result == nil { result = await folderImage(tracks.map(\.path), pixels) }
+        if result == nil { result = await embeddedImage(tracks.map(\.path), pixels) }
+        if result == nil, let online { result = Self.scaled(found.appending(path: online), to: pixels) }
         guard !Task.isCancelled else { return nil }
-        let result = source.flatMap { Self.scaled($0, to: size.rawValue) }
         // An unreachable folder says nothing about the cover, so it is not remembered.
         guard result != nil || FileManager.default.fileExists(atPath: tracks[0].path) else {
             return (try? Data(contentsOf: cached)).flatMap { $0.isEmpty ? nil : $0 }
@@ -82,6 +87,52 @@ public actor CoverStore {
         ((try? await store.chosenCover(album)) ?? nil) != nil
     }
 
+    // MARK: - Found online
+
+    /// True if the album has no art, and its files can be read, so that this is certain.
+    public func isMissing(_ album: Int64) async -> Bool {
+        guard await cover(album, .grid) == nil, await cover(album, .grid, refresh: true) == nil,
+            let track = try? await store.coverFiles(album).first
+        else { return false }
+        return !Task.isCancelled && FileManager.default.isReadableFile(atPath: track.path)
+    }
+
+    /// Stores a scaled copy in Kvil's own folder (META-025). Returns false if it is not an image.
+    public func keepFound(_ image: Data, for album: Int64) async -> Bool {
+        guard let scaled = Self.scaled(image, to: Size.large.rawValue) else { return false }
+        let file = found.appending(path: UUID().uuidString + ".jpg")
+        do {
+            try FileManager.default.createDirectory(at: found, withIntermediateDirectories: true)
+            try scaled.write(to: file, options: .atomic)
+            removeFoundFile(try await store.setFoundArt(album, file.lastPathComponent))
+            return true
+        } catch {
+            try? FileManager.default.removeItem(at: file)
+            return false
+        }
+    }
+
+    /// Remembered, so that a search of a whole folder does not bring it back.
+    public func removeFound(_ album: Int64) async {
+        removeFoundFile((try? await store.setFoundArt(album, nil)) ?? nil)
+    }
+
+    public func hasFound(_ album: Int64) async -> Bool { await foundFile(album) != nil }
+
+    public func wasFoundRemoved(_ album: Int64) async -> Bool {
+        guard let row = try? await store.foundArt(album) else { return false }
+        return row == nil
+    }
+
+    private func foundFile(_ album: Int64) async -> String? {
+        ((try? await store.foundArt(album)) ?? nil) ?? nil
+    }
+
+    private func removeFoundFile(_ name: String?) {
+        guard let name else { return }
+        try? FileManager.default.removeItem(at: found.appending(path: name))
+    }
+
     private func removeChosenFile(_ name: String?) {
         guard let name else { return }
         try? FileManager.default.removeItem(at: chosen.appending(path: name))
@@ -104,7 +155,7 @@ public actor CoverStore {
 
     // MARK: - Sources
 
-    private func folderImage(_ tracks: [String]) async -> Data? {
+    private func folderImage(_ tracks: [String], _ pixels: Int) async -> Data? {
         var folders: [String] = []
         for path in tracks {
             let folder = parentFolder(path)
@@ -119,10 +170,12 @@ public actor CoverStore {
             Self.files.async {
                 for folder in candidates {
                     let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
-                    guard let name = Self.bestImage(names) else { continue }
-                    if let data = try? Data(contentsOf: URL(fileURLWithPath: folder + "/" + name)) {
-                        continuation.resume(returning: data)
-                        return
+                    for name in Self.images(names) {
+                        let file = URL(fileURLWithPath: folder + "/" + name)
+                        if let image = Self.scaled(file, to: pixels) {
+                            continuation.resume(returning: image)
+                            return
+                        }
                     }
                 }
                 continuation.resume(returning: nil)
@@ -130,34 +183,46 @@ public actor CoverStore {
         }
     }
 
-    /// A usual cover name, or else the only image there is.
-    static func bestImage(_ names: [String]) -> String? {
+    /// What to look for in a folder, the best first.
+    static func bestImage(_ names: [String]) -> String? { images(names).first }
+
+    /// Images with a usual name, or else the only one there is.
+    static func images(_ names: [String]) -> [String] {
         let images = names.filter {
             !$0.hasPrefix(".")
-                && ["jpg", "jpeg", "png", "heic", "webp"].contains(($0 as NSString).pathExtension.lowercased())
+                && isImage(($0 as NSString).pathExtension.lowercased())
         }.sorted()
-        for wanted in ["cover", "folder", "front", "album", "artwork"] {
-            if let match = images.first(where: {
-                ($0 as NSString).deletingPathExtension.lowercased() == wanted
-            }) { return match }
+        let usual = ["cover", "folder", "front", "album", "artwork"].flatMap { wanted in
+            images.filter { ($0 as NSString).deletingPathExtension.lowercased() == wanted }
         }
-        return images.count == 1 ? images[0] : nil
+        return usual.isEmpty && images.count == 1 ? images : usual
     }
 
-    private func embeddedImage(_ tracks: [String]) async -> Data? {
+    /// Any format that macOS can read (META-023).
+    static func isImage(_ fileExtension: String) -> Bool {
+        guard !fileExtension.isEmpty,
+            let type = UTType(filenameExtension: fileExtension, conformingTo: .image)
+        else { return false }
+        return readable.contains(type.identifier)
+    }
+    private static let readable = Set(CGImageSourceCopyTypeIdentifiers() as? [String] ?? [])
+
+    private func embeddedImage(_ tracks: [String], _ pixels: Int) async -> Data? {
         for path in tracks.prefix(2) {
             if (path as NSString).pathExtension.lowercased() == "flac" {
                 let picture = await withCheckedContinuation { continuation in
                     Self.files.async { continuation.resume(returning: Self.flacPicture(path)) }
                 }
-                if let picture { return picture }
+                if let image = picture.flatMap({ Self.scaled($0, to: pixels) }) { return image }
                 continue
             }
             let asset = AVURLAsset(url: URL(fileURLWithPath: path))
             for item in (try? await asset.load(.metadata)) ?? [] {
                 let id = item.identifier?.rawValue.lowercased() ?? ""
                 guard item.commonKey == .commonKeyArtwork || id.contains("picture") else { continue }
-                if let data = try? await item.load(.dataValue), !data.isEmpty { return data }
+                if let data = try? await item.load(.dataValue),
+                    let image = Self.scaled(data, to: pixels)
+                { return image }
             }
         }
         return nil
@@ -203,6 +268,10 @@ public actor CoverStore {
     }
 
     // MARK: - Images
+
+    private static func scaled(_ file: URL, to pixels: Int) -> Data? {
+        (try? Data(contentsOf: file)).flatMap { scaled($0, to: pixels) }
+    }
 
     static func scaled(_ data: Data, to pixels: Int) -> Data? {
         let options = [

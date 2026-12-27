@@ -1,4 +1,4 @@
-/* Norwegian Bokmål. Provisional: not yet reviewed. The text in English is the key. */
+/* Norwegian Bokmål. The text in English is the key. */
 
 "%@ (%@)" = "%@ (%@)";
 "%@ LUFS, range %@ LU, peak %@ dBTP" = "%@ LUFS, spenn %@ LU, topp %@ dBTP";
@@ -22,12 +22,14 @@
 "Add to Favorites" = "Legg til i Favoritter";
 "Add to Queue" = "Legg i kø";
 "Album" = "Album";
+"Album Art" = "Omslagsbilde";
 "Album artist" = "Albumartist";
 "Albums" = "Album";
 "Albums appear here once a track has played to its end" = "Album vises her når et spor er spilt til slutten";
 "Albums waiting: %lld" = "Album som venter: %lld";
 "Allow" = "Tillat";
 "Allow Kvil to Find WiiM Devices…" = "La Kvil finne WiiM-enheter …";
+"Allow searching online for missing album art" = "Tillat søk på nettet etter manglende omslagsbilder";
 "Allow seeking within tracks" = "Tillat spoling i spor";
 "Another source" = "En annen kilde";
 "Appearance" = "Utseende";
@@ -39,15 +41,16 @@
 "Back to browsing" = "Tilbake til biblioteket";
 "Browsing" = "Blaing";
 "Cancel" = "Avbryt";
-"Choose Cover…" = "Velg omslagsbilde …";
+"Checking for missing album art" = "Ser etter manglende omslagsbilder";
+"Choose Album Art…" = "Velg omslagsbilde …";
 "Choose a section" = "Velg en del av biblioteket";
 "Choose the folders that hold your music. Your files are never changed." = "Velg mappene der musikken din ligger. Filene dine blir aldri endret.";
 "Clear" = "Tøm";
+"Close" = "Lukk";
 "Close Full Window Player" = "Lukk fullvindusspilleren";
 "Compilation" = "Samlealbum";
 "Corrections are kept in Kvil. Your files are not changed." = "Rettelser lagres i Kvil. Filene dine blir ikke endret.";
 "Could not be measured" = "Kunne ikke måles";
-"Cover" = "Albumbilde";
 "Current track" = "Spilles nå";
 "Dark" = "Mørkt";
 "Differ from an earlier log" = "Avviker fra en tidligere logg";
@@ -62,8 +65,10 @@
 "Favorites" = "Favoritter";
 "Files" = "Filer";
 "Find" = "Finn";
+"Find Missing Album Art" = "Finn manglende omslagsbilder";
 "Fix Grouping in Folder Browser" = "Rett gruppering i mappevisningen";
 "Folders" = "Mapper";
+"Found album art for %@ of %@." = "Fant omslagsbilde til %@ av %@.";
 "Full Window Player" = "Fullvindusspiller";
 "Genre" = "Sjanger";
 "Genres" = "Sjangre";
@@ -88,6 +93,7 @@
 "Kvil does not know this network, so it is not looking for devices." = "Kvil kjenner ikke dette nettverket, og leter derfor ikke etter enheter.";
 "Kvil never turns the device up beyond this. Volume normalization does not apply to a WiiM." = "Kvil skrur aldri enheten høyere opp enn dette. Volumnormalisering gjelder ikke for en WiiM.";
 "Kvil remembers your answer for %@" = "Kvil husker svaret ditt for %@";
+"Kvil sends the artist and title of albums without album art to MusicBrainz, and fetches images from the Cover Art Archive, which is hosted by the Internet Archive. They also see your IP address, and that you use Kvil. Nothing else about you or your library is sent. Kvil only searches when you ask it to." = "Kvil sender artist og tittel på album uten omslagsbilde til MusicBrainz, og henter bilder fra Cover Art Archive, som ligger hos Internet Archive. De ser også IP-adressen din, og at du bruker Kvil. Ingenting annet om deg eller biblioteket ditt blir sendt. Kvil søker bare når du ber om det.";
 "Language" = "Språk";
 "Let WiiM browse the library on this network" = "La WiiM bla i biblioteket på dette nettverket";
 "Library" = "Bibliotek";
@@ -114,6 +120,7 @@
 "No" = "Nei";
 "No Output" = "Ingen lydutgang";
 "No WiiM has been found on this network yet." = "Ingen WiiM er funnet på dette nettverket ennå.";
+"No album art is missing." = "Ingen omslagsbilder mangler.";
 "No albums to show" = "Ingen album å vise";
 "No genre" = "Uten sjanger";
 "No music in this folder" = "Ingen musikk i denne mappen";
@@ -150,7 +157,8 @@
 "Regular expression" = "Regulært uttrykk";
 "Release year" = "Utgivelsesår";
 "Remove" = "Fjern";
-"Remove Chosen Cover" = "Fjern valgt omslagsbilde";
+"Remove Chosen Album Art" = "Fjern valgt omslagsbilde";
+"Remove Found Album Art" = "Fjern funnet omslagsbilde";
 "Remove from Favorites" = "Fjern fra Favoritter";
 "Rescan" = "Skann på nytt";
 "Results could not be saved beside the music" = "Resultatene kunne ikke lagres ved siden av musikken";
@@ -158,11 +166,13 @@
 "Reveal Track Folder in Browser" = "Vis sporets mappe i mappevisningen";
 "Save" = "Lagre";
 "Search" = "Søk";
+"Search online for missing album art?" = "Vil du søke på nettet etter manglende omslagsbilder?";
 "Searches use Swift's regular expression syntax and ignore upper and lower case." = "Søk bruker Swifts syntaks for regulære uttrykk og skiller ikke mellom store og små bokstaver.";
+"Searching for album art: %@ of %@" = "Søker etter omslagsbilder: %@ av %@";
 "Separate Albums" = "Separate album";
 "Several values" = "Flere verdier";
 "Sharing could not be started. Turn it off and on to try again." = "Delingen kunne ikke startes. Slå den av og på for å prøve igjen.";
-"Show Cover" = "Vis omslagsbilde";
+"Show Album Art" = "Vis omslagsbilde";
 "Show Full Window Player" = "Vis fullvindusspilleren";
 "Show Now Playing" = "Vis det som spilles nå";
 "Show Record" = "Vis plate";
@@ -171,12 +181,13 @@
 "Show in Finder" = "Vis i Finder";
 "Show subfolders" = "Vis undermapper";
 "Show the album" = "Vis albumet";
-"Show the cover" = "Vis omslagsbildet";
+"Show the album art" = "Vis omslagsbildet";
 "Show the full window player" = "Vis fullvindusspilleren";
 "Show the vinyl record" = "Vis vinylplaten";
 "Single" = "Singel";
 "Some track numbers are used twice" = "Noen spornumre er brukt to ganger";
 "Something else is playing on %@. Kvil stopped." = "Noe annet spilles på %@. Kvil stoppet.";
+"Stop" = "Stopp";
 "Stops at the end of each side of a record. Press the button beside the record, or Play, to hear the next side." = "Stopper på slutten av hver plateside. Trykk på knappen ved siden av platen, eller på Spill av, for å høre neste side.";
 "Stops showing this folder. Your files are not changed." = "Slutter å vise denne mappen. Filene dine blir ikke endret.";
 "Suggested albums" = "Foreslåtte album";
@@ -185,13 +196,14 @@
 "Tag: %@" = "Tagg: %@";
 "Tags: several values" = "Tagger: flere verdier";
 "Target" = "Mål";
-"That file could not be used as a cover." = "Filen kunne ikke brukes som omslagsbilde.";
+"That file could not be used as album art." = "Filen kunne ikke brukes som omslagsbilde.";
 "The filters hide everything in this folder" = "Filtrene skjuler alt i denne mappen";
 "The folder “%@” is not available. Playback stopped." = "Mappen «%@» er ikke tilgjengelig. Avspillingen ble stoppet.";
 "The library cannot be opened" = "Biblioteket kan ikke åpnes";
 "The loudness of %@ could not be measured" = "Lydstyrken til %@ kunne ikke måles";
 "The loudness of “%@” is not known yet, so it plays at its normal level." = "Lydstyrken til «%@» er ikke kjent ennå, så albumet spilles med sitt vanlige nivå.";
 "The output" = "Lydutgangen";
+"The services could not be reached for some of them. Try again later." = "Tjenestene kunne ikke nås for noen av dem. Prøv igjen senere.";
 "This Mac lost its network connection." = "Denne Macen mistet nettverksforbindelsen.";
 "This album is hidden or no longer in the library" = "Dette albumet er skjult eller ikke lenger i biblioteket";
 "This artist is hidden or no longer in the library" = "Denne artisten er skjult eller ikke lenger i biblioteket";

@@ -16,8 +16,17 @@
 - [ ] P10 — Menu bar icon with what is playing. Discuss with the user first (TBD-018).
 - [ ] P11 — Widget for the sidebar (Notification Center) and the desktop. Discuss with the user first (TBD-019).
 - [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
-- [ ] P13 — Album art (META-023 to META-025, UI-021, UI-043, D-078): any image format in folders, and a search for missing album art that the user starts, for an album or for folders. The plan is approved. In progress on the branch `album-art`.
+- [ ] P13 — Album art (META-023 to META-025, UI-021, UI-043, D-078): any image format in folders, and a search for missing album art that the user starts, for an album or for folders. Built on the branch `album-art`. Waits for the user's check with the real services.
 - [x] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). In Bokmål and Nynorsk.
+
+### P13 — Album art
+- **Status:** built (2026-12-27). Waiting for the user's check with the real services.
+- **Requirements:** META-007, META-008, META-010, META-023 to META-025, SEC-001, SEC-003, UI-021, UI-043.
+- **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `CoverStore.swift`, `LibraryStore.swift` (schema 8), and the menus, settings and translations.
+- **Tests:** `Scripts/test.sh`, 333 pass (24 new). No existing test was changed. The services are simulated, never contacted.
+- **Performance:** same as before on every page. Under 1 % while searching. Checking a library on a network drive takes about a minute the first time.
+- **Also fixed:** the check in `Scripts/test.sh` that the picture for turning the record is bundled could not fail since P14.
+- **Decisions:** D-078.
 
 ### P14 — Translation
 - **Status:** complete (2026-12-27). The user's check: the translations work.

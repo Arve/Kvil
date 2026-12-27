@@ -34,6 +34,7 @@ public final class AppSession {
     let browser = Browser()
     /// Nil in tests that do not need it.
     let sharing: SharingModel?
+    let artFinder: AlbumArtFinder
 
     @ObservationIgnored private let media: any MediaCenter
     @ObservationIgnored private let sleep: SleepGuard
@@ -73,13 +74,16 @@ public final class AppSession {
 
     public convenience init() {
         let player = Player()
+        let art = AlbumArtSearch(
+            version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
         self.init(
             model: LibraryModel(measuresLoudness: true, writesSidecars: true), player: player,
             media: SystemMediaCenter(), sleep: SleepGuard(), defaults: .standard,
             sharing: SharingModel(
                 server: LibraryServer { [weak player] in
                     Set(await player?.rendererAddresses().keys.map { $0 } ?? [])
-                }))
+                }),
+            findArt: { try await art.find($0) })
         AppDelegate.beforeQuitting = { [player] in
             if player.isOnNetwork { await player.shutDown() }
         }
@@ -88,8 +92,10 @@ public final class AppSession {
     /// Without `defaults`, nothing is kept between launches.
     init(
         model: LibraryModel, player: Player, media: any MediaCenter, sleep: SleepGuard,
-        defaults: UserDefaults? = nil, sharing: SharingModel? = nil
+        defaults: UserDefaults? = nil, sharing: SharingModel? = nil,
+        findArt: AlbumArtFinder.Search? = nil
     ) {
+        artFinder = AlbumArtFinder(model: model, search: findArt, defaults: defaults)
         self.defaults = defaults
         self.sharing = sharing
         keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
@@ -197,6 +203,11 @@ public final class AppSession {
         browser.showFolders(Set(tracks.map { ($0.path as NSString).deletingLastPathComponent }))
     }
 
+    /// META-024
+    func findAlbumArt(in folders: Set<String>) {
+        artFinder.find(in: browser.tree.musicFolders(in: folders))
+    }
+
     /// UI-015
     func showInFinder(_ paths: [String]) {
         NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0, isDirectory: false) })
@@ -259,6 +270,7 @@ public final class AppSession {
         applyAppearance()
         isFullScreen = window.styleMask.contains(.fullScreen)
         sharing?.attach(window)
+        artFinder.window = window
         for (name, isOpen) in [
             (NSWindow.didBecomeKeyNotification, true), (NSWindow.willCloseNotification, false),
         ] {

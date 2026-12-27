@@ -1,0 +1,171 @@
+import AppKit
+import KvilNetwork
+import Testing
+
+@testable import KvilLibrary
+@testable import KvilUI
+
+/// From the command to the picture, with a pretend service.
+@MainActor
+@Suite("Finding album art")
+struct AlbumArtFinderTests {
+    @MainActor private final class Service {
+        var queries: [AlbumArtQuery] = []
+        var answer: (AlbumArtQuery) async throws -> AlbumArtResult = { _ in .found(AlbumArtFinderTests.picture) }
+        func find(_ query: AlbumArtQuery) async throws -> AlbumArtResult {
+            queries.append(query)
+            return try await answer(query)
+        }
+    }
+    private struct Unreachable: Error {}
+
+    nonisolated private static let picture: Data = {
+        let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 20, pixelsHigh: 20, bitsPerSample: 8, samplesPerPixel: 3,
+            hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        return bitmap.representation(using: .png, properties: [:])!
+    }()
+
+    private let rig: Rig
+    private let service = Service()
+    private let finder: AlbumArtFinder
+
+    init() throws {
+        rig = try Rig()
+        let service = service
+        finder = AlbumArtFinder(model: rig.model, search: { try await service.find($0) }, defaults: nil)
+        finder.isAllowed = true
+    }
+
+    /// Albums of two tracks.
+    private func scan(_ titles: [String]) async throws {
+        for title in titles {
+            for track in 1...2 { try rig.level("\(title)/\(track).aiff", 0.1, frames: 4_000, tags(title, track)) }
+        }
+        await rig.scan(titles.count * 2)
+    }
+
+    private func folders(_ titles: [String]) -> Set<String> {
+        Set(titles.map { rig.folder.appending(path: "music/\($0)").path })
+    }
+
+    private var result: String? { if case .finished(let text) = finder.state { text } else { nil } }
+
+    @Test("META-024, META-025: only albums without album art in the chosen folders are looked up")
+    func folders() async throws {
+        try Self.picture.write(to: rig.file("Has/cover.png"))
+        try await scan(["Has", "One", "Two", "Elsewhere"])
+        service.answer = { $0.title == "One" ? .found(Self.picture) : .nothing }
+        finder.find(in: folders(["Has", "One", "Two"]))
+        #expect(await eventually { result != nil })
+        #expect(result == "Found album art for 1 of 2 albums.")
+        #expect(Set(service.queries.map(\.title)) == ["One", "Two"])
+        #expect(service.queries.allSatisfy { $0.artist == "Jan" && $0.trackCount == 2 })
+        let one = try #require(rig.albums("One").first).id
+        #expect(await rig.model.hasFoundArt(one))
+        #expect(await rig.model.cover(one, .grid) != nil)
+        #expect(rig.model.coverRevision[one] == 1)
+        finder.dismiss()
+        #expect(finder.state == .idle)
+    }
+
+    @Test("SEC-003: nothing is sent without consent, which is asked for once")
+    func consent() async throws {
+        try await scan(["One"])
+        let album = try #require(rig.albums("One").first)
+        finder.isAllowed = false
+        var (asked, answer) = (0, false)
+        finder.ask = {
+            asked += 1
+            return answer
+        }
+        finder.find(album)
+        #expect(await eventually { asked == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(service.queries.isEmpty && finder.state == .idle && !finder.isAllowed)
+        answer = true
+        finder.find(album)
+        #expect(await eventually { result != nil })
+        #expect(service.queries.count == 1 && finder.isAllowed)
+        finder.find(album)
+        #expect(await eventually { result == "No album art is missing." })
+        #expect(asked == 2)
+    }
+
+    @Test("SEC-003: the answer is kept between launches, and can be withdrawn")
+    func remembered() throws {
+        let suite = "kvil-test-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let make = { AlbumArtFinder(model: rig.model, search: nil, defaults: defaults) }
+        #expect(!make().isAllowed)
+        make().isAllowed = true
+        #expect(make().isAllowed)
+        make().isAllowed = false
+        #expect(!make().isAllowed)
+        #expect(AlbumArtFinder.question().buttons.map(\.title) == ["Allow", "Don’t Allow"])
+        #expect(AlbumArtFinder.question().informativeText.contains("IP address"))
+    }
+
+    @Test("META-025: a removed image comes back only when that album is asked for")
+    func removed() async throws {
+        try await scan(["One"])
+        let album = try #require(rig.albums("One").first)
+        finder.find(album)
+        #expect(await eventually { result != nil })
+        await rig.model.removeFoundArt(album.id)
+        #expect(await rig.model.cover(album.id, .grid) == nil)
+        finder.dismiss()
+        finder.find(in: folders(["One"]))
+        #expect(await eventually { result == "No album art is missing." })
+        #expect(service.queries.count == 1)
+        finder.dismiss()
+        finder.find(album)
+        #expect(await eventually { result == "Found album art for 1 of 1 album." })
+        #expect(await rig.model.hasFoundArt(album.id))
+    }
+
+    @Test("META-024: it can be stopped, and started again at once")
+    func stopping() async throws {
+        try await scan(["One", "Two"])
+        service.answer = { _ in
+            try await Task.sleep(for: .seconds(60))
+            return .nothing
+        }
+        finder.find(in: folders(["One", "Two"]))
+        #expect(await eventually { finder.state == .searching(done: 0, total: 2) })
+        #expect(await eventually { service.queries.count == 1 })
+        service.answer = { _ in .nothing }
+        finder.stop()
+        finder.find(try #require(rig.albums("Two").first))
+        #expect(await eventually { result == "Found album art for 0 of 1 album." })
+        #expect(service.queries.count == 2)
+    }
+
+    @Test("META-024: it gives up when the services cannot be reached, and says so")
+    func unreachable() async throws {
+        let titles = ["A", "B", "C", "D", "E"]
+        try await scan(titles)
+        service.answer = { _ in throw Unreachable() }
+        finder.find(in: folders(titles))
+        #expect(await eventually { result != nil })
+        #expect(service.queries.count == 3)
+        #expect(result?.contains("could not be reached") == true)
+    }
+
+    @Test("META-025: singles and albums without a name are not looked up")
+    func unnamed() {
+        var album = LibraryAlbum(
+            id: 1, title: "Rites", artist: "Jan", isCompilation: false, isInferred: false, isSingle: false,
+            hasNumberClash: false, trackCount: 3, genres: [], isFavorite: false)
+        #expect(AlbumArtFinder.query(album) == AlbumArtQuery(artist: "Jan", title: "Rites", trackCount: 3))
+        album.artist = nil
+        #expect(AlbumArtFinder.query(album) == nil)
+        album.isCompilation = true
+        #expect(AlbumArtFinder.query(album)?.artist == "Various Artists")
+        album.title = nil
+        #expect(AlbumArtFinder.query(album) == nil)
+        (album.title, album.isSingle) = ("Rites", true)
+        #expect(AlbumArtFinder.query(album) == nil)
+    }
+}

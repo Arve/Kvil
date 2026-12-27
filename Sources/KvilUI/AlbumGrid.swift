@@ -77,6 +77,9 @@ struct AlbumCommands: View {
         Button(album.isFavorite ? "Remove from Favorites" : "Add to Favorites") {
             session.model.setFavorite(album, !album.isFavorite)
         }
+        if !album.isSingle {
+            Button("Find Missing Album Art") { session.artFinder.find(album) }
+        }
         Divider()
         AlbumOrganisingCommands(album: album, session: session)
     }
