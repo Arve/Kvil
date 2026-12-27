@@ -436,3 +436,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** The user wants to press Play and go on. After a restart of the Mac, a network share is often not connected yet, so offline cannot count as gone.
 - **Consequences:** QUE-003 and UI-033 change. They said that the queue does not survive a restart. A restart no longer empties the queue, and the user still cannot remove albums from it. The queue is saved at every change, not when Kvil quits.
 - **Requirements:** QUE-003, UI-033, UI-018
+
+## D-083 — Artists can be exempt from recommendations
+- **Status:** Accepted (2026-12-27). Asked for by the user.
+- **Decision:** "Never Recommend This Artist" removes all albums of an artist from similar albums and from the recommendations in Home. It is a setting, not a rating.
+- **Rationale:** The user's collection spans over three decades. It holds artists that the user no longer wants to hear, but keeps.
+- **Consequences:** The artist's albums still take part in the comparison of sounds, so that other rows stay the same apart from the albums that disappear.
+- **Requirements:** REC-014, REC-001, REC-006

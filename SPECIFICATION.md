@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.43.0  
+**Version:** 0.44.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -450,6 +450,7 @@ External AI services MUST NOT be used. Recommendations SHOULD be sufficiently ex
 | REC-011 | The context menu of a recommended album in Home MUST offer "Suggest less often". It can be undone. |
 | REC-012 | An album that Home has shown often without the user choosing it SHOULD rest for a while. This MUST NOT count as dislike. |
 | REC-013 | Ratings, favorites and listening MUST NOT affect which albums are similar (REC-001). |
+| REC-014 | The user MUST be able to exempt an artist from all recommendations, from the menu of the artist or of an album. The artist's albums then never appear among similar albums or among the recommendations in Home. Nothing else changes: the artist stays in the library, and other artists are not affected. Compilations go by the album's artist. It survives rescans and can be undone. |
 
 How the similarity is computed is in `Specs/RECOMMENDATIONS.md`. It is not settled until a test with the user's own music has been judged by the user (TBD-021).
 

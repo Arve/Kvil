@@ -6,6 +6,8 @@ public struct LibraryArtist: Identifiable, Hashable, Sendable {
     /// The spelling that most of the artist's albums use.
     public var name: String
     public var isFavorite: Bool
+    /// The user never wants to see this artist among recommendations (REC-014).
+    public var isNeverRecommended = false
 }
 
 /// Equal only for names that look the same: spaces around the name and the way Unicode builds up a
@@ -84,6 +86,8 @@ extension LibraryStore {
             try db.run(
                 "UPDATE OR IGNORE favorite_artists SET artist_id = ? WHERE artist_id = ?", new, old)
             try db.run(
+                "UPDATE OR IGNORE unrecommended_artists SET artist_id = ? WHERE artist_id = ?", new, old)
+            try db.run(
                 "UPDATE artist_spellings SET artist_id = ? WHERE artist_id = ? AND by_user", new, old)
             try db.run("DELETE FROM artists WHERE id = ?", old)
         }
@@ -92,6 +96,7 @@ extension LibraryStore {
             """
             DELETE FROM artists WHERE id NOT IN (SELECT artist_id FROM albums WHERE artist_id IS NOT NULL)
                 AND id NOT IN (SELECT artist_id FROM favorite_artists)
+                AND id NOT IN (SELECT artist_id FROM unrecommended_artists)
                 AND id NOT IN (SELECT artist_id FROM artist_spellings WHERE by_user)
             """)
 
@@ -108,10 +113,21 @@ extension LibraryStore {
     func artists() throws -> [LibraryArtist] {
         try db.query(
             """
-            SELECT id, name, EXISTS (SELECT 1 FROM favorite_artists f WHERE f.artist_id = a.id)
+            SELECT id, name, EXISTS (SELECT 1 FROM favorite_artists f WHERE f.artist_id = a.id),
+                EXISTS (SELECT 1 FROM unrecommended_artists u WHERE u.artist_id = a.id)
             FROM artists a ORDER BY id
             """
-        ) { LibraryArtist(id: $0.int64(0), name: $0.string(1), isFavorite: $0.bool(2)) }
+        ) {
+            LibraryArtist(
+                id: $0.int64(0), name: $0.string(1), isFavorite: $0.bool(2), isNeverRecommended: $0.bool(3))
+        }
+    }
+
+    func setNeverRecommended(artist: Int64, _ isNeverRecommended: Bool) throws {
+        try db.run(
+            isNeverRecommended
+                ? "INSERT OR IGNORE INTO unrecommended_artists SELECT id FROM artists WHERE id = ?"
+                : "DELETE FROM unrecommended_artists WHERE artist_id = ?", artist)
     }
 
     func setFavorite(artist: Int64, _ isFavorite: Bool) throws {

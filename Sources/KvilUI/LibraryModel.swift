@@ -10,6 +10,8 @@ public final class LibraryModel {
     public private(set) var snapshot = LibrarySnapshot()
     public private(set) var albums: [LibraryAlbum] = []
     private(set) var artists: [LibraryArtist] = []
+    /// Artists that must not be recommended (REC-014).
+    private(set) var unwantedArtists: Set<Int64> = []
     /// The albums by artist.
     private(set) var artistGroups: [AlbumGroup] = []
     /// Languages in use, by name (META-026).
@@ -193,6 +195,8 @@ public final class LibraryModel {
         else { return }
         (albums, artists) = (new, newArtists)
         artistGroups = AlbumGroup.artists(new, newArtists)
+        let unwanted = Set(newArtists.filter(\.isNeverRecommended).map(\.id))
+        if unwanted != unwantedArtists { unwantedArtists = unwanted }
         let used = LanguageText.sorted(Set(new.flatMap(\.allLanguages)).subtracting([AlbumLanguages.instrumental]))
         if used != usedLanguages { usedLanguages = used }
     }
@@ -246,6 +250,11 @@ public final class LibraryModel {
 
     func setFavorite(_ artist: LibraryArtist, _ isFavorite: Bool) {
         change { await $0.setFavorite(artist: artist.id, isFavorite) }
+    }
+
+    /// REC-014
+    func setNeverRecommended(artist: Int64, _ isNeverRecommended: Bool) {
+        change { await $0.setNeverRecommended(artist: artist, isNeverRecommended) }
     }
 
     private func change(_ action: @escaping @Sendable (Library) async -> Void) {

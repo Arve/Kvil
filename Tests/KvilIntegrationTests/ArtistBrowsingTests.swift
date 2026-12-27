@@ -7,6 +7,20 @@ import Testing
 
 @MainActor
 struct ArtistBrowsingTests {
+    @Test("REC-014: an artist can be exempt from recommendations, and brought back")
+    func neverRecommended() async throws {
+        let rig = try Rig()
+        for track in 1...2 { try rig.level("One/\(track).aiff", 0.1, frames: 4_000, tags("One", track)) }
+        await rig.scan(2)
+        let artist = try #require(rig.model.artistGroups.first?.artist).id
+        #expect(rig.model.unwantedArtists.isEmpty)
+        rig.model.setNeverRecommended(artist: artist, true)
+        #expect(await eventually { rig.model.unwantedArtists == [artist] })
+        #expect(rig.model.albums.count == 1)
+        rig.model.setNeverRecommended(artist: artist, false)
+        #expect(await eventually { rig.model.unwantedArtists.isEmpty })
+    }
+
     @Test("UI-019, META-019: an artist with two albums is one entry, and can be a favorite")
     func favorite() async throws {
         let rig = try Rig()

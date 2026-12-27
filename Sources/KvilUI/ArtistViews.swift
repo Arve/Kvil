@@ -33,6 +33,21 @@ struct ArtistCommands: View {
     var body: some View {
         Button(Self.title(artist)) { session.model.setFavorite(artist, !artist.isFavorite) }
         LanguageMenu(target: .artist(artist), session: session)
+        NeverRecommendToggle(artist: artist.id, model: session.model)
+    }
+}
+
+/// REC-014. Choosing it again brings the artist back.
+struct NeverRecommendToggle: View {
+    let artist: Int64
+    let model: LibraryModel
+
+    var body: some View {
+        Toggle(
+            "Never Recommend This Artist",
+            isOn: Binding { model.unwantedArtists.contains(artist) } set: {
+                model.setNeverRecommended(artist: artist, $0)
+            })
     }
 }
 

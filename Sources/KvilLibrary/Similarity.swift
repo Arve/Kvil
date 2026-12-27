@@ -9,9 +9,11 @@ public struct SimilarAlbums: Equatable, Sendable {
     public init() {}
 
     /// The row to show, from the albums that may be shown. At most one album by each artist
-    /// (REC-003), only whole albums (REC-009), and no copies of the album itself.
+    /// (REC-003), only whole albums (REC-009), no copies of the album itself, and none by artists
+    /// that the user never wants recommended (REC-014).
     public func row(
-        for album: LibraryAlbum, among albums: [LibraryAlbum], limit: Int = 10
+        for album: LibraryAlbum, among albums: [LibraryAlbum], without unwanted: Set<Int64> = [],
+        limit: Int = 10
     ) -> [LibraryAlbum] {
         let known = Dictionary(uniqueKeysWithValues: albums.map { ($0.id, $0) })
         var artists: Set<Int64> = []
@@ -21,7 +23,7 @@ public struct SimilarAlbums: Equatable, Sendable {
             if let artist = next.artistID {
                 let isCopy = artist == album.artistID && next.title != nil
                     && next.title?.lowercased() == album.title?.lowercased()
-                guard !isCopy, artists.insert(artist).inserted else { continue }
+                guard !isCopy, !unwanted.contains(artist), artists.insert(artist).inserted else { continue }
             }
             row.append(next)
         }

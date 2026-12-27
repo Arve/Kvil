@@ -186,6 +186,45 @@ struct ArtistTests {
         #expect(try await library.artists().map(\.isFavorite) == [false])
     }
 
+    @Test("REC-014: an artist that is never recommended stays so after a rescan, a new name and a restart")
+    func neverRecommended() async throws {
+        let folder = try TestFolder()
+        try folder.album("music/Rites", seed: 10, artist: "Jan")
+        try folder.album("music/Other", seed: 20, artist: "Eva")
+        let library = try folder.library()
+        await library.addRoot(folder.file("music"))
+        await library.waitUntilIdle()
+        func unwanted(_ library: Library) async throws -> [String] {
+            try await library.artists().filter(\.isNeverRecommended).map(\.name)
+        }
+        let jan = try #require(try await library.artists().first { $0.name == "Jan" }).id
+        await library.setNeverRecommended(artist: jan, true)
+        await library.setNeverRecommended(artist: jan, true)
+        await library.setNeverRecommended(artist: 999, true)
+        #expect(try await unwanted(library) == ["Jan"])
+        #expect(try await library.artists().allSatisfy { !$0.isFavorite })
+
+        let tracks = try await library.tracks().filter { $0.artist == "Jan" }.map(\.id)
+        await library.correct(tracks, [.albumArtist: .value("Jan Garnet")])
+        await library.rescan()
+        await library.waitUntilIdle()
+        #expect(try await unwanted(library) == ["Jan Garnet"])
+        #expect(try await unwanted(try folder.library()) == ["Jan Garnet"])
+
+        // The choice waits for music that is gone for a while.
+        try FileManager.default.moveItem(at: folder.file("music/Rites"), to: folder.file("away"))
+        await library.rescan()
+        await library.waitUntilIdle()
+        #expect(try await library.albums().count == 1)
+        try FileManager.default.moveItem(at: folder.file("away"), to: folder.file("music/Rites"))
+        await library.rescan()
+        await library.waitUntilIdle()
+        #expect(try await library.albums().count == 2)
+        #expect(try await unwanted(library) == ["Jan Garnet"])
+        await library.setNeverRecommended(artist: jan, false)
+        #expect(try await unwanted(library).isEmpty)
+    }
+
     @Test("A library from before artists had an identity is upgraded when it is opened")
     func upgrade() async throws {
         let folder = try TestFolder()

@@ -40,8 +40,12 @@
   - **Checked:** the same first album as the tested method for 190 of 197 albums. The differences come from the steps for tempo.
   - **Performance:** comparing the whole library takes 0.05 seconds for 913 albums and 1.6 seconds for 8,000 albums with 104,000 tracks, in the background. Opening an album page takes about 10 ms more processor time, to draw the row. Nothing at rest.
 - [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
-- [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012).
+- [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012). Leaves out artists that are never recommended (REC-014).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
+- [x] **Never recommend an artist** (REC-014, D-083). Asked for by the user. Built (2026-12-27), before the test of Home. Waits for the user's check.
+  - **Files:** `ArtistIdentity.swift`, `Similarity.swift`, `Library.swift`, `LibraryStore.swift` (schema 14), `LibraryModel.swift`, `ArtistViews.swift`, `AlbumGrid.swift`, `SimilarAlbumsView.swift`, and the translations.
+  - **Tests:** `Scripts/test.sh`, 386 pass (3 new). No existing test was changed.
+  - **Checked** on a copy of the user's library: with 69 artists exempt, none of their albums are left on 200 album pages, and the other suggestions are the same as before.
 - [x] **Language tags** (META-026, META-027). Independent of the other steps. Complete (2026-12-27). Checked by the user, for an artist, an album and single tracks. Folders are only tested automatically. Afterwards changed, as decided by the user: the first language chosen for an album replaces the one from its artist or folder.
   - **Files:** `LanguageViews.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, `FolderBrowserView.swift`, `RootView.swift`, `AppSession.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryTypes.swift`, `LibraryStore.swift` (schema 11), and the translations.
   - **Tests:** `Scripts/test.sh`, 348 pass (9 new). No test from before this step was changed.

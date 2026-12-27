@@ -8,7 +8,7 @@ struct SimilarAlbumsRow: View {
     @Binding var similar: SimilarAlbums
 
     static func isEmpty(_ similar: SimilarAlbums, _ album: LibraryAlbum, _ model: LibraryModel) -> Bool {
-        similar.row(for: album, among: model.albums, limit: 1).isEmpty
+        similar.row(for: album, among: model.albums, without: model.unwantedArtists, limit: 1).isEmpty
             && rejected(similar, model).isEmpty
     }
 
@@ -17,7 +17,8 @@ struct SimilarAlbumsRow: View {
     }
 
     var body: some View {
-        let row = similar.row(for: album, among: session.model.albums)
+        let model = session.model
+        let row = similar.row(for: album, among: model.albums, without: model.unwantedArtists)
         let rejected = Self.rejected(similar, session.model)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
