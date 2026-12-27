@@ -85,7 +85,7 @@ Added on 2026-12-26 at the user's request.
 - [x] **H2 — Create the repository on GitHub.** Done (2026-12-27): https://github.com/Arve/Kvil
 - [x] **H3 — Contact for MusicBrainz.** Decided by the user (2026-12-27): the address of the GitHub repository, for now. A private repository cannot be seen by MusicBrainz, so the first real search for album art waits until it is public. Done: https://github.com/Arve/Kvil is public.
 - [x] **H4 — Approve the plan for album art** (P13). Approved by the user (2026-12-27), including the exception in SEC-001.
-- [ ] **H5 — Search the trademark registers** for "Kvil" and "Quill" in class 9 (software): Patentstyret (Norway), EUIPO (EU) and USPTO (US).
+- [ ] **H5 — Search the trademark registers** for "Kvil" in class 9 (software): Patentstyret (Norway), EUIPO (EU) and USPTO (US).
 - [x] **H6 — Read through both Norwegian translations.** Done (2026-12-27).
 
 ## P8 — Vinyl
