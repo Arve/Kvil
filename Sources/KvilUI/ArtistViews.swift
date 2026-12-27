@@ -32,8 +32,7 @@ struct ArtistCommands: View {
     }
     var body: some View {
         Button(Self.title(artist)) { session.model.setFavorite(artist, !artist.isFavorite) }
-        LanguageMenu(
-            target: .artist(artist), albums: session.model.albums.filter { $0.artistID == artist.id }, session: session)
+        LanguageMenu(target: .artist(artist), session: session)
     }
 }
 

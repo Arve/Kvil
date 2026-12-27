@@ -420,7 +420,8 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-27)
 - **Decision:** Albums are tagged with languages from the context menu, also many at once through an artist or folders. The tags do not affect recommendations yet.
 - **Rationale:** The language field in the user's files said English for 250 of 251 albums, also Norwegian ones. Guessing from titles is unreliable and would need another framework that exists only on Apple's systems (TBD-023).
-- **Requirements:** META-026, META-002
+- **Consequences:** Language belongs to albums and tracks, never to artists, who may sing in several (META-027, pointed out by the user). The menus for artists and folders are only shortcuts, and say so.
+- **Requirements:** META-026, META-027, META-002
 
 ## D-081 — Star ratings help Home
 - **Status:** Accepted (2026-12-27)

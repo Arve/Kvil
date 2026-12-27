@@ -174,12 +174,12 @@ struct BrowsingTests {
         #expect(rig.model.usedLanguages == ["nn"])
 
         let tagged = try #require(rig.albums("One").first)
-        #expect(LanguageMenu.changeable([tagged], .artist(artist)).count == 1)
+        #expect(LanguageMenu.current(.artist(artist), [tagged])?.map(\.codes) == [["nn"]])
         rig.model.setLanguage(.add("en"), of: .album(tagged))
         #expect(await eventually { rig.albums("One").first?.languages.isOwn == true })
         let own = try #require(rig.albums("One").first)
-        #expect(LanguageMenu.changeable([own], .artist(artist)).isEmpty)
-        #expect(LanguageMenu.changeable([own], .album(own)).count == 1)
+        #expect(LanguageMenu.current(.artist(artist), [own])?.isEmpty == true)
+        #expect(LanguageMenu.current(.album(own), [own])?.map(\.codes) == [["nn", "en"]])
 
         var folders: Set<String> = []
         for album in rig.model.albums {
@@ -191,6 +191,22 @@ struct BrowsingTests {
                 rig.model.albums.allSatisfy { $0.languages.codes == ($0.id == own.id ? ["nn", "en"] : ["zxx"]) }
             })
         #expect(rig.model.usedLanguages == ["en", "nn"])
+    }
+
+    @Test("META-027: a track gets a language of its own, which its album counts and the menu lists")
+    func trackLanguage() async throws {
+        let (rig, _, _) = try await setup()
+        let album = try #require(rig.albums("One").first)
+        rig.model.setLanguage(.add("nb"), of: .album(album))
+        let track = try #require(await rig.model.allTracks(album.id).first)
+        rig.model.setLanguage(.add("en"), of: .tracks([track]))
+        #expect(await eventually { rig.albums("One").first?.allLanguages == ["nb", "en"] })
+        #expect(rig.albums("One").first?.languages.codes == ["nb"])
+        #expect(rig.model.usedLanguages == ["en", "nb"])
+        let changed = try #require(await rig.model.allTracks(album.id).first { $0.id == track.id })
+        #expect(LanguageMenu.current(.tracks([changed]), [])?.map(\.codes) == [["en"]])
+        rig.model.setLanguage(.clear, of: .tracks([changed]))
+        #expect(await eventually { rig.albums("One").first?.allLanguages == ["nb"] })
     }
 
     @Test("META-026: every language can be found by name, but not codes without a meaning")

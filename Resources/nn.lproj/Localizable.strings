@@ -169,6 +169,7 @@
 "Results could not be saved beside the music" = "Resultata kunne ikkje lagrast ved sida av musikken";
 "Resume" = "Hald fram";
 "Reveal Track Folder in Browser" = "Vis mappa til sporet i mappevisinga";
+"Same as Album" = "Same som albumet";
 "Save" = "Lagre";
 "Search" = "Søk";
 "Search online for missing album art?" = "Vil du søkje på nettet etter manglande omslagsbilete?";
@@ -198,6 +199,7 @@
 "Suggested albums" = "Føreslåtte album";
 "System" = "System";
 "System Default" = "Systemstandard";
+"Tag All Albums with Language" = "Merk alle album med språk";
 "Tag: %@" = "Tagg: %@";
 "Tags: several values" = "Taggar: fleire verdiar";
 "Target" = "Mål";

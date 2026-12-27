@@ -195,6 +195,12 @@ actor LibraryStore {
             codes TEXT NOT NULL, is_own INTEGER NOT NULL
         );
         """,
+        // Without a row, the track follows its album (META-027).
+        """
+        CREATE TABLE track_languages (
+            track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, codes TEXT NOT NULL
+        );
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -718,6 +724,13 @@ actor LibraryStore {
         {
             if let genre { genres[id, default: []].append(genre) }
         }
+        var trackLanguages: [Int64: Set<String>] = [:]
+        for (id, codes) in try db.query(
+            """
+            SELECT DISTINCT t.album_id, l.codes FROM track_languages l JOIN tracks t ON t.id = l.track_id
+            WHERE \(Self.visible) AND t.album_id IS NOT NULL
+            """, row: { ($0.int64(0), $0.string(1)) })
+        { trackLanguages[id, default: []].formUnion(AlbumLanguages(codes).codes) }
         let played = Dictionary(
             uniqueKeysWithValues: try db.query(
                 """
@@ -752,7 +765,8 @@ actor LibraryStore {
                 addedAt: Date(timeIntervalSince1970: $0.double(10)),
                 originalDate: $0.optionalString(11), artistID: $0.optionalInt64(12),
                 rating: $0.optionalInt64(13).map(Int.init),
-                languages: AlbumLanguages($0.optionalString(14) ?? "", isOwn: $0.optionalInt64(15) == 1))
+                languages: AlbumLanguages($0.optionalString(14) ?? "", isOwn: $0.optionalInt64(15) == 1),
+                trackLanguages: trackLanguages[$0.int64(0)] ?? [])
         }
     }
 
@@ -796,8 +810,9 @@ actor LibraryStore {
             """
             SELECT t.id, t.path, t.title, t.artist, t.album, t.album_artist, t.genre,
                 t.track_number, t.effective_disc, t.format, t.is_lossless, t.bit_rate, t.duration,
-                t.album_id, t.tagging_fidelity, t.fidelity_reason, t.measurement_state
+                t.album_id, t.tagging_fidelity, t.fidelity_reason, t.measurement_state, l.codes
             FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+                LEFT JOIN track_languages l ON l.track_id = t.id
                 LEFT JOIN track_corrections n ON n.track_id = t.id AND n.field = 'trackNumber'
             WHERE \(Self.visible) AND (?1 IS NULL OR t.album_id = ?1)
                 AND (NOT ?2 OR t.is_lossless) AND (NOT ?3 OR NOT a.is_single)
@@ -816,7 +831,8 @@ actor LibraryStore {
                 bitRate: row.optionalInt(11), duration: row.optionalDouble(12),
                 albumID: row.optionalInt64(13),
                 taggingFidelity: TaggingFidelity(rawValue: row.string(14)) ?? .low,
-                fidelityReason: row.string(15), isMeasured: row.string(16) == "measured")
+                fidelityReason: row.string(15), isMeasured: row.string(16) == "measured",
+                languages: AlbumLanguages(row.optionalString(17) ?? ""))
             for (field, value) in corrections[track.id] ?? [:] {
                 switch field {
                 case .title: track.title = value
@@ -878,6 +894,23 @@ actor LibraryStore {
                     try db.run(
                         "INSERT OR REPLACE INTO album_languages SELECT id, ?, ? FROM albums WHERE id = ?",
                         languages.text, isOwn, album)
+                }
+            }
+        }
+    }
+
+    /// META-027. Without languages of its own, a track follows its album.
+    func setLanguage(_ change: LanguageChange, ofTracks tracks: Set<Int64>) throws {
+        try db.transaction {
+            for track in tracks {
+                let old = try db.query("SELECT codes FROM track_languages WHERE track_id = ?", track) { $0.string(0) }
+                let languages = AlbumLanguages(old.first ?? "").applying(change)
+                if languages.codes.isEmpty {
+                    try db.run("DELETE FROM track_languages WHERE track_id = ?", track)
+                } else {
+                    try db.run(
+                        "INSERT OR REPLACE INTO track_languages SELECT id, ? FROM tracks WHERE id = ?",
+                        languages.text, track)
                 }
             }
         }

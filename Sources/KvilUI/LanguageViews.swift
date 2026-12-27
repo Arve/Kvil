@@ -1,9 +1,11 @@
 import KvilLibrary
 import SwiftUI
 
-/// What is tagged with a language (META-026).
+/// What is tagged with a language (META-026, META-027).
 enum LanguageTarget: Identifiable, Equatable {
     case album(LibraryAlbum)
+    case tracks([LibraryTrack])
+    /// Every album of the artist. The artist has no language.
     case artist(LibraryArtist)
     /// Every folder that directly holds the tracks.
     case folders(Set<String>)
@@ -11,6 +13,7 @@ enum LanguageTarget: Identifiable, Equatable {
     var id: String {
         switch self {
         case .album(let album): "album \(album.id)"
+        case .tracks(let tracks): "tracks \(tracks.map(\.id))"
         case .artist(let artist): "artist \(artist.id)"
         case .folders(let folders): folders.sorted().joined(separator: "\n")
         }
@@ -19,6 +22,8 @@ enum LanguageTarget: Identifiable, Equatable {
     var title: String {
         switch self {
         case .album(let album): PlaybackText.title(album)
+        case .tracks(let tracks):
+            tracks.count == 1 ? PlaybackText.title(tracks[0]) : LibraryText.count(tracks.count, "track", "tracks")
         case .artist(let artist): artist.name
         case .folders(let folders): LibraryText.count(folders.count, "folder", "folders")
         }
@@ -53,47 +58,64 @@ enum LanguageText {
     }
 }
 
-/// Languages already in use, with a tick if all of the albums have them. Folders show no ticks,
-/// because their albums are not known until they are looked up, so a choice there only adds.
+/// Languages already in use, with a tick if everything that a choice changes has them. Folders show
+/// no ticks, because their albums are not known until they are looked up, so a choice there only adds.
 struct LanguageMenu: View {
     let target: LanguageTarget
-    let albums: [LibraryAlbum]
     let session: AppSession
 
-    /// The albums that a choice here changes.
-    static func changeable(_ albums: [LibraryAlbum], _ target: LanguageTarget) -> [LibraryAlbum] {
-        if case .album = target { return albums }
-        return albums.filter { !$0.languages.isOwn }
+    /// The languages of each album or track that a choice here changes. Nil when not known.
+    static func current(_ target: LanguageTarget, _ albums: [LibraryAlbum]) -> [AlbumLanguages]? {
+        switch target {
+        case .album(let album): [album.languages]
+        case .tracks(let tracks): tracks.map(\.languages)
+        case .artist(let artist): albums.filter { $0.artistID == artist.id && !$0.languages.isOwn }.map(\.languages)
+        case .folders: nil
+        }
+    }
+
+    private var title: LocalizedStringResource {
+        switch target {
+        case .album, .tracks: "Language"
+        case .artist, .folders: "Tag All Albums with Language"
+        }
     }
 
     var body: some View {
-        Menu("Language") {
-            ForEach(session.model.usedLanguages, id: \.self) { item($0) }
-            item(AlbumLanguages.instrumental)
-            Button("Other Language…") { session.languageTarget = target }
-            Divider()
-            Button("Clear") { session.model.setLanguage(.clear, of: target) }
-                .disabled(
-                    !albums.isEmpty && Self.changeable(albums, target).allSatisfy(\.languages.codes.isEmpty))
-        }
+        Menu {
+            let current = Self.current(target, session.model.albums)
+            let isUntagged = current?.allSatisfy(\.codes.isEmpty) == true
+            if case .tracks = target {
+                Toggle("Same as Album", isOn: Binding { isUntagged } set: { _ in set(.clear) })
+                Divider()
+            }
+            ForEach(session.model.usedLanguages, id: \.self) { item($0, current) }
+            item(AlbumLanguages.instrumental, current)
+            Button("Other Language…") { session.languageTarget = target }.disabled(current?.isEmpty == true)
+            if case .tracks = target {} else {
+                Divider()
+                Button("Clear") { set(.clear) }.disabled(isUntagged)
+            }
+        } label: { Text(title) }
     }
 
-    @ViewBuilder private func item(_ code: String) -> some View {
-        let changeable = Self.changeable(albums, target)
-        if albums.isEmpty {
-            Button(LanguageText.name(code)) { session.model.setLanguage(.add(code), of: target) }
-        } else {
+    @ViewBuilder private func item(_ code: String, _ current: [AlbumLanguages]?) -> some View {
+        if let current {
             Toggle(
                 LanguageText.name(code),
                 isOn: Binding {
-                    !changeable.isEmpty && changeable.allSatisfy { $0.languages.contains(code) }
+                    !current.isEmpty && current.allSatisfy { $0.contains(code) }
                 } set: {
-                    session.model.setLanguage($0 ? .add(code) : .remove(code), of: target)
+                    set($0 ? .add(code) : .remove(code))
                 }
             )
-            .disabled(changeable.isEmpty)
+            .disabled(current.isEmpty)
+        } else {
+            Button(LanguageText.name(code)) { set(.add(code)) }
         }
     }
+
+    private func set(_ change: LanguageChange) { session.model.setLanguage(change, of: target) }
 }
 
 /// Every language, with a field to search in.

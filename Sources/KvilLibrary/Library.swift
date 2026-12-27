@@ -221,6 +221,13 @@ public actor Library {
         revision += 1
     }
 
+    /// META-027
+    public func setLanguage(_ change: LanguageChange, ofTracks tracks: Set<Int64>) async {
+        await attempt { try await store.setLanguage(change, ofTracks: tracks) }
+        searchIndex = nil
+        revision += 1
+    }
+
     public func artists() async throws -> [LibraryArtist] { try await store.artists() }
 
     /// UI-019
