@@ -10,7 +10,7 @@
 - [x] P4 — Browse UI, file browser (UI-011–UI-018), Now Playing and macOS media controls.
 - [x] P5 — Full pass (SHA-256, R128/ReplayGain, groove data), sidecar logs and normalization.
 - [ ] P6 — WiiM UPnP server/control point and device volume.
-- [ ] P7 — Local recommendations (REC-001 to REC-009, D-079, TBD-021, `Specs/RECOMMENDATIONS.md`), and tagging albums with language (META-026, D-080). Started 2026-12-27.
+- [ ] P7 — Local recommendations (REC-001 to REC-013, D-079, D-081, TBD-021, `Specs/RECOMMENDATIONS.md`), star ratings (UI-044, UI-045), and tagging albums with language (META-026, D-080). Started 2026-12-27.
 - [x] P8 — Metal vinyl rendering, including depth maps from groove data. (Reviewed again before the public alpha.)
 - [ ] P9 — Hardening, privacy/security and packaging.
 - [ ] P10 — Menu bar icon with what is playing. Discuss with the user first (TBD-018).
@@ -23,8 +23,10 @@
 - **Status:** in progress. The method is tested outside the app before anything is built.
 - [ ] **Step 1, test of similarity:** measure about 40 varied albums, and let the user answer about 100 questions of the form "Is A more like B or C?".
 - [ ] **Step 2, decide** with the user, from the result, whether all files are analysed again.
-- [ ] **Step 3, similar albums** on the album page, with "Not similar" (REC-001 to REC-005, REC-008, REC-009).
-- [ ] **Step 4, Home** (REC-006, REC-007).
+- [ ] **Step 3, star ratings**, and a heart for favorites (UI-044, UI-045). Independent of the test, so it can be built first and give the user time to rate.
+- [ ] **Step 4, similar albums** on the album page, with "Not similar" (REC-001 to REC-005, REC-008, REC-009, REC-013).
+- [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
+- [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012).
 - [ ] **Language tags** (META-026). Independent of the other steps.
 - **Future, not part of P7:** language as a part of similarity.
 

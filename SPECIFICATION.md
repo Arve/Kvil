@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.38.0  
+**Version:** 0.39.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -443,6 +443,10 @@ External AI services MUST NOT be used. Recommendations SHOULD be sufficiently ex
 | REC-007 | The recommendations in Home MUST mix albums the user knows with albums that are forgotten or never played. |
 | REC-008 | The interface MUST NOT explain why an album is recommended. |
 | REC-009 | Recommendations are whole albums, not single tracks. |
+| REC-010 | In Home, the time of day decides which albums are suitable, and how much the user likes them decides the order among those. Ratings, favorites and listening count. An album without a rating is unknown, never disliked. An estimate from similar rated albums MAY affect the order a little. Some places MUST be kept for albums without a rating or never played. |
+| REC-011 | The context menu of a recommended album in Home MUST offer "Suggest less often". It can be undone. |
+| REC-012 | An album that Home has shown often without the user choosing it SHOULD rest for a while. This MUST NOT count as dislike. |
+| REC-013 | Ratings, favorites and listening MUST NOT affect which albums are similar (REC-001). |
 
 How the similarity is computed is in `Specs/RECOMMENDATIONS.md`. It is not settled until a test with the user's own music has been judged by the user (TBD-021).
 
@@ -497,7 +501,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-018 | (P10) What does a menu bar icon show about what is playing, and what can be controlled from it? Discussed with the user when P10 starts. |
 | TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
 | TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
-| TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-009).** Still open: which measurements and weights are used, and whether a new analysis of all files is worth it. A test decides. Language as a part of similarity is left for a future version. |
+| TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-013).** Still open: which measurements and weights are used, and whether a new analysis of all files is worth it. A test decides. Language as a part of similarity is left for a future version. |
 | TBD-022 | (P14) Languages. **Resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Measured values look the same in every language (UI-042). |
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. |
 
@@ -554,7 +558,9 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-041 | Preferences MUST let the user choose another of the available languages, regardless of the system setting. |
 | UI-042 | Measured values, such as loudness, gain and sample rates, MUST be written in the same way in every language and region: `.` before the decimals, and a narrow space (U+202F) between thousands. |
 | UI-043 | The interface MUST say "album art" in English, never "cover". In Norwegian it says "omslagsbilde" (Bokmål) and "omslagsbilete" (Nynorsk). |
-| UI-019 | Favorites apply to albums and artists, and MUST be available from the media browser. A favorite artist does not make its albums favorites. There are no ratings. |
+| UI-044 | The user MUST be able to rate an album from one to five stars, on its page and from its context menu. Clicking the star that is the current rating MUST remove the rating. Clicking another star changes it. Ratings are optional, survive rescans, and are stored by the application only, never in audio files. |
+| UI-045 | Favorites MUST be shown with a heart, so that they are not confused with ratings (UI-044). |
+| UI-019 | Favorites apply to albums and artists, and MUST be available from the media browser. A favorite artist does not make its albums favorites. Albums can also be rated (UI-044). |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
 | QUE-003 | Queued items MUST NOT be removable, the queue MUST NOT be clearable, and it MUST NOT survive an app restart. The one concession: the user MAY restart the current album or mixtape. |

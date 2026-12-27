@@ -421,3 +421,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Decision:** Albums are tagged with languages from the context menu, also many at once through an artist or folders. The tags do not affect recommendations yet.
 - **Rationale:** The language field in the user's files said English for 250 of 251 albums, also Norwegian ones. Guessing from titles is unreliable and would need another framework that exists only on Apple's systems (TBD-023).
 - **Requirements:** META-026, META-002
+
+## D-081 — Star ratings help Home
+- **Status:** Accepted (2026-12-27)
+- **Decision:** Albums can be rated from one to five stars. Clicking the current rating removes it, as decided by the user. Favorites change from a star to a heart. Home uses ratings, favorites and listening, and offers "Suggest less often". Similar albums use none of these.
+- **Rationale:** The listening history is short, so it cannot tell which albums the user loves but has not played for years. Favorites and listening say only what the user likes, never what they do not.
+- **Consequences:** UI-019 changes. It said that there are no ratings.
+- **Requirements:** UI-044, UI-045, REC-010 to REC-013, UI-019

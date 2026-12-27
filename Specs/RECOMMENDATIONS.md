@@ -2,7 +2,7 @@
 
 Refer to section 12, UI-005 to UI-007 and TBD-021 of `../SPECIFICATION.md`, and D-079.
 
-**Status:** what the user meets is decided (REC-001 to REC-009). The method below is a proposal under test. Its numbers are starting values. Nothing is built.
+**Status:** what the user meets is decided (REC-001 to REC-013). The method below is a proposal under test. Its numbers are starting values. Nothing is built.
 
 ## Limits
 - Everything is computed on the Mac. Audio files are only read.
@@ -34,12 +34,20 @@ Each track is divided into short, overlapping windows. The median and the spread
 5. **Genre** adds a little when it matches (REC-002).
 
 ## Home
-- `score = (1 − h) · default mood for the hour + h · habit + freshness`
+The recommendations in Home are important to the user (2026-12-27).
+
+- **Suitable for the hour:** `fit = (1 − h) · default mood for the hour + h · habit`. Albums that do not fit are left out, however much the user likes them.
+- **Order among those:** by liking and freshness.
+- **Liking** comes from the rating, favorites and listening. Without a rating it is estimated, `(Σ similarity · rating + k · the user's average) / (Σ similarity + k)`, and counts only a little. Similar sound does not mean equally good, and people mostly rate what they like.
+- Playing an album through from Home counts for it. "Suggest less often" counts clearly against it (REC-011). An album shown often and never chosen rests (REC-012).
 - Habit is similarity to each album played around that hour, where recent listening counts more. The albums are not averaged, because the average of jazz and metal is something the user never plays.
 - `h = n / (n + 20)`, where n is the number of album listens around that hour.
-- Freshness rises with the time since the album was last played. Some places are kept for albums the user knows (REC-007), and albums that are nearly alike are spread out.
+- Freshness rises with the time since the album was last played. Some places are kept for albums the user knows (REC-007), and some for albums that are unrated or never played (REC-010), and albums that are nearly alike are spread out.
 
-## The test
+## The test of Home
+Before Home is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
+
+## The test of similarity
 1. About 40 varied albums are measured outside the app.
 2. The user answers about 100 questions: "Is A more like B or C?", also with "can't say". Judging the nearest match alone would mislead, because among 40 albums even the nearest can be far away.
 3. The weights start equal, and are fitted to the answers but held close to equal. They are checked on albums left out of the fitting, against chance and against loudness and genre alone.
