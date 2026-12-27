@@ -217,6 +217,12 @@ actor LibraryStore {
         ) WITHOUT ROWID;
         CREATE INDEX not_similar_other ON not_similar(other_id);
         """,
+        // Unusual MP3 files can be opened now, so files that could not be are tried once more.
+        """
+        UPDATE tracks SET measurement_state = 'not_measured', measurement_error = NULL
+            WHERE measurement_state = 'failed'
+                AND measurement_error = 'The file cannot be opened as audio.';
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
