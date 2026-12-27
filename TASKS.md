@@ -153,11 +153,14 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
 ## Bugs to fix later
-- [ ] **Back forgets the chosen artist.** Reported by the user (2026-12-27).
-  - **To reproduce:** choose an artist far down in Artists, open one of the albums, and click the back button.
-  - **Expected:** the same artist is still chosen, with the list in the same position.
-  - **Actual:** the list is in the same position, but the first artist is chosen and its albums are shown.
-  - **Found so far:** the choice is lost, not only drawn wrongly. The saved state afterwards has no chosen artist, and `GroupsView` in `AlbumGrid.swift` then shows the first one. The only code that can clear it is the selection of the list, which stores "nothing chosen" when macOS reports that. When macOS does so is not confirmed. Genres use the same view and probably have the same bug.
+- [x] **Back forgets the chosen artist or genre.** Reported by the user (2026-12-27). Fixed (2026-12-27). Waits for the user's check.
+  - **Cause:** a click on the back button makes macOS report that nothing is chosen in the list, and Kvil stored that. It then showed the first artist. The choice now stays until another is made.
+  - **Files:** `Browser.swift`, `AlbumGrid.swift`. **Tests:** `Scripts/test.sh`, 370 pass (1 new). No existing test was changed.
+  - **Checked:** off-screen with the real back button, in Artists and Genres. The choice was lost 8 of 8 times before, and kept 4 of 4 times after, with the same row highlighted and the list in the same position.
+- [ ] **Back forgets the selected folder** in Music Folders, for the same reason, and shows the overview instead. Found while fixing the bug above (2 of 2 times).
+- [ ] **The search for album art hides why it failed.** Reported by the user (2026-12-27): the message only says that the services could not be reached. The user wants to see the HTTP or network error, and to know whether Kvil must be approved by the services.
+  - **Found:** MusicBrainz needs no approval, only a name and a contact address in each request, which Kvil sends. When it is too busy as a whole, it refuses requests from everyone with HTTP 503. On 2026-12-27 it refused 9 of 14 test requests, sent three seconds apart, for that reason. Kvil tries four times, so an album can fail by chance.
+  - `AlbumArtFinder.run` drops the error. An answer that cannot be read is also reported as a service that could not be reached.
 
 ## Before the public alpha
 Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
