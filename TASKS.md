@@ -42,6 +42,9 @@
 - [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
 - [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012). Leaves out artists that are never recommended (REC-014).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
+- [x] **Bug: the menu of a similar album was that of the first album in the row** (REC-005). Found by the user. Fixed (2026-12-28). A list opens one context menu for each of its rows, so "Not Similar" and all other commands acted on the first album. Each album now has its own (`OwnMenu.swift`). Waits for the user's check.
+  - **Tests:** `Scripts/test.sh`, 390 pass (2 new). No existing test was changed. Also checked with a click on every album in a row, at two window sizes, and with the row scrolled.
+  - **Performance:** opening an album page takes as long as before.
 - [x] **Fill short rows of similar albums** up to six (REC-004). Asked for by the user. Built (2026-12-27). Waits for the user's check.
   - **Tests:** `Scripts/test.sh`, 388 pass (2 new). No existing test was changed.
 - [x] **Never recommend an artist** (REC-014, D-083). Asked for by the user. Complete (2026-12-27), before the test of Home. Checked by the user: an exempt artist is gone from a page where the artist would have come first.

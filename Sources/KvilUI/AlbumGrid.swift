@@ -30,11 +30,23 @@ extension AlbumGrid where Header == EmptyView {
 struct AlbumTile: View {
     let album: LibraryAlbum
     let session: AppSession
-    /// Set where the album is shown because it is similar to another (REC-005).
+    /// Set where the album is shown because it is similar to another (REC-005). That is in a list.
     var markNotSimilar: (() -> Void)?
     @ViewState private var isHovered = false
 
     var body: some View {
+        if let markNotSimilar {
+            tile.ownMenu {
+                Button("Not Similar", action: markNotSimilar)
+                Divider()
+                AlbumCommands(album: album, session: session)
+            }
+        } else {
+            tile.contextMenu { AlbumCommands(album: album, session: session) }
+        }
+    }
+
+    private var tile: some View {
         VStack(alignment: .leading, spacing: 4) {
             Button { session.browser.open(.album(album.id)) } label: {
                 CoverView(album, .grid, model: session.model)
@@ -61,13 +73,6 @@ struct AlbumTile: View {
             Text(PlaybackText.artist(album)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .onHover { isHovered = $0 }
-        .contextMenu {
-            if let markNotSimilar {
-                Button("Not Similar", action: markNotSimilar)
-                Divider()
-            }
-            AlbumCommands(album: album, session: session)
-        }
     }
 }
 
