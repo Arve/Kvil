@@ -34,6 +34,8 @@ public struct LibraryAlbum: Identifiable, Equatable, Sendable {
     public var originalDate: String? = nil
     /// Nil for compilations and unknown artists (META-019).
     public var artistID: Int64? = nil
+    /// One to five stars. Nil when not rated, which says nothing about the album (REC-010).
+    public var rating: Int? = nil
 
     /// The year of this release, as tagged.
     public var year: String? { date.flatMap(yearPart) }

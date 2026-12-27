@@ -151,6 +151,7 @@
 "Prevent DAC Clipping" = "Hindre klipping i DAC-en";
 "Previous" = "Forrige";
 "Previous Track" = "Forrige spor";
+"Rating" = "Vurdering";
 "Reading %lld of %lld files" = "Leser %lld av %lld filer";
 "Recently Added" = "Nylig lagt til";
 "Recently Played" = "Nylig spilt";
@@ -159,6 +160,7 @@
 "Remove" = "Fjern";
 "Remove Chosen Album Art" = "Fjern valgt omslagsbilde";
 "Remove Found Album Art" = "Fjern funnet omslagsbilde";
+"Remove Rating" = "Fjern vurderingen";
 "Remove from Favorites" = "Fjern fra Favoritter";
 "Rescan" = "Skann på nytt";
 "Results could not be saved beside the music" = "Resultatene kunne ikke lagres ved siden av musikken";

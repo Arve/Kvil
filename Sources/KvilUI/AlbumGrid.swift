@@ -52,7 +52,7 @@ struct AlbumTile: View {
             HStack(spacing: 4) {
                 Text(PlaybackText.title(album)).lineLimit(1)
                 if album.isFavorite {
-                    Image(systemName: "star.fill").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "heart.fill").font(.caption).foregroundStyle(.secondary)
                         .accessibilityLabel("Favorite")
                 }
             }
@@ -76,6 +76,13 @@ struct AlbumCommands: View {
         Divider()
         Button(album.isFavorite ? "Remove from Favorites" : "Add to Favorites") {
             session.model.setFavorite(album, !album.isFavorite)
+        }
+        Menu("Rating") {
+            ForEach(1...5, id: \.self) { stars in
+                Toggle(
+                    RatingStars.title(stars),
+                    isOn: Binding { album.rating == stars } set: { _ in session.model.toggleRating(album, stars) })
+            }
         }
         if !album.isSingle {
             Button("Find Missing Album Art") { session.artFinder.find(album) }
@@ -146,7 +153,7 @@ struct GroupsView: View {
                             Text(group.name).lineLimit(1)
                             if let artist = group.artist, artist.isFavorite {
                                 Spacer()
-                                Image(systemName: "star.fill").font(.caption)
+                                Image(systemName: "heart.fill").font(.caption)
                                     .foregroundStyle(.secondary).accessibilityLabel("Favorite")
                             }
                         }

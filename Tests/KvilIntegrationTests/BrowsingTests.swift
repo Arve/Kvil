@@ -144,6 +144,28 @@ struct BrowsingTests {
         #expect(await eventually { rig.albums("One").first?.isFavorite == true })
     }
 
+    @Test("UI-044: two quick clicks on the same star leave the album unrated")
+    func rating() async throws {
+        let (rig, _, _) = try await setup()
+        let album = try #require(rig.albums("One").first)
+        rig.model.toggleRating(album, 3)
+        #expect(await eventually { rig.albums("One").first?.rating == 3 })
+        let rated = try #require(rig.albums("One").first)
+        rig.model.toggleRating(rated, 3)
+        #expect(await eventually { rig.albums("One").first?.rating == nil })
+        rig.model.toggleRating(album, 4)
+        rig.model.toggleRating(album, 4)
+        rig.model.setFavorite(album, true)
+        #expect(
+            await eventually {
+                let album = rig.albums("One").first
+                return album?.isFavorite == true && album?.rating == nil
+            })
+    }
+
+    @Test("UI-045: favorites have a heart, not a star")
+    func heart() { #expect(BrowserSection.favorites.symbol == "heart") }
+
     @Test("PLAY-001, PLAY-007: Control Center can seek; with seeking off it only shows the position")
     func controlCenterSeeking() async throws {
         let (rig, session, media) = try await setup()

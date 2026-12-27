@@ -408,3 +408,23 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** Both services are open and need no account. Apple's service was ruled out by the user. A wrong image is worse than none.
 - **Consequences:** SEC-001 has one exception. Both services, and the Internet Archive, which hosts the images, see the user's IP address. The question about consent says so. MusicBrainz allows one request a second, so many albums take time.
 - **Requirements:** META-007, META-008, META-010, META-023 to META-025, SEC-001, SEC-003, UI-021, UI-043
+
+## D-079 — Similar albums are found by how they sound
+- **Status:** Accepted (2026-12-27). What the user meets was decided by the user. The method is being tested.
+- **Decision:** An album's page shows similar albums, and Home shows recommendations that follow the time of day. Both compare how the music sounds, from several measurements together. "Not similar" affects only the pair. No reasons are shown.
+- **Rationale:** Someone who browses often opens an album to find something related, and hears at once whether a match is right. Tempo or genre alone misleads: rap at 83 BPM can be far more intense than a classical piece. In the user's library, 23 % of the albums have a genre, and none of those checked had tags for tempo, mood or lyrics.
+- **Consequences:** Culture and lyrics are not considered. The files may have to be read in full once more. That is decided only after a test, in which the new measurements must clearly beat loudness and genre alone.
+- **Requirements:** REC-001 to REC-009, UI-005 to UI-007
+
+## D-080 — The user tags languages
+- **Status:** Accepted (2026-12-27)
+- **Decision:** Albums are tagged with languages from the context menu, also many at once through an artist or folders. The tags do not affect recommendations yet.
+- **Rationale:** The language field in the user's files said English for 250 of 251 albums, also Norwegian ones. Guessing from titles is unreliable and would need another framework that exists only on Apple's systems (TBD-023).
+- **Requirements:** META-026, META-002
+
+## D-081 — Star ratings help Home
+- **Status:** Accepted (2026-12-27)
+- **Decision:** Albums can be rated from one to five stars. Clicking the current rating removes it, as decided by the user. Favorites change from a star to a heart. Home uses ratings, favorites and listening, and offers "Suggest less often". Similar albums use none of these.
+- **Rationale:** The listening history is short, so it cannot tell which albums the user loves but has not played for years. Favorites and listening say only what the user likes, never what they do not.
+- **Consequences:** UI-019 changes. It said that there are no ratings.
+- **Requirements:** UI-044, UI-045, REC-010 to REC-013, UI-019

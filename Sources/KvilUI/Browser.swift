@@ -28,7 +28,7 @@ enum BrowserSection: String, Identifiable, Codable {
         case .artists: "music.microphone"
         case .albums: "square.stack"
         case .genres: "guitars"
-        case .favorites: "star"
+        case .favorites: "heart"
         case .folders: "folder"
         }
     }

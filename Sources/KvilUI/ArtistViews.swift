@@ -1,7 +1,7 @@
 import KvilLibrary
 import SwiftUI
 
-/// An artist's name and star above the albums (UI-019).
+/// An artist's name and heart above the albums (UI-019).
 struct ArtistHeader: View {
     let group: AlbumGroup
     let session: AppSession
@@ -12,7 +12,7 @@ struct ArtistHeader: View {
             if let artist = group.artist {
                 Button(
                     ArtistCommands.title(artist),
-                    systemImage: artist.isFavorite ? "star.fill" : "star"
+                    systemImage: artist.isFavorite ? "heart.fill" : "heart"
                 ) { session.model.setFavorite(artist, !artist.isFavorite) }
                 .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
                 .controlSize(.large).help(ArtistCommands.title(artist))

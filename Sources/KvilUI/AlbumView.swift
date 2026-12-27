@@ -106,6 +106,7 @@ struct AlbumView: View {
                 ) {
                     Text($0).font(.caption).foregroundStyle(.secondary)
                 }
+                RatingStars(album: album, model: model).padding(.top, 6)
                 // Controls for what is playing belong here only if that is this album (UI-027).
                 if isPlayingAlbum { LargeControls(player: player).padding(.top, 12) }
                 actions.padding(.top, 16)
@@ -137,7 +138,7 @@ struct AlbumView: View {
                 }
                 Button(
                     album.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                    systemImage: album.isFavorite ? "star.fill" : "star"
+                    systemImage: album.isFavorite ? "heart.fill" : "heart"
                 ) { model.setFavorite(album, !album.isFavorite) }
                 .help(album.isFavorite ? "Remove from Favorites" : "Add to Favorites")
                 Menu("Album Art", systemImage: "photo") { coverCommands }

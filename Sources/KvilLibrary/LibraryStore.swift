@@ -180,6 +180,13 @@ actor LibraryStore {
             album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE, file TEXT
         );
         """,
+        // Without a row, the album is not rated (UI-044).
+        """
+        CREATE TABLE ratings (
+            album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+            stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5)
+        );
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -526,9 +533,9 @@ actor LibraryStore {
                     $0.int64(0)
                 })
             for id in Set(albums.keys).union(claimed).subtracting(used) {
-                // A merged album keeps the favorite and the chosen cover of its parts.
+                // A merged album keeps the favorite, the rating and the chosen cover of its parts.
                 if let new = successor[id], new != id {
-                    for table in ["favorites", "chosen_covers", "found_art"] {
+                    for table in ["favorites", "ratings", "chosen_covers", "found_art"] {
                         try db.run("UPDATE OR IGNORE \(table) SET album_id = ? WHERE album_id = ?", new, id)
                     }
                     try db.run(
@@ -717,7 +724,7 @@ actor LibraryStore {
                 min(CASE WHEN r.track_id IS NULL THEN t.date ELSE r.value END),
                 EXISTS (SELECT 1 FROM favorites f WHERE f.album_id = a.id), min(t.added_at),
                 min(CASE WHEN o.track_id IS NULL THEN t.original_date ELSE o.value END),
-                a.artist_id
+                a.artist_id, (SELECT stars FROM ratings WHERE album_id = a.id)
             FROM albums a JOIN tracks t ON t.album_id = a.id
                 LEFT JOIN track_corrections r ON r.track_id = t.id AND r.field = 'releaseYear'
                 LEFT JOIN track_corrections o ON o.track_id = t.id AND o.field = 'originalYear'
@@ -733,7 +740,8 @@ actor LibraryStore {
                 genres: (genres[$0.int64(0)] ?? []).sorted(), date: $0.optionalString(8),
                 isFavorite: $0.bool(9), lastPlayed: played[$0.int64(0)],
                 addedAt: Date(timeIntervalSince1970: $0.double(10)),
-                originalDate: $0.optionalString(11), artistID: $0.optionalInt64(12))
+                originalDate: $0.optionalString(11), artistID: $0.optionalInt64(12),
+                rating: $0.optionalInt64(13).map(Int.init))
         }
     }
 
@@ -829,6 +837,18 @@ actor LibraryStore {
                 Date().timeIntervalSince1970, album)
         } else {
             try db.run("DELETE FROM favorites WHERE album_id = ?", album)
+        }
+    }
+
+    /// The current rating again removes it (UI-044).
+    func toggleRating(_ album: Int64, _ stars: Int) throws {
+        try db.transaction {
+            let current = try db.query("SELECT stars FROM ratings WHERE album_id = ?", album) { $0.int(0) }.first
+            if current == stars {
+                try db.run("DELETE FROM ratings WHERE album_id = ?", album)
+            } else {
+                try db.run("INSERT OR REPLACE INTO ratings SELECT id, ? FROM albums WHERE id = ?", stars, album)
+            }
         }
     }
 
