@@ -1,40 +1,47 @@
 # Recommendations subsystem specification
 
-Refer to section 12, UI-005 and TBD-021 of `../SPECIFICATION.md`.
+Refer to section 12, UI-005 to UI-007 and TBD-021 of `../SPECIFICATION.md`, and D-079.
 
-**Status:** the user wants mood-based recommendations (2026-12-26). The rest of this file is a proposal to discuss before P7 starts, not a set of requirements. Nothing is built.
+**Status:** what the user meets is decided (REC-001 to REC-009). The method below is a proposal under test. Its numbers are starting values. Nothing is built.
 
-## Limits that already apply
-- Everything is computed on the Mac. No external AI, telemetry or uploads.
-- A recommendation should be explainable and repeatable.
-- Audio files are only read.
-- Values that cannot be found are "unknown", never guessed (META-004).
+## Limits
+- Everything is computed on the Mac. Audio files are only read.
+- Values that cannot be found are "unknown", never guessed (META-004). Calculated values are stored in the database only.
+- Similarity describes how music sounds, not its lyrics or culture.
 
-## What can describe the mood
-Tempo (BPM) alone is a weak sign: a slow track can be calm or crushingly heavy. It is combined with other measurements.
+## Measurements
+Each track is divided into short, overlapping windows. The median and the spread over the track are kept.
 
-| Measurement | Suggests | Source |
+| Group | Describes | Source |
 |---|---|---|
-| Integrated Loudness and Loudness Range | Intense or gentle, even or dramatic | Stored by the full pass |
-| Movement of the level from moment to moment | Punchy or smooth | Groove data, roughly |
-| Tempo | Slow or fast | BPM tag, or else groove data, roughly |
-| Density of notes and drum hits | Busy or sparse. Helps against half and double tempo | New analysis |
-| Brightness (treble against bass) | Dark or bright | New analysis |
-| Major or minor key | Unreliable as a sign of mood | New analysis |
+| Bass weight | Share of the energy in the deep bass | New analysis |
+| Attack | How hard and sharp the hits are | New analysis |
+| Busyness | Notes and hits per second | New analysis |
+| Brightness and roughness | Smooth or harsh, dark or bright | New analysis |
+| Steadiness | Constant pressure, or rising and falling | Loudness Range and loudness blocks, stored by the full pass |
+| Tempo | Slow or fast. Counts less when the beat is unclear | New analysis |
+| Loudness | Small weight: it mostly tells how the album was mastered | Stored by the full pass |
 
-These describe energy, from calm to intense, better than whether music is happy or sad. Prefer words such as "calm", "driving", "dark" and "more like this" to "sad".
+- Volume is removed before the other measurements.
+- Half and double tempo are easily confused, so 70 and 140 BPM count as close. Music without a steady beat has an unknown tempo.
+- Major and minor keys are not used. They say little about mood.
 
-## Tempo
-1. **Tag:** use the BPM tag if there is one. Kvil does not read it today.
-2. **Groove data:** 20 peak levels a second for each side (section 9.2). A steady beat shows as a repeating pattern, so no file is read again. Expected to be weak for heavily compressed music, because the peaks are nearly flat and all frequencies are mixed.
-3. **New analysis:** find where notes and drum hits begin, separately for bass, middle and treble, about 100 times a second, while the full pass decodes the file. Apple's Accelerate framework is enough, without external dependencies. Tracks that are already measured must be read in full once more.
+## From measurements to similarity
+1. **Scale.** Skewed values are put on a logarithmic scale. Then `z = (x − median) / (1.4826 × MAD)` against the library, limited to ±3. MAD is the median distance from the median.
+2. **Groups.** Measurements in one group are averaged, so that related ones do not count several times.
+3. **Albums.** An album is the mean μ and the variation σ of its tracks. `d² = Σ w · [(μa − μb)² + (σa − σb)²]` over the groups. With few tracks, σ is pulled towards what is typical for the library.
+4. **Albums that resemble everything.** `d` is divided by √(ra · rb), where r is the distance to the tenth nearest album.
+5. **Genre** adds a little when it matches (REC-002).
 
-- Half and double tempo are easily confused (70 and 140 BPM). This matters more for mood than an error of a few BPM.
-- Music without a steady beat, such as ambient or rubato, has an unknown tempo.
-- Calculated values are stored in the database only, and marked as estimates.
+## Home
+- `score = (1 − h) · default mood for the hour + h · habit + freshness`
+- Habit is similarity to each album played around that hour, where recent listening counts more. The albums are not averaged, because the average of jazz and metal is something the user never plays.
+- `h = n / (n + 20)`, where n is the number of album listens around that hour.
+- Freshness rises with the time since the album was last played. Some places are kept for albums the user knows (REC-007), and albums that are nearly alike are spread out.
 
-## Suggested order of work
-1. Try the stored measurements first. Compare the calculated tempo with tracks that have a BPM tag, and let the user judge whether the order from calm to intense feels right.
-2. Only if that is not good enough, add one new analysis that collects everything missing, so that the library is read only once more. It must not slow down the existing full pass unnoticed (PERF-004).
-3. Recommend whole albums (PROD-002). An album's mood includes how much it varies, because an average hides one that goes from quiet to loud.
-4. Learn from local listening (UI-005), such as calmer albums late in the evening.
+## The test
+1. About 40 varied albums are measured outside the app.
+2. The user answers about 100 questions: "Is A more like B or C?", also with "can't say". Judging the nearest match alone would mislead, because among 40 albums even the nearest can be far away.
+3. The weights start equal, and are fitted to the answers but held close to equal. They are checked on albums left out of the fitting, against chance and against loudness and genre alone.
+4. Tempo is checked with synthetic files of known tempo and a few tracks that the user taps along to. No BPM tags were found in the user's files.
+5. The time for the whole library is estimated. A new analysis must not slow down the existing full pass unnoticed (PERF-004).

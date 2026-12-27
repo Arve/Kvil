@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.37.0  
+**Version:** 0.38.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -93,6 +93,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-023 | An image in an album's folder MUST be accepted in any format that macOS can read. If an image is damaged, the next candidate MUST be tried. |
 | META-024 | The user MUST be able to search online for missing album art, for one album from its menu, or for one or more folders, with the folders below them, from the folder view. The search MUST run in the background without getting in the way, and only when the user starts it (META-008). |
 | META-025 | An image found online MUST be used only when the match is clear. It is stored by the application, never in music folders, and only for albums without album art of their own. |
+| META-026 | The user MUST be able to tag albums with one or more languages, or as instrumental, from the context menu of an album, an artist (all of the artist's albums) and one or more folders (all albums in them). Tagging an artist or a folder MUST NOT replace what the user has set for an album by itself. The tag can be cleared, is a user correction (META-002), and is never taken from the language field in audio files, which is unreliable. |
 
 #### 5.2.1 Multi-disc grouping
 
@@ -427,9 +428,23 @@ Any loudness-dependent groove modulation is an artistic approximation, not an ac
 
 ## 12. Recommendations
 
-Recommendations MUST be computed locally. They MAY use genre, artist and album relationships, listening history, recently played tracks, user behaviour and time-of-day listening patterns. They MAY also use measurements of the music itself, such as loudness and tempo, so that recommendations can follow the mood of the music. Which measurements, and how the user meets this, is open (TBD-021). A proposal is in `Specs/RECOMMENDATIONS.md`.
+Recommendations MUST be computed locally. They MAY use genre, artist and album relationships, listening history, recently played tracks, user behaviour and time-of-day listening patterns, and measurements of the music itself.
 
-External AI services MUST NOT be used. The recommendation system SHOULD be explainable and sufficiently deterministic to debug.
+External AI services MUST NOT be used. Recommendations SHOULD be sufficiently explainable and deterministic to debug. The interface does not show the reasons (REC-008).
+
+| ID | Requirement |
+|---|---|
+| REC-001 | An album's page MUST show a row of similar albums. |
+| REC-002 | Similarity MUST combine several measurements of how the music sounds. It MUST NOT rest on tempo or genre alone. A matching genre MAY count a little. A missing genre MUST count neither for nor against. |
+| REC-003 | The row of similar albums MUST show at most one album by the same artist. |
+| REC-004 | If no more albums are similar enough, the row MUST show fewer, instead of poor matches. |
+| REC-005 | The context menu of a similar album MUST offer "Not similar". It removes that pair in both directions, affects no other albums, survives rescans and can be undone. |
+| REC-006 | Home MUST show recommended albums that follow the time of day, such as quiet, contemplative music after midnight. They MUST NOT change while the user looks at them. Defaults apply at first, and the user's own listening takes over as the history grows (UI-005, UI-007). |
+| REC-007 | The recommendations in Home MUST mix albums the user knows with albums that are forgotten or never played. |
+| REC-008 | The interface MUST NOT explain why an album is recommended. |
+| REC-009 | Recommendations are whole albums, not single tracks. |
+
+How the similarity is computed is in `Specs/RECOMMENDATIONS.md`. It is not settled until a test with the user's own music has been judged by the user (TBD-021).
 
 ## 13. Security and privacy
 
@@ -482,7 +497,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-018 | (P10) What does a menu bar icon show about what is playing, and what can be controlled from it? Discussed with the user when P10 starts. |
 | TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
 | TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
-| TBD-021 | (P7) How do mood-based recommendations work? Does the user pick a mood, does Kvil suggest one from the time of day and habits, or both? Which measurements are used, and is a new analysis of all files worth it? Discussed with the user when P7 starts. |
+| TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-009).** Still open: which measurements and weights are used, and whether a new analysis of all files is worth it. A test decides. Language as a part of similarity is left for a future version. |
 | TBD-022 | (P14) Languages. **Resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Measured values look the same in every language (UI-042). |
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. |
 

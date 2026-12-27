@@ -10,7 +10,7 @@
 - [x] P4 — Browse UI, file browser (UI-011–UI-018), Now Playing and macOS media controls.
 - [x] P5 — Full pass (SHA-256, R128/ReplayGain, groove data), sidecar logs and normalization.
 - [ ] P6 — WiiM UPnP server/control point and device volume.
-- [ ] P7 — Local recommendations, also by mood. Discuss with the user first (TBD-021, `Specs/RECOMMENDATIONS.md`).
+- [ ] P7 — Local recommendations (REC-001 to REC-009, D-079, TBD-021, `Specs/RECOMMENDATIONS.md`), and tagging albums with language (META-026, D-080). Started 2026-12-27.
 - [x] P8 — Metal vinyl rendering, including depth maps from groove data. (Reviewed again before the public alpha.)
 - [ ] P9 — Hardening, privacy/security and packaging.
 - [ ] P10 — Menu bar icon with what is playing. Discuss with the user first (TBD-018).
@@ -18,6 +18,15 @@
 - [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
 - [x] P13 — Album art (META-023 to META-025, UI-021, UI-043, D-078): any image format in folders, and a search for missing album art that the user starts, for an album or for folders.
 - [x] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). In Bokmål and Nynorsk.
+
+### P7 — Recommendations
+- **Status:** in progress. The method is tested outside the app before anything is built.
+- [ ] **Step 1, test of similarity:** measure about 40 varied albums, and let the user answer about 100 questions of the form "Is A more like B or C?".
+- [ ] **Step 2, decide** with the user, from the result, whether all files are analysed again.
+- [ ] **Step 3, similar albums** on the album page, with "Not similar" (REC-001 to REC-005, REC-008, REC-009).
+- [ ] **Step 4, Home** (REC-006, REC-007).
+- [ ] **Language tags** (META-026). Independent of the other steps.
+- **Future, not part of P7:** language as a part of similarity.
 
 ### P13 — Album art
 - **Status:** complete (2026-12-27), checked by the user with the real services.
