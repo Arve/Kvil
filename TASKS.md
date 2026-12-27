@@ -23,8 +23,9 @@
 - **Status:** built (2026-12-27). Waiting for the user's check with the real services.
 - **Requirements:** META-007, META-008, META-010, META-023 to META-025, SEC-001, SEC-003, UI-021, UI-043.
 - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `CoverStore.swift`, `LibraryStore.swift` (schema 8), and the menus, settings and translations.
-- **Tests:** `Scripts/test.sh`, 333 pass (24 new). No existing test was changed. The services are simulated, never contacted.
+- **Tests:** `Scripts/test.sh`, 334 pass (25 new). No existing test was changed. The services are simulated, never contacted.
 - **Performance:** same as before on every page. Under 1 % while searching. Checking a library on a network drive takes about a minute the first time.
+- **The user's check so far (2026-12-27):** images are found and stored. The whole page moved up when the result was shown: the message took part in the page's size, and macOS asked for its height at almost no width. It is now an overlay, with a test that fails with the old layout. The shift itself could not be provoked, so the user checks this again.
 - **Also fixed:** the check in `Scripts/test.sh` that the picture for turning the record is bundled could not fail since P14.
 - **Decisions:** D-078.
 

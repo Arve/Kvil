@@ -158,8 +158,16 @@ final class AlbumArtFinder {
     }
 }
 
+extension View {
+    /// An overlay, because it must not take part in the size of the page. As a safe area it once
+    /// pushed all of the content out of the window: macOS asked for its height at almost no width.
+    func albumArtStatus(_ finder: AlbumArtFinder) -> some View {
+        overlay(alignment: .bottom) { AlbumArtStatus(finder: finder) }
+    }
+}
+
 /// Progress and result, at the bottom of the sidebar, where they cover nothing.
-struct AlbumArtStatus: View {
+private struct AlbumArtStatus: View {
     let finder: AlbumArtFinder
 
     var body: some View {
@@ -191,7 +199,6 @@ struct AlbumArtStatus: View {
     private func row(_ text: String, @ViewBuilder button: () -> some View) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(text).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
             button().labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
         }
         .padding(12)

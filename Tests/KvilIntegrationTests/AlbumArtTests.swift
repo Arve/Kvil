@@ -1,5 +1,6 @@
 import AppKit
 import KvilNetwork
+import SwiftUI
 import Testing
 
 @testable import KvilLibrary
@@ -167,5 +168,29 @@ struct AlbumArtFinderTests {
         #expect(AlbumArtFinder.query(album) == nil)
         (album.title, album.isSingle) = ("Rites", true)
         #expect(AlbumArtFinder.query(album) == nil)
+    }
+}
+
+extension AlbumArtFinderTests {
+    @Test("UI-037, META-024: progress and results never change the size of the window's content")
+    func size() async throws {
+        try await scan(["One"])
+        // macOS sometimes asks for the height at almost no width, where text has one letter a line.
+        func heights() -> [CGFloat] {
+            [1, 40, 160, 300].map { width in
+                NSHostingController(rootView: Color.clear.frame(minHeight: 100).albumArtStatus(finder))
+                    .sizeThatFits(in: CGSize(width: width, height: 0)).height
+            }
+        }
+        let before = heights()
+        service.answer = { _ in
+            try await Task.sleep(for: .milliseconds(300))
+            return .nothing
+        }
+        finder.find(try #require(rig.albums("One").first))
+        #expect(await eventually { finder.state == .searching(done: 0, total: 1) })
+        #expect(heights() == before)
+        #expect(await eventually { result != nil })
+        #expect(heights() == before)
     }
 }
