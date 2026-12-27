@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
   <title>Turn the record over</title>
-  <!-- One colour only: Musica uses the shape and gives it its own colour. -->
+  <!-- One colour only: Kvil uses the shape and gives it its own colour. -->
   <g transform="translate(50 50)">
     <path id="record" transform="rotate(-14)" fill="#000" fill-rule="evenodd" d="M-39 0A39 13.26 0 1 0 39 0A39 13.26 0 1 0 -39 0Z M-32.25 0A32.25 10.965 0 1 0 32.25 0A32.25 10.965 0 1 0 -32.25 0Z M-30 0A30 10.2 0 1 0 30 0A30 10.2 0 1 0 -30 0Z M-24 0A24 8.16 0 1 0 24 0A24 8.16 0 1 0 -24 0Z M-22 0A22 7.48 0 1 0 22 0A22 7.48 0 1 0 -22 0Z M-16.5 0A16.5 5.61 0 1 0 16.5 0A16.5 5.61 0 1 0 -16.5 0Z M-14 0A14 4.76 0 1 0 14 0A14 4.76 0 1 0 -14 0Z M-4.5 0A4.5 1.53 0 1 0 4.5 0A4.5 1.53 0 1 0 -4.5 0Z"/>
     <g id="arrow-over">

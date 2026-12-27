@@ -1,0 +1,250 @@
+import Foundation
+import KvilLibrary
+import Observation
+
+enum BrowserSection: String, Identifiable, Codable {
+    case home, recentlyPlayed, artists, albums, genres, favorites, folders
+    var id: String { rawValue }
+
+    /// The sidebar's groups.
+    static let library: [BrowserSection] = [.recentlyPlayed, .artists, .albums, .genres, .favorites]
+    static let files: [BrowserSection] = [.folders]
+
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .recentlyPlayed: "Recently Played"
+        case .artists: "Artists"
+        case .albums: "Albums"
+        case .genres: "Genres"
+        case .favorites: "Favorites"
+        case .folders: "Music Folders"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .home: "house"
+        case .recentlyPlayed: "clock"
+        case .artists: "music.microphone"
+        case .albums: "square.stack"
+        case .genres: "guitars"
+        case .favorites: "star"
+        case .folders: "folder"
+        }
+    }
+}
+
+extension [LibraryAlbum] {
+    /// Newest first (UI-032).
+    var recentlyAdded: [LibraryAlbum] {
+        filter { $0.addedAt != nil }.sorted { $0.addedAt! > $1.addedAt! }
+    }
+    /// Newest first (UI-003, UI-023).
+    var recentlyPlayed: [LibraryAlbum] {
+        filter { $0.lastPlayed != nil }.sorted { $0.lastPlayed! > $1.lastPlayed! }
+    }
+    var favorites: [LibraryAlbum] { filter(\.isFavorite) }
+}
+
+enum Route: Hashable, Codable {
+    /// Optionally with a track to point out.
+    case album(Int64, track: Int64? = nil)
+    case artistID(Int64)
+    /// For names that are not an artist, such as "Various Artists", and pages kept by older versions.
+    case artist(String)
+    /// What plays, and the queue.
+    case playing
+
+    static func artist(of album: LibraryAlbum) -> Route? {
+        album.artistID.map { .artistID($0) } ?? album.artist.map { .artist($0) }
+    }
+}
+
+/// Albums under one heading, such as an artist or a genre.
+struct AlbumGroup: Identifiable, Equatable {
+    var name: String
+    var albums: [LibraryAlbum]
+    /// Nil for genres, "Various Artists" and "Unknown artist".
+    var artist: LibraryArtist? = nil
+    var id: String { artist.map { "artist:\($0.id)" } ?? name }
+
+    /// By identity where there is one, because two artists can share a name (META-019).
+    static func artists(_ albums: [LibraryAlbum], _ artists: [LibraryArtist] = []) -> [AlbumGroup] {
+        let known = Dictionary(uniqueKeysWithValues: artists.map { ($0.id, $0) })
+        var groups: [Int64: AlbumGroup] = [:]
+        var others: [LibraryAlbum] = []
+        for album in albums {
+            if let artist = album.artistID.flatMap({ known[$0] }) {
+                groups[artist.id, default: AlbumGroup(name: artist.name, albums: [], artist: artist)]
+                    .albums.append(album)
+            } else {
+                others.append(album)
+            }
+        }
+        let rest = group(others, unknown: "Unknown artist") {
+            [$0.artist ?? ($0.isCompilation ? "Various Artists" : nil)]
+        }
+        let unknown = rest.filter { $0.name == "Unknown artist" }
+        return (groups.values + rest.filter { $0.name != "Unknown artist" }).sorted {
+            let order = $0.name.localizedStandardCompare($1.name)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        } + unknown
+    }
+
+    /// Albums without a genre get a group of their own, last (UI-024).
+    static func genres(_ albums: [LibraryAlbum]) -> [AlbumGroup] {
+        group(albums, unknown: "No genre") { $0.genres.isEmpty ? [nil] : $0.genres }
+    }
+
+    /// Spellings that differ only in case belong together.
+    private static func group(
+        _ albums: [LibraryAlbum], unknown: String, by names: (LibraryAlbum) -> [String?]
+    ) -> [AlbumGroup] {
+        var groups: [String: AlbumGroup] = [:]
+        var without = AlbumGroup(name: unknown, albums: [])
+        for album in albums {
+            var seen: Set<String> = []
+            for name in names(album) {
+                guard let name else {
+                    without.albums.append(album)
+                    continue
+                }
+                let key = name.lowercased()
+                guard seen.insert(key).inserted else { continue }
+                groups[key, default: AlbumGroup(name: name, albums: [])].albums.append(album)
+            }
+        }
+        let sorted = groups.values.sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
+        return without.albums.isEmpty ? sorted : sorted + [without]
+    }
+}
+
+extension [AlbumGroup] {
+    var favorites: [AlbumGroup] { filter { $0.artist?.isFavorite == true } }
+}
+
+/// Where the user is in the window.
+@MainActor
+@Observable
+final class Browser {
+    var section: BrowserSection? = .home { didSet { if section != oldValue { path = [] } } }
+    var path: [Route] = []
+    var searchText = ""
+    var isSearching = false
+    var isNowPlaying = false
+    /// The chosen group, by section.
+    var selectedGroup: [BrowserSection: String] = [:]
+    /// Set by the group list, so that typing can find names.
+    @ObservationIgnored var groupNames: [String] = []
+
+    // The file browser. An empty selection shows the overview.
+    private(set) var tree = FolderTree()
+    var selectedFolders: Set<String> = []
+    var expandedFolders: Set<String> = []
+    /// Waits for the user to confirm folders that were not selected directly.
+    var groupingRequest: GroupingRequest?
+
+    @ObservationIgnored private var typed = ""
+    @ObservationIgnored private var lastTyped = Date.distantPast
+
+    /// What is kept between launches (UI-033). Now Playing is not, because the queue is not (QUE-003).
+    struct Place: Codable, Equatable {
+        var section: BrowserSection?
+        var path: [Route]
+        var selectedGroup: [BrowserSection: String]
+        var folders: [String]? = nil
+    }
+    var place: Place {
+        get {
+            Place(
+                section: section, path: path.filter { $0 != .playing }, selectedGroup: selectedGroup,
+                folders: selectedFolders.isEmpty ? nil : selectedFolders.sorted())
+        }
+        set {
+            section = newValue.section ?? .home
+            path = newValue.path
+            selectedGroup = newValue.selectedGroup
+            select(Set(newValue.folders ?? []))
+        }
+    }
+
+    /// Leaves pages whose album or artist is gone.
+    func closeMissing(_ albums: [LibraryAlbum]) {
+        let valid = path.prefix { route in
+            switch route {
+            case .playing: true
+            case .album(let id, _): albums.contains { $0.id == id }
+            case .artistID(let id): albums.contains { $0.artistID == id }
+            case .artist(let name):
+                AlbumGroup.artists(albums).contains { $0.name.lowercased() == name.lowercased() }
+            }
+        }
+        if valid.count < path.count { path = Array(valid) }
+    }
+
+    func open(_ route: Route) {
+        isNowPlaying = false
+        if path.last != route { path.append(route) }
+    }
+
+    /// Shows an album from outside the browser, such as from the playback bar.
+    func showAlbum(_ id: Int64) { open(.album(id)) }
+
+    /// The page with the playing album and the queue (UI-038). Goes back to it if it is open.
+    func showPlaying() {
+        if let index = path.firstIndex(of: .playing) { path.removeSubrange((index + 1)...) }
+        open(.playing)
+    }
+
+    // MARK: Folders
+
+    /// Drops folders that are gone from the selection.
+    func setTree(_ new: FolderTree) {
+        if new != tree { tree = new }
+        let existing = selectedFolders.filter { new.nodes[$0] != nil }
+        if existing != selectedFolders { selectedFolders = existing }
+    }
+
+    private func select(_ folders: Set<String>) {
+        selectedFolders = folders
+        for folder in folders { expandedFolders.formUnion(FolderTree.parents(of: folder)) }
+    }
+
+    /// Shows folders in the file browser, from anywhere (UI-013).
+    func showFolders(_ folders: Set<String>) {
+        isNowPlaying = false
+        searchText = ""
+        isSearching = false
+        section = .folders
+        path = []
+        select(folders)
+    }
+
+    var acceptsTyping: Bool {
+        !isNowPlaying && path.isEmpty && searchText.isEmpty
+            && (section == .artists || section == .genres || section == .folders)
+    }
+
+    func isTyping(at date: Date = .now) -> Bool {
+        acceptsTyping && !typed.isEmpty && date.timeIntervalSince(lastTyped) < 1
+    }
+
+    /// KEY-001. A pause of a second starts a new word.
+    func type(_ text: String, at date: Date = .now) {
+        guard acceptsTyping, let section else { return }
+        typed = isTyping(at: date) ? typed + text : text
+        lastTyped = date
+        if section == .folders {
+            let folders = tree.byDepth
+            if let index = closestMatch(typed, in: folders.map { ($0 as NSString).lastPathComponent }) {
+                select([folders[index]])
+            }
+            return
+        }
+        if let index = closestMatch(typed, in: groupNames) {
+            selectedGroup[section] = groupNames[index]
+        }
+    }
+}

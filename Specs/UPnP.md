@@ -22,24 +22,24 @@ Candidate sources, not yet evaluated or approved as dependencies:
 
 Coverage of the WiiM Ultra and Amp Ultra is unconfirmed. Check it before relying on an endpoint.
 
-Musica uses WiiM's playlist service to play (D-058), UPnP for pause, seek, stop and position, and the HTTP API for status and volume (D-054).
+Kvil uses WiiM's playlist service to play (D-058), UPnP for pause, seek, stop and position, and the HTTP API for status and volume (D-054).
 
 ## How it behaves
-- The WiiM reports changes, and Musica also asks once a second (D-059). Seeking is in whole seconds.
-- The device changes tracks by itself, within the playlist that Musica gave it. A stop between tracks counts only after 2.5 seconds, except after the last track of a playlist that the device let nobody add to.
+- The WiiM reports changes, and Kvil also asks once a second (D-059). Seeking is in whole seconds.
+- The device changes tracks by itself, within the playlist that Kvil gave it. A stop between tracks counts only after 2.5 seconds, except after the last track of a playlist that the device let nobody add to.
 - Files that cannot be read are left out of the playlist and reported when their turn comes.
 - The playlist service counts tracks from 1. A WiiM Amp Ultra refused an album added to its playlist (`AppendTracksInQueue`, 2026-12-25). The format it wants is not known, so a queued album starts from a new playlist, with a gap. The log now has the reason that the device gives.
-- AAC files can glitch between tracks on a WiiM Amp Ultra, although their gapless information is in the file. FLAC, ALAC, AIFF, WAV and MP3 are gapless. Musica does not convert files, so it cannot repair this.
-- When a WiiM is lost, Musica checks whether this Mac still has the network address it reached the device from. That decides between "stopped responding" and "This Mac lost its network connection" (D-061). If the Mac has been on another network for two seconds, the WiiM is let go at once, also while paused.
-- A WiiM Amp Ultra plays 352.8 and 384 kHz, resampled to 192 kHz inside, but not 705.6 or 768 kHz. Musica leaves out files above 384 kHz (D-062).
-- If three tracks in a row do not start, Musica stops.
+- AAC files can glitch between tracks on a WiiM Amp Ultra, although their gapless information is in the file. FLAC, ALAC, AIFF, WAV and MP3 are gapless. Kvil does not convert files, so it cannot repair this.
+- When a WiiM is lost, Kvil checks whether this Mac still has the network address it reached the device from. That decides between "stopped responding" and "This Mac lost its network connection" (D-061). If the Mac has been on another network for two seconds, the WiiM is let go at once, also while paused.
+- A WiiM Amp Ultra plays 352.8 and 384 kHz, resampled to 192 kHz inside, but not 705.6 or 768 kHz. Kvil leaves out files above 384 kHz (D-062).
+- If three tracks in a row do not start, Kvil stops.
 - Pausing for so long that the device lets go of the track is not a stop. Play then loads it again at the same place.
-- If the device repeats the playlist, Musica stops it (QUE-002). Not handled: a WiiM set to repeat one track. Musica does not change the repeat setting of the device.
+- If the device repeats the playlist, Kvil stops it (QUE-002). Not handled: a WiiM set to repeat one track. Kvil does not change the repeat setting of the device.
 
 ## Finding faults
 Searches and requests to the media server are logged under the category `server`, without addresses.
 What the device reports, and every file it fetches, is in the log of this Mac, without names of music:
-`/usr/bin/log show --last 1h --predicate 'subsystem == "local.musica.app" AND category == "wiim"'`
+`/usr/bin/log show --last 1h --predicate 'subsystem == "io.github.arve.kvil" AND category == "wiim"'`
 
 ## Testing
 `Scripts/wiim-check.py` is run by a human. It only reads, and leaves out private values.

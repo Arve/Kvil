@@ -124,7 +124,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** PLAY-004, NORM-018, AGENTS.md
 
 ## D-029 — The application is named Musica
-- **Status:** Accepted (2026-12-23)
+- **Status:** Replaced by D-075 (2026-12-27)
 - **Requirements:** TECH-010
 
 ## D-030 — App Sandbox is off
@@ -148,13 +148,13 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** TECH-003, TECH-004, TECH-006 to TECH-008
 
 ## D-034 — Bundle identifier is local.musica.app
-- **Status:** Accepted (2026-12-23)
+- **Status:** Replaced by D-076 (2026-12-27)
 - **Rationale:** Changing it later can reset preferences and permissions.
 - **Requirements:** TECH-007
 
 ## D-035 — The library database is SQLite from the macOS SDK
 - **Status:** Accepted (2026-12-23)
-- **Decision:** Use the system SQLite through a small wrapper, stored in `~/Library/Application Support/Musica/`. Not SwiftData.
+- **Decision:** Use the system SQLite through a small wrapper, stored in `~/Library/Application Support/Kvil/`. Not SwiftData.
 - **Rationale:** Direct control over batching and indexes at 100,000 tracks, built-in full-text search, no external dependency.
 - **Requirements:** PERF-001 to PERF-003, TECH-005, SEC-006
 
@@ -210,7 +210,7 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-046 — Details of the Now Playing, album and Home design
 - **Status:** Accepted (2026-12-23)
-- **Decision:** Cmd-Left and Cmd-Right skip tracks, because seeking from the keyboard is not important. Volume changes need Cmd, so they are always deliberate. No repeat. The album page, bottom bar and Home follow Apple Music's content area; the sidebar follows this specification. With seeking off, the position is shown but cannot be changed. Home includes recently added albums, and Musica reopens where it was left.
+- **Decision:** Cmd-Left and Cmd-Right skip tracks, because seeking from the keyboard is not important. Volume changes need Cmd, so they are always deliberate. No repeat. The album page, bottom bar and Home follow Apple Music's content area; the sidebar follows this specification. With seeking off, the position is shown but cannot be changed. Home includes recently added albums, and Kvil reopens where it was left.
 - **Requirements:** KEY-002, KEY-005, PLAY-001, PLAY-007, UI-026 to UI-033
 
 ## D-047 — Original year and release year are separate
@@ -251,7 +251,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** A sidecar does not save the full pass, because comparing the fingerprint means reading the whole file, and groove data is only in the database.
 - **Requirements:** NORM-037 to NORM-039, sections 9.2 and 9.3
 
-## D-054 — How Musica controls a WiiM
+## D-054 — How Kvil controls a WiiM
 - **Status:** Accepted (2026-12-25)
 - **Playing is superseded by D-058.**
 - **Decision:** Standard UPnP plays the music, with the next track sent ahead for gapless playback. The community-documented WiiM HTTP API gives status and volume. No library is added. If ALAC is not gapless this way, WiiM's own playlist service is the next candidate, after asking the user.
@@ -259,16 +259,16 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-055 — WiiM behaviour that the specification left open
 - **Status:** Accepted (2026-12-25)
-- **Decision:** Unsupported formats are skipped, never converted. The maximum volume starts at 100%. Musica gives way when another source takes over. A lost WiiM is a lost output. The Mac stays awake while playing to a WiiM.
+- **Decision:** Unsupported formats are skipped, never converted. The maximum volume starts at 100%. Kvil gives way when another source takes over. A lost WiiM is a lost output. The Mac stays awake while playing to a WiiM.
 - **Requirements:** WIIM-024 to WIIM-028
 
 ## D-056 — A WiiM is offered every format
 - **Status:** Accepted (2026-12-25), to be confirmed on hardware
-- **Decision:** Musica offers the device each original file and skips it only if the device refuses it or has not started it after 12 seconds. The device's own format list is not used.
+- **Decision:** Kvil offers the device each original file and skips it only if the device refuses it or has not started it after 12 seconds. The device's own format list is not used.
 - **Rationale:** The list of a WiiM Amp Ultra (firmware 5.2.833833) has neither ALAC nor AIFF. Going by it would skip nearly the whole library, which is ALAC.
 - **Requirements:** WIIM-009, WIIM-010, WIIM-024, TBD-008
 
-## D-057 — Musica polls the WiiM and uses its own small HTTP layer
+## D-057 — Kvil polls the WiiM and uses its own small HTTP layer
 - **Status:** Accepted (2026-12-25)
 - **How often, and the use of events, is superseded by D-059.**
 - **Decision:** Status and position are read once a second while playing and every three seconds otherwise. UPnP events are not used. HTTP is built on Apple's Network framework, for serving files and for requests. The device's certificate is not verified, because it signs its own. Nothing secret is sent.
@@ -277,25 +277,25 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-058 — A WiiM gets whole playlists
 - **Status:** Accepted (2026-12-25)
-- **Decision:** Musica gives the WiiM the playing album and the queued albums as one playlist, with WiiM's own PlayQueue service. Next, Previous and choosing a track move within it. Albums queued later are added to its end. If the device does not accept that, they start when the playlist has ended.
+- **Decision:** Kvil gives the WiiM the playing album and the queued albums as one playlist, with WiiM's own PlayQueue service. Next, Previous and choosing a track move within it. Albums queued later are added to its end. If the device does not accept that, they start when the playlist has ended.
 - **Rationale:** With one track at a time, the real device was unreliable at changing tracks, skipped playable ones, and its app showed a new session each time. The user's own mockup plays the same way as decided here, without these faults.
 - **Risk:** The service is not officially documented. Its format follows the mockup and community sources.
 - **Requirements:** WIIM-002, WIIM-007, WIIM-017, AUD-003
 
 ## D-059 — The WiiM reports changes, and polling is the safety net
 - **Status:** Accepted (2026-12-25)
-- **Decision:** Musica subscribes to the WiiM's UPnP events and asks for its state as soon as one arrives, at most about three times a second. It also asks once a second, because not every change may be reported. While nothing plays from Musica, that is one small question instead of two. A physical input takes over at once, without a second confirmation.
-- **Rationale:** The user found Musica slow to follow, but does not want the WiiM disturbed by constant questions.
+- **Decision:** Kvil subscribes to the WiiM's UPnP events and asks for its state as soon as one arrives, at most about three times a second. It also asks once a second, because not every change may be reported. While nothing plays from Kvil, that is one small question instead of two. A physical input takes over at once, without a second confirmation.
+- **Rationale:** The user found Kvil slow to follow, but does not want the WiiM disturbed by constant questions.
 - **Requirements:** WIIM-007, WIIM-012, WIIM-026
 
 ## D-060 — When a WiiM counts as lost
 - **Status:** Accepted (2026-12-25)
-- **Decision:** After 4 seconds without an answer while Musica plays there, each question waiting at most 2 seconds. A notice says that the connection was lost. While nothing plays, Musica waits 30 seconds, not counting sleep, so that waking the Mac does not change the output.
+- **Decision:** After 4 seconds without an answer while Kvil plays there, each question waiting at most 2 seconds. A notice says that the connection was lost. While nothing plays, Kvil waits 30 seconds, not counting sleep, so that waking the Mac does not change the output.
 - **Requirements:** WIIM-027, AUD-014
 
 ## D-061 — A lost network is not a lost WiiM, and not a broken track
 - **Status:** Accepted (2026-12-25)
-- **Decision:** When a WiiM no longer answers, Musica asks macOS whether this Mac still has the address it used. If not, the notice is "This Mac lost its network connection.", otherwise "<name> stopped responding.", both with "Playback stopped." A file on a share that cannot be read while there is no network, or because its server does not answer, stops playback with one notice. This holds for local outputs too. Only a fault of the file itself skips a track.
+- **Decision:** When a WiiM no longer answers, Kvil asks macOS whether this Mac still has the address it used. If not, the notice is "This Mac lost its network connection.", otherwise "<name> stopped responding.", both with "Playback stopped." A file on a share that cannot be read while there is no network, or because its server does not answer, stops playback with one notice. This holds for local outputs too. Only a fault of the file itself skips a track.
 - **Rationale:** Requested by the user, who saw tracks reported as skipped after turning off Wi-Fi. Asking macOS sends nothing and needs no permission.
 - **Requirements:** WIIM-027, AUD-014, AUD-015
 
@@ -307,13 +307,13 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-063 — Artists have an identity of their own
 - **Status:** Accepted (2026-12-25), built
-- **Decision:** Each artist is a row with an ID, and has a list of spellings. Each album refers to its artist by ID. That reference is what counts; spellings only choose the artist of an album that has none yet. The database records whether a spelling or an album was assigned by Musica or by the user, and Musica never changes the user's choice. The name shown is the spelling that most of the artist's albums use. An artist whose albums all get a new name keeps its ID. If that name already belongs to another artist, the two become one, and a favorite is kept. Favorites can be albums or artists, by ID. "Unknown artist" and "Various Artists" are not artists.
+- **Decision:** Each artist is a row with an ID, and has a list of spellings. Each album refers to its artist by ID. That reference is what counts; spellings only choose the artist of an album that has none yet. The database records whether a spelling or an album was assigned by Kvil or by the user, and Kvil never changes the user's choice. The name shown is the spelling that most of the artist's albums use. An artist whose albums all get a new name keeps its ID. If that name already belongs to another artist, the two become one, and a favorite is kept. Favorites can be albums or artists, by ID. "Unknown artist" and "Various Artists" are not artists.
 - **Rationale:** The same artist can be written in several ways, such as "AC/DC", "AC / DC" and with other slash characters, and two artists can share a name. Requested by the user. Joining artists by hand can then be added without changing the database (TBD-015).
 - **Requirements:** META-019 to META-022, UI-019
 
 ## D-064 — After a lost network, continue only if nothing has changed
 - **Status:** Accepted (2026-12-25), not built yet
-- **Decision:** When the network returns, Musica compares the renderer with what it left. If it still plays Musica's playlist, Musica follows it again. If it has another input, is not playing, or has another queue, Musica stops. A lost local output is different: playback stops at once (AUD-014).
+- **Decision:** When the network returns, Kvil compares the renderer with what it left. If it still plays Kvil's playlist, Kvil follows it again. If it has another input, is not playing, or has another queue, Kvil stops. A lost local output is different: playback stops at once (AUD-014).
 - **Requirements:** WIIM-029, AUD-014
 
 ## D-065 — Only the user joins artists
@@ -324,7 +324,7 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-066 — Look for devices only on known networks
 - **Status:** Accepted (2026-12-25), built
-- **Decision:** On an unknown network Musica does not search until the user chooses "Look for Devices". Choosing a WiiM there makes the network known. All networks the Mac is on must be known, apart from VPN tunnels. A network is recognised by the hardware address of its router, which macOS tells without asking for permission. Musica stores only a hash of it, on this Mac. A new router means a new network.
+- **Decision:** On an unknown network Kvil does not search until the user chooses "Look for Devices". Choosing a WiiM there makes the network known. All networks the Mac is on must be known, apart from VPN tunnels. A network is recognised by the hardware address of its router, which macOS tells without asking for permission. Kvil stores only a hash of it, on this Mac. A new router means a new network.
 - **Rationale:** Requested by the user, so that a Mac on public Wi-Fi does not search it or show itself. Network names are easy to copy, and reading them needs access to the location. A router's address can be copied too, but only by somebody who has been on the home network, and searching reveals no music.
 - **Requirements:** WIIM-030
 
@@ -336,16 +336,16 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-068 — The media server answers known WiiM devices only
 - **Status:** Replaced by D-069 (2026-12-25), apart from what it says about WiiM devices, announcements and the name of the server
-- **Decision:** With sharing on, every WiiM that Musica has found with Bonjour can use the server. There is no list of devices and nothing to approve. Musica compares the network address of a request with the addresses of those devices, and asks for these again when something searches, at most every five seconds. Requests from others are cut off without an answer. Musica answers searches (SSDP) and sends no announcements, because those reach every device. The server is called "Musica" and does not tell the name of the Mac or its owner.
-- **Rationale:** Decided by the user after trying a list of devices to approve: Musica already knows the WiiM, and unknown devices in Settings only confuse. The log showed that the WiiM itself fetches the library for the WiiM Home app, so the phone should need no access. The user's iPhone also searches as a DLNA client of its own, and gets no answer.
+- **Decision:** With sharing on, every WiiM that Kvil has found with Bonjour can use the server. There is no list of devices and nothing to approve. Kvil compares the network address of a request with the addresses of those devices, and asks for these again when something searches, at most every five seconds. Requests from others are cut off without an answer. Kvil answers searches (SSDP) and sends no announcements, because those reach every device. The server is called "Kvil" and does not tell the name of the Mac or its owner.
+- **Rationale:** Decided by the user after trying a list of devices to approve: Kvil already knows the WiiM, and unknown devices in Settings only confuse. The log showed that the WiiM itself fetches the library for the WiiM Home app, so the phone should need no access. The user's iPhone also searches as a DLNA client of its own, and gets no answer.
 - **Consequences:** Other brands of players cannot use the server. SRV-001 speaks of "compatible streamers"; for now these are WiiM devices.
 - **Requirements:** WIIM-001, SRV-002, SRV-003
 
 ## D-069 — A new device is asked about when it first browses
 - **Status:** Accepted (2026-12-25), built
-- **Decision:** With sharing on, every device on the network can find Musica and read its description. Browsing is open to the WiiM devices that Musica knows. When another device browses for the first time, Musica shows "[device name] is trying to connect" with Allow and Don't Allow, and remembers the answer. The device waits up to 30 seconds, and the question stays after that. At most five questions wait at once. Settings has one button that makes Musica ask again, and no list of devices. A device is recognised by a hash of its hardware address, and its name comes from the router. Refused devices still see Musica, but get "Access denied".
-- **Rationale:** Decided by the user. D-068 assumed that the WiiM fetches the library for the WiiM Home app. That was wrong: with only the WiiM let in, Musica disappeared from the app, and the log showed the phone's searches being ignored. Phones do not say what they are in their searches (the app calls itself "mac/1.0 UPnP/1.1 upnpx/1.0"), so the question cannot be limited to Apple devices. Asking about browsing, and not about searching, keeps devices quiet that only look around.
-- **Consequences:** Devices on a network with sharing on can see that Musica is running. A hardware address can be copied by somebody on the same network. A phone that changes its private address is asked about again.
+- **Decision:** With sharing on, every device on the network can find Kvil and read its description. Browsing is open to the WiiM devices that Kvil knows. When another device browses for the first time, Kvil shows "[device name] is trying to connect" with Allow and Don't Allow, and remembers the answer. The device waits up to 30 seconds, and the question stays after that. At most five questions wait at once. Settings has one button that makes Kvil ask again, and no list of devices. A device is recognised by a hash of its hardware address, and its name comes from the router. Refused devices still see Kvil, but get "Access denied".
+- **Rationale:** Decided by the user. D-068 assumed that the WiiM fetches the library for the WiiM Home app. That was wrong: with only the WiiM let in, Kvil disappeared from the app, and the log showed the phone's searches being ignored. Phones do not say what they are in their searches (the app calls itself "mac/1.0 UPnP/1.1 upnpx/1.0"), so the question cannot be limited to Apple devices. Asking about browsing, and not about searching, keeps devices quiet that only look around.
+- **Consequences:** Devices on a network with sharing on can see that Kvil is running. A hardware address can be copied by somebody on the same network. A phone that changes its private address is asked about again.
 - **Requirements:** WIIM-001, SRV-002, SRV-003
 
 ## D-070 — How the vinyl record looks and behaves
@@ -379,11 +379,18 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-25), reviewed by the user
 - **Decision:** With "Pause until I turn the record over" on, the output gets only the music up to the end of the side, and the rest when the user turns the record. The setting works whether or not the record is shown, and also between discs, but not between albums. Play, the space bar, media keys and Next turn the record too, because the button is only in the Full Window Player. Turning the setting on while music plays restarts the output at the same place.
 - **Rationale:** The surface simply changing, the setting and the button without a label were decided by the user. An output that runs out of music stops exactly between two tracks. Pausing it there would be too late on a WiiM, which moves on by itself.
-- **Consequences:** On a WiiM it takes a few seconds before Musica knows that the side has ended. Someone who goes back to the side before with the WiiM's own controls hears both sides without a pause.
+- **Consequences:** On a WiiM it takes a few seconds before Kvil knows that the side has ended. Someone who goes back to the side before with the WiiM's own controls hears both sides without a pause.
 - **Requirements:** VIN-010
 
 ## D-075 — Kvil, public under GPL version 3
 - **Status:** Accepted (2026-12-27)
 - **Decision:** The application will be named Kvil, nynorsk for rest. The source is public at https://github.com/Arve/Kvil under the GNU General Public License, version 3. The licence gives no right to the name or the icon. Code from others is not accepted for now.
 - **Rationale:** Other music players are already named Musica. Forks are welcome but must stay free software. The user must be able to publish in the Mac App Store, whose terms are widely seen as conflicting with the GPL, so every copyright holder would have to agree.
-- **Consequences:** The name in TECH-010 and in the code changes with the rename, which is a task of its own. The trademark registers have not been searched.
+- **Consequences:** TECH-010 and D-029 change. Older records in this file and in `TASKS.md` use the new name, although the application was called Musica until 2026-12-27. The trademark registers have not been searched.
+
+## D-076 — Bundle identifier is io.github.arve.kvil
+- **Status:** Accepted (2026-12-27)
+- **Decision:** The identifier follows the repository's address, so that it is unique and can be used in the Mac App Store. Settings, logs and queues use it too. The library is in `~/Library/Application Support/Kvil/`.
+- **Rationale:** Changing it later resets settings and permissions, so it is done together with the new name.
+- **Consequences:** macOS asks again for access to the local network. Musica had one user, whose library and settings were copied by hand, so the application has no code for moving them.
+- **Requirements:** TECH-007, TECH-010

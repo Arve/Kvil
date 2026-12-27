@@ -1,14 +1,14 @@
-# Musica — Product and Technical Specification
+# Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.31.0  
+**Version:** 0.32.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
 
 ## 1. Purpose
 
-Build Musica, a local-first macOS music player designed primarily for focused, uninterrupted listening. The product should favour deliberate album listening over playlists, random queues and algorithmically generated continuous playback. These features are not necessarily prohibited, but must not dominate the interface.
+Build Kvil, a local-first macOS music player designed primarily for focused, uninterrupted listening. The product should favour deliberate album listening over playlists, random queues and algorithmically generated continuous playback. These features are not necessarily prohibited, but must not dominate the interface.
 
 The application must work without cloud services, external AI, telemetry or an account.
 
@@ -49,7 +49,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | TECH-007 | A shell script MUST build and sign the application. |
 | TECH-008 | Ad-hoc signing MUST be supported for local development. |
 | TECH-009 | Modules SHOULD separate library, playback, outputs, networking, recommendations, UI and rendering. |
-| TECH-010 | The application MUST be named Musica. |
+| TECH-010 | The application MUST be named Kvil. |
 | TECH-011 | App Sandbox MUST be disabled. |
 
 ## 5. Library management
@@ -87,7 +87,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-017 | The original release year and the year of this release MUST be kept apart. Both are read from tags where present and can be corrected. If only one is known, it is shown as it is. A reissue shows both. |
 | META-018 | Clearing a field MUST mark it as unknown: the tag is hidden, and nothing is put in its place. Rules that work without a tag, such as inferred albums (5.2.2), then apply. Each field MUST show its original tag, and offer both Use Tag, which trusts the tag again, and Clear. |
 | META-019 | An artist MUST have an identity of its own in the database, separate from any name. Albums, favorites and links to an artist MUST refer to that identity. Names only suggest which artist a new album belongs to. |
-| META-020 | An artist MAY have several spellings, but only because the user joined them. Musica MUST NOT join artists whose names differ, also not when only case, spaces or the slash character differ. |
+| META-020 | An artist MAY have several spellings, but only because the user joined them. Kvil MUST NOT join artists whose names differ, also not when only case, spaces or the slash character differ. |
 | META-021 | The database MUST allow the user to decide which artist a spelling or an album belongs to, so that artists with different names can be joined and artists with the same name kept apart. Such a decision MUST take precedence and survive rescans (META-002). The controls for this come later (TBD-015). |
 | META-022 | An album MUST NOT be identified by its title and artist. Versions of one album, such as other masters or collections, stay separate (META-014). |
 
@@ -212,12 +212,12 @@ Initial explicit targets: WiiM Ultra and WiiM Amp Ultra.
 | WIIM-022 | The application MUST NOT assume WiiM currently supports custom R128 or ReplayGain metadata. |
 | WIIM-023 | Future renderer-side normalization support MUST be capability-based. |
 | WIIM-024 | A track in a format the renderer does not support MUST be skipped with an in-app notice. |
-| WIIM-025 | The maximum volume of a device MUST be 100% until the user changes it. If the volume is above the maximum when Musica starts playing, Musica MUST lower it first. Later changes made outside Musica MUST be left alone. |
-| WIIM-026 | If another source takes over the renderer, Musica MUST stop, show what is playing, and not take the renderer back. |
+| WIIM-025 | The maximum volume of a device MUST be 100% until the user changes it. If the volume is above the maximum when Kvil starts playing, Kvil MUST lower it first. Later changes made outside Kvil MUST be left alone. |
+| WIIM-026 | If another source takes over the renderer, Kvil MUST stop, show what is playing, and not take the renderer back. |
 | WIIM-027 | A renderer that disappears MUST be treated like any other lost output (AUD-014). The notice MUST tell a renderer that stopped responding from a Mac without a network. |
-| WIIM-028 | While Musica plays to a WiiM, the Mac MUST NOT go to sleep by itself. The display MAY. Quitting Musica MUST stop the music. |
-| WIIM-029 | (Before the public alpha) When the device running Musica loses its network while a renderer plays, Musica SHOULD assume that playback goes on, say so in an unobtrusive overlay, and synchronise with the renderer when the network is back. It MUST give the renderer up only if the network is available and the renderer does not answer. Until this is built, playback stops as in WIIM-027. See TBD-016. |
-| WIIM-030 | On a network that Musica does not know, it MUST NOT look for devices until the user asks for a search. A request lasts until the Mac joins another network. A network becomes known when the user chooses a WiiM on it. Networks MUST be recognised by their router, not by their name, and one that cannot be recognised MUST be treated as unknown. |
+| WIIM-028 | While Kvil plays to a WiiM, the Mac MUST NOT go to sleep by itself. The display MAY. Quitting Kvil MUST stop the music. |
+| WIIM-029 | (Before the public alpha) When the device running Kvil loses its network while a renderer plays, Kvil SHOULD assume that playback goes on, say so in an unobtrusive overlay, and synchronise with the renderer when the network is back. It MUST give the renderer up only if the network is available and the renderer does not answer. Until this is built, playback stops as in WIIM-027. See TBD-016. |
+| WIIM-030 | On a network that Kvil does not know, it MUST NOT look for devices until the user asks for a search. A request lasts until the Mac joins another network. A network becomes known when the user chooses a WiiM on it. Networks MUST be recognised by their router, not by their name, and one that cannot be recognised MUST be treated as unknown. |
 
 The original audio stream is sent without application-applied normalization gain. Renderer volume control is separate from digital stream normalization.
 
@@ -356,7 +356,7 @@ Recheck fingerprints when file size or modification time changes. A tag-only cha
 
 ### 9.3 Sidecar format
 
-The extension is `.r128x.json`. Album title and artist are those that Musica shows, including corrections. They are left out if the folder holds several albums. The time is that of the newest measurement.
+The extension is `.r128x.json`. Album title and artist are those that Kvil shows, including corrections. They are left out if the folder holds several albums. The time is that of the newest measurement.
 
 The contract is `Schemas/r128x.schema.json`, version 1.x. Minor versions add optional fields; incompatible changes need a new major version. ReplayGain values follow NORM-026.
 
@@ -474,12 +474,12 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-013 | The mockup for UI-027 shows a repeat control, but QUE-002 forbids repeat. **Resolved: not intended. There is no repeat (D-046).** |
 | TBD-014 | Should 705.6 and 768 kHz be supported, at least for local outputs? A WiiM Amp Ultra does not play them. Until decided they are refused (AUD-017). |
 | TBD-015 | How does the user join two artists, such as "FooBar" and "Foo Bar", undo that, and separate two artists with the same name? **Partly resolved (D-065): the user chooses "Merge with", which is offered where there are close candidates.** Still open: what counts as close, and how to undo and separate. The database allows it from the start (META-021). |
-| TBD-016 | Details of WIIM-029. **Resolved (D-064): when the network is back, Musica picks up where it left off if the renderer is still playing the same playlist. If it has another input, is not playing or has another queue, Musica stops.** Still open: how long Musica waits for the network, and what it shows for the position meanwhile. |
-| TBD-017 | How does the user say that an album belongs to several artists, so that it appears under each of them? Example: "Pete Namlook & Klaus Schulze & Bill Laswell". Tags cannot express this reliably, so Musica must not split names by itself. Needs an addition to the database, which today has one artist for each album. |
+| TBD-016 | Details of WIIM-029. **Resolved (D-064): when the network is back, Kvil picks up where it left off if the renderer is still playing the same playlist. If it has another input, is not playing or has another queue, Kvil stops.** Still open: how long Kvil waits for the network, and what it shows for the position meanwhile. |
+| TBD-017 | How does the user say that an album belongs to several artists, so that it appears under each of them? Example: "Pete Namlook & Klaus Schulze & Bill Laswell". Tags cannot express this reliably, so Kvil must not split names by itself. Needs an addition to the database, which today has one artist for each album. |
 | TBD-018 | (P10) What does a menu bar icon show about what is playing, and what can be controlled from it? Discussed with the user when P10 starts. |
 | TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
 | TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
-| TBD-021 | (P7) How do mood-based recommendations work? Does the user pick a mood, does Musica suggest one from the time of day and habits, or both? Which measurements are used, and is a new analysis of all files worth it? Discussed with the user when P7 starts. |
+| TBD-021 | (P7) How do mood-based recommendations work? Does the user pick a mood, does Kvil suggest one from the time of day and habits, or both? Which measurements are used, and is a new analysis of all files worth it? Discussed with the user when P7 starts. |
 
 ## 16. Agent implementation rules
 
@@ -546,12 +546,12 @@ A requirement change MUST be reflected here before the corresponding implementat
 | WIIM-016 | When a WiiM is the selected output, the app MUST show what it is playing. |
 | SRV-001 | An option, off by default, MUST let the UPnP Media Server keep running after the last window closes, discoverable by compatible streamers. Devices going offline is acceptable. |
 | SRV-002 | The UPnP Media Server MUST be off by default, and MUST run only on networks where the user has turned it on. Elsewhere it MUST NOT announce itself or answer. |
-| SRV-003 | The UPnP Media Server MUST let WiiM devices that Musica has found itself use the library without asking. Other devices on the network MAY see that Musica exists, but nothing about the library. The first time one of them tries to browse, Musica MUST ask the user in a dialog that names the device, and MUST remember the answer. The user MUST be able to make Musica ask again. A device that cannot be recognised again MUST be refused. Musica MUST NOT list devices for approval, and MUST NOT announce itself to the whole network. |
+| SRV-003 | The UPnP Media Server MUST let WiiM devices that Kvil has found itself use the library without asking. Other devices on the network MAY see that Kvil exists, but nothing about the library. The first time one of them tries to browse, Kvil MUST ask the user in a dialog that names the device, and MUST remember the answer. The user MUST be able to make Kvil ask again. A device that cannot be recognised again MUST be refused. Kvil MUST NOT list devices for approval, and MUST NOT announce itself to the whole network. |
 | SRV-004 | The UPnP Media Server MUST follow the filters for lossy music and singles, MUST NOT count towards the play history, and MUST be read-only. |
 | PERF-001 | MUST handle 8 TB with equal track counts of 24/192 ALAC and 128 kbps MP3 (roughly 100,000 tracks). |
 | PERF-002 | Scanning and library size MUST NOT block or lag the UI, or delay playback at startup. Scans run in the background and resume after interruption. |
 | PERF-003 | SSD writes MUST be limited: no decoded-audio cache on disk, batched database writes, no rewriting unchanged files. |
-| PERF-004 | A performance regression is a blocking bug: work that makes Musica slower or heavier MUST NOT be merged until it is fixed. The processor use measured in D-073 is the first baseline. |
+| PERF-004 | A performance regression is a blocking bug: work that makes Kvil slower or heavier MUST NOT be merged until it is fixed. The processor use measured in D-073 is the first baseline. |
 
 **Out of scope now:** import from Apple Music or other apps. A future Apple Music network source MUST stay separate from local albums, neither merged nor de-duplicated.
 
@@ -567,7 +567,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | PLAY-004 | Double-clicking a track MUST start its album from that track, with the rest of the album following. No tracks are queued individually. |
 | PLAY-005 | Album tracks MUST play in disc, track number and file name order. Copies of a track in one album (same disc, number and title) MUST play once, using the copy chosen by LIB-013 unless the user picked another. |
 | PLAY-006 | Singles MAY be played but not queued (QUE-001). Previous-track on the first track MUST restart the album. |
-| PLAY-007 | Preferences MUST offer an option to disable seeking. The position slider then stays visible but does not react to input, in Musica and in Control Center. Seeking is available by default. |
+| PLAY-007 | Preferences MUST offer an option to disable seeking. The position slider then stays visible but does not react to input, in Kvil and in Control Center. Seeking is available by default. |
 | NORM-018 | If a track fails to scan, album gain MUST be calculated from the remaining tracks and the album flagged. |
 | NORM-034 | A track that is completely silent, or too short for a loudness value, MUST be treated as a scan failure with that reason. It still plays. |
 | NORM-035 | An album without any loudness values MUST play at its normal level, with an in-app notice, and be measured next. |

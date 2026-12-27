@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Next, suggested but not confirmed: the rename to Kvil. One hardware check is left for later.
+**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Next, suggested but not confirmed: album art (P13), which waits for H4. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
 - [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
@@ -18,6 +18,14 @@
 - [ ] P12 — Philips Hue lights that follow the album cover, built so that other kinds of light can be added. Discuss with the user first (TBD-020).
 - [ ] P13 — Find missing album art through the Cover Art Archive, when the user asks for it: for one album from its menu, or for folders from the folder view, without getting in the way. Images in album folders count in any format. The interface says "album art", never "cover". **Blocked by H4.**
 
+### Rename to Kvil
+- **Status:** complete (2026-12-27). Checked by the user: it behaves as before, and the WiiM Home app shows the new name, with an empty library as expected until `server-browse` is built.
+- **Requirements:** TECH-007, TECH-010.
+- **Files:** everywhere the name was used. Modules are now `KvilUI`, `KvilLibrary` and so on.
+- **Tests:** `Scripts/test.sh`, 303 pass. Only names were changed in tests, with approval.
+- **Decisions:** D-075, D-076.
+- **Afterwards, when the user agrees:** delete Musica's old library, settings and builds.
+
 ### Only the user joins artists
 - **Status:** complete (2026-12-25)
 - **Requirements:** META-020, META-021.
@@ -30,17 +38,17 @@
 - **Requirements:** WIIM-030.
 - **Files:** `KnownNetworks.swift`, `WiiMFinder.swift`, `NetworkOutput.swift`, `WiiMSink.swift`, `Player.swift`, `SettingsView.swift`, `PlaybackBar.swift`.
 - **Tests:** `Scripts/test.sh`, 258 pass (8 new). No existing test was changed.
-- **Fixed after the user's check:** Musica kept a paused WiiM for 23 seconds after the Mac joined another network, and the window froze when an album was played while the share was out of reach (each file was looked up on the main thread).
+- **Fixed after the user's check:** Kvil kept a paused WiiM for 23 seconds after the Mac joined another network, and the window froze when an album was played while the share was out of reach (each file was looked up on the main thread).
 - **Also fixed:** a track that ended between two answers from the WiiM was not seen as ended, so a queued album sometimes did not follow (AUD-003). Found because an existing test failed on a busy Mac.
 - **Decisions:** D-066, and D-067 for the next steps.
 
 ### P6 part B, step 2 — A WiiM finds the media server
-- **Status:** complete (2026-12-25). Checked by the user: Musica shows up in the WiiM Home app, and opens empty as expected.
+- **Status:** complete (2026-12-25). Checked by the user: Kvil shows up in the WiiM Home app, and opens empty as expected.
 - **Requirements:** WIIM-001 (in part), SRV-002, SRV-003.
-- **Files:** `LibraryServer.swift`, `SharingPolicy.swift`, `ServerSearch.swift`, `ServerDescription.swift`, `IPv4.swift`, `HTTPServer.swift`, `SharingSettings.swift`, `SettingsView.swift` (now scrolls), `AppSession.swift`, `Package.swift` (`MusicaUI` uses `MusicaNetwork`).
+- **Files:** `LibraryServer.swift`, `SharingPolicy.swift`, `ServerSearch.swift`, `ServerDescription.swift`, `IPv4.swift`, `HTTPServer.swift`, `SharingSettings.swift`, `SettingsView.swift` (now scrolls), `AppSession.swift`, `Package.swift` (`KvilUI` uses `KvilNetwork`).
 - **Tests:** `Scripts/test.sh`, 273 pass. No test from before this step was changed.
 - **Also fixed:** a crash when a device hung up just as a connection opened. The fault was in the code from P6 part A.
-- **Then changed:** with only the WiiM let in, Musica disappeared from the WiiM Home app, because the phone fetches the library itself. Musica now asks once when a new device browses (`DeviceAccess.swift`, `Neighbours.swift`, `SharingPrompt.swift`). The log shows that the app browses as soon as it has found Musica, so the question can come before the user opens Musica there.
+- **Then changed:** with only the WiiM let in, Kvil disappeared from the WiiM Home app, because the phone fetches the library itself. Kvil now asks once when a new device browses (`DeviceAccess.swift`, `Neighbours.swift`, `SharingPrompt.swift`). The log shows that the app browses as soon as it has found Kvil, so the question can come before the user opens Kvil there.
 - **Not yet:** see "Paused: P6 part B".
 - **Decisions:** D-067, D-069 (replaces D-068).
 
@@ -49,7 +57,7 @@ Do not begin a phase merely because it appears here. Confirm scope and dependenc
 ## Human tasks: work that only the user can do
 Added on 2026-12-26 at the user's request.
 - [x] **H1 — Decide about the GitHub repository.** Decided by the user (2026-12-27):
-  - The application will be renamed Kvil (nynorsk for rest). The rename itself is a task of its own, and needs an approved plan that also moves the library safely.
+  - The application will be renamed Kvil (nynorsk for rest). See "Rename to Kvil".
   - The repository is public.
   - The commits show GitHub's no-reply address. The private address is removed from the history.
   - `Mockups/` is private, ignored by git and removed from the history. The specification still names its files.
@@ -63,7 +71,7 @@ Added on 2026-12-26 at the user's request.
 ## P8 — Vinyl
 Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-074.
 - [x] **`vinyl-record`** (VIN-001 to VIN-009, VIN-011 to VIN-015, UI-010, UI-039): complete (2026-12-25).
-  - [x] `MusicaVinyl`: layout, grooves, light, label and renderer, with still pictures of the user's albums.
+  - [x] `KvilVinyl`: layout, grooves, light, label and renderer, with still pictures of the user's albums.
   - [x] In the Full Window Player: turning, moving the light, a button and a setting for record or cover. The side changes with the track.
   - [x] Louder music takes about twice as much more room as before, measured on a photo of a real record (D-071).
   - [x] The user finds the look good for now. It is reviewed again before the public alpha.
@@ -77,7 +85,7 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
 ## Paused: P6 part B, the media server
-Paused by the user on 2026-12-25. Until step 3 is done, Musica looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
+Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
 - [ ] **Step 3, `server-browse`** (WIIM-001, SRV-004). Artists, albums, genres, favorites and recently added, with covers. Original files, never converted. Follows the filters for lossy music and singles, does not count towards the play history, and is read-only.
   - `ServerDescription.browse` answers for the empty library today, and has to handle paging (`StartingIndex`, `RequestedCount`).
   - Files and covers must pass the same check as browsing. `ServerDescription.isPublic` lists what everyone may fetch, and everything else is refused already. The WiiM probably fetches the music and the phone the covers.
@@ -89,26 +97,26 @@ Paused by the user on 2026-12-25. Until step 3 is done, Musica looks empty in th
 Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
 - [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
 - [ ] **Accessibility review.** Before it, decide with the user about tooltips, such as for the button that turns the record over, which has no label.
-- [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Musica stops, and the user has to choose the WiiM and press Play again. This matters most if Musica comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
+- [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Kvil stops, and the user has to choose the WiiM and press Play again. This matters most if Kvil comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
 - [ ] **Albums with several artists** (TBD-017). Needs a design first.
 - [ ] **Joining and separating artists by hand** (TBD-015), with "Merge with" where there are close candidates. Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
 
 ## Checks for later
 Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9 at the latest.
-- [ ] **P3 check 5, losing the output while playing (AUD-014):** playback stops, nothing comes from the speakers, and a notice shows. Steps are in `/Volumes/Music/Musica-tests/README.txt`, using an aggregate device in Audio MIDI Setup. Musica's own reaction is automated; what is not verified is how Core Audio reports the loss.
+- [ ] **P3 check 5, losing the output while playing (AUD-014):** playback stops, nothing comes from the speakers, and a notice shows. Steps are in `/Volumes/Music/Musica-tests/README.txt`, using an aggregate device in Audio MIDI Setup. Kvil's own reaction is automated; what is not verified is how Core Audio reports the loss.
 
 ## Task records
 
 ### P1 — App shell, build/sign scripts and test harness
 - **Status:** complete (2026-12-23)
 - **Requirements:** TECH-001 to TECH-004, TECH-006 to TECH-008, TECH-010, TECH-011. Started: TECH-009, UI-009, AUD-011.
-- **Files:** `Package.swift`, `Sources/`, `Resources/Info.plist`, `Scripts/build.sh`, `Scripts/test.sh`, `Tests/MusicaUITests/`
+- **Files:** `Package.swift`, `Sources/`, `Resources/Info.plist`, `Scripts/build.sh`, `Scripts/test.sh`, `Tests/KvilUITests/`
 - **Tests:** `Scripts/test.sh` passes (2 unit tests; bundle checks for both configurations).
 - **Decisions:** D-033, D-034. No deviations.
-- **Manual checks:** run `Scripts/build.sh debug`, then `open build/debug/Musica.app`.
-  1. A window titled Musica opens with an empty state. Result (2026-12-23): pass.
+- **Manual checks:** run `Scripts/build.sh debug`, then `open build/debug/Kvil.app`.
+  1. A window titled Kvil opens with an empty state. Result (2026-12-23): pass.
   2. The green button enters native fullscreen, and Esc or the green button leaves it. Result (2026-12-23): pass.
-  3. Closing the window leaves Musica running in the Dock; clicking its Dock icon reopens a window. Result (2026-12-23): pass.
+  3. Closing the window leaves Kvil running in the Dock; clicking its Dock icon reopens a window. Result (2026-12-23): pass.
   4. Cmd-Q quits. Result (2026-12-23): pass.
   5. The app icon shows in Finder and the Dock. Result (2026-12-23): pass.
 
@@ -120,10 +128,10 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   - LIB-010, LIB-011: filters exist in the library; the controls come with browsing in P4.
   - UI-012, META-002: overrides and corrections are stored and applied; editing them comes in P4.
   - LIB-007: moves are logged; no notification.
-- **Files:** `Sources/MusicaLibrary/`, `Sources/MusicaUI/`, `Tests/MusicaLibraryTests/`, `Tests/MusicaUITests/`, `Tests/Fixtures/Audio/`
+- **Files:** `Sources/KvilLibrary/`, `Sources/KvilUI/`, `Tests/KvilLibraryTests/`, `Tests/KvilUITests/`, `Tests/Fixtures/Audio/`
 - **Tests:** `Scripts/test.sh`. 100,000 synthetic database tracks are covered; an 8 TB library is not.
 - **Decisions:** D-035 to D-037.
-- **Manual checks:** run `Scripts/build.sh debug`, then `open build/debug/Musica.app`.
+- **Manual checks:** run `Scripts/build.sh debug`, then `open build/debug/Kvil.app`.
   1. Add a real music folder. Progress shows, the window stays responsive, and the counts look right. Result (2026-12-23): pass, 3,401 tracks on an SMB share.
   2. Suggested albums make sense, and Yes and No remove a suggestion for good. Result (2026-12-23): not testable; this library produced no suggestions, and albums cannot be inspected before P4. Automated since with synthetic folders (`LibraryJourneyTests`): pass.
   3. Quit during a scan and reopen. The scan continues. Result (2026-12-23): pass, but see the open issue below.
@@ -133,17 +141,17 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Retest (2026-12-23):** the user retested with a moderate number of folders: OK.
 - **Changes after the checks:** folders are listed eight at a time (3,401 files: 9.5 s, from about 40 s or more), batches are smaller, and an empty suggestions list says so.
 - **Open issues:**
-  - After quitting during a scan, macOS refused to reopen Musica for a while ("not running anymore"). Not reproduced: test copies quit in about 0.1 s. Cause unknown.
+  - After quitting during a scan, macOS refused to reopen Kvil for a while ("not running anymore"). Not reproduced: test copies quit in about 0.1 s. Cause unknown.
   - Reading tags over the user's SMB share runs at about 10 files per second, so 100,000 tracks would take about 3 hours. More parallel reads helped little.
 
 ### P3 — Local playback
 - **Status:** complete (2026-12-23), with one hardware check left for later
 - **Requirements:** AUD-001 to AUD-009, AUD-014 to AUD-016, PLAY-001 to PLAY-006, QUE-001 to QUE-003, UI-020, section 6.1 (local output).
 - **Partly:** LIB-013 (playback only). The album list, album view and playback bar are plain versions for P4 to replace or extend.
-- **Files:** `Sources/MusicaPlayback/`, `Sources/MusicaUI/`, `Sources/MusicaApp/`, `Sources/MusicaLibrary/LibraryTypes.swift`, `Tests/`
+- **Files:** `Sources/KvilPlayback/`, `Sources/KvilUI/`, `Sources/KvilApp/`, `Sources/KvilLibrary/LibraryTypes.swift`, `Tests/`
 - **Tests:** `Scripts/test.sh`. Playback tests render to memory; no audio device is used.
 - **Decisions:** D-038 to D-040.
-- **Manual checks:** quit Musica, run `Scripts/build.sh production`, then `open build/production/Musica.app`. Start with a low system volume. Report the output devices used.
+- **Manual checks:** quit Kvil, run `Scripts/build.sh production`, then `open build/production/Kvil.app`. Start with a low system volume. Report the output devices used.
   1. Play an album whose tracks run into each other. There is no gap or click between tracks. Automated in six formats through Apple's audio engine into memory (`ListeningTests`): pass. Not judged by ear.
   2. Double-click a track in the middle of an album. It starts there and the rest follows. Next and Previous work. Result (2026-12-23): pass.
   3. Queue a second album. It starts when the first ends. Result (2026-12-23): pass.
@@ -158,12 +166,12 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Status:** complete (2026-12-23)
 - **Requirements:** UI-001 to UI-004, UI-008, UI-019, UI-021 to UI-025, SRCH-001 to SRCH-004, KEY-001 (artists and genres), KEY-002 (local output), KEY-003, AUD-010, AUD-012, PLAY-003, LIB-008, LIB-010, LIB-011, META-001 (older genre tag).
 - **Not covered:** KEY-001 in the file browser comes in part B.
-- **Files:** `Sources/MusicaUI/`, `Sources/MusicaLibrary/`, `Sources/MusicaPlayback/Player.swift`, `Tests/`
+- **Files:** `Sources/KvilUI/`, `Sources/KvilLibrary/`, `Sources/KvilPlayback/Player.swift`, `Tests/`
 - **Tests:** `Scripts/test.sh`.
 - **Decisions:** D-041 to D-043. D-046.
 - **Manual checks** (need macOS itself or human judgement):
   1. The look of the album grid, album view, sidebar and Now Playing. Result (2026-12-23): needs discussion. See the follow-up below.
-  2. Media keys work with Musica's window closed, and Control Center shows the track without a position slider. Result (2026-12-23): pass, before seeking was requested.
+  2. Media keys work with Kvil's window closed, and Control Center shows the track without a position slider. Result (2026-12-23): pass, before seeking was requested.
   3. Now Playing in full screen for longer than the display sleep time. The display stays on. Result (2026-12-23): pass.
 - **Redesign (2026-12-23), built:** AUD-012 (setting), KEY-002, KEY-005, KEY-006, PLAY-001, PLAY-007, UI-026 to UI-030 (D-046). Recommendations in Home come in P7.
 - **Redesign tests:** 142 pass, in `Scripts/test.sh`. Seeking is checked sample by sample in WAV, FLAC and ALAC, and within codec error in AAC.
@@ -174,14 +182,14 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   5. Drag the position slider while listening. The music continues without noise. Result (2026-12-23): pass.
   6. With seeking off in Settings, Control Center shows a position slider that does not react. Result (2026-12-23): pass.
   7. Ctrl-Cmd-F enters and leaves full screen. Result (2026-12-23): pass.
-  8. Settings can force light or dark. Quitting on an album page and opening Musica again returns to it. Result (2026-12-23): pass.
+  8. Settings can force light or dark. Quitting on an album page and opening Kvil again returns to it. Result (2026-12-23): pass.
 - **Added after the checks:** UI-031 to UI-033, and Recently Added in Home.
 - **Done after the checks:** Cmd-P removed, Cmd-Up and Cmd-Down change the volume, and Cmd with an arrow works in the search field again.
 
 ### P4 part B — File browser, fixing albums and corrections
 - **Status:** complete (2026-12-23)
 - **Requirements:** UI-011 to UI-018, UI-034 to UI-036, KEY-001 (file browser), META-002, META-017, META-018, LIB-005.
-- **Files:** `Sources/MusicaLibrary/`, `Sources/MusicaUI/`, `Tests/`
+- **Files:** `Sources/KvilLibrary/`, `Sources/KvilUI/`, `Tests/`
 - **Tests:** `Scripts/test.sh`, 167 pass (25 new). No existing test was changed.
 - **Decisions:** D-047 to D-049.
 - **Deviation from the plan:** a database migration and one reread of all known files were needed for the original year.
@@ -202,7 +210,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Status:** complete (2026-12-23)
 - **Requirements:** NORM-010 to NORM-026, NORM-030, NORM-032, NORM-034 to NORM-036, sections 8 (local output), 9.1, 9.2 (database) and 9.4, VIN-011 (data only).
 - **Not covered:** `.r128x.json` files and reconciliation come in part B. NORM-031 waits for mixtapes.
-- **Files:** `Package.swift`, `Sources/MusicaLibrary/`, `Sources/MusicaPlayback/`, `Sources/MusicaUI/`, `Tests/`
+- **Files:** `Package.swift`, `Sources/KvilLibrary/`, `Sources/KvilPlayback/`, `Sources/KvilUI/`, `Tests/`
 - **Tests:** `Scripts/test.sh`, 191 pass (24 new).
 - **Compared:** six tracks of the user's library agree with their logs and with ffmpeg within rounding.
 - **Decisions:** D-050 to D-052.
@@ -210,7 +218,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Tests changed with approval (2026-12-23):** two older tests failed now and then when the Mac was busy, also without P5. The seeking test now waits until the seek has begun, and the recorder (`MemoryOutput`) no longer overtakes the decoder. No check was removed or loosened.
 - **Faster pass (2026-12-23):** six files at a time instead of three. Measured on a copy of the database: about 30 MB/s instead of 20.
 - **Known limits:** values measured while an album plays apply the next time it is played or queued. Changing the settings while music plays causes a short pause.
-- **Manual checks:** run `Scripts/build.sh production`, then `open build/production/Musica.app`.
+- **Manual checks:** run `Scripts/build.sh production`, then `open build/production/Kvil.app`.
   1. Music Folders, Overview: the logs are imported and the pass makes progress. Pause and Resume work, and it continues after quitting and reopening. Result: (2026-12-23): pass.
   2. Playing during the pass has no dropouts. Result: (2026-12-23): pass.
   3. Integrated Loudness: a loud and a quiet album sound closer in level, and the tracks of an album keep their differences. Result: (2026-12-23): pass.
@@ -223,14 +231,14 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 ### P5 part B — Sidecar files
 - **Status:** complete (2026-12-23). `AppSession` turns on `writesSidecars`.
 - **Requirements:** NORM-037 to NORM-039, sections 9.2 and 9.3.
-- **Files:** `Sources/MusicaLibrary/`, `Sources/MusicaUI/LibraryStatusView.swift`, `Tests/MusicaLibraryTests/SidecarTests.swift`
+- **Files:** `Sources/KvilLibrary/`, `Sources/KvilUI/LibraryStatusView.swift`, `Tests/KvilLibraryTests/SidecarTests.swift`
 - **Tests:** `Scripts/test.sh`, 199 pass (8 new). No existing test was changed.
 - **Decision:** D-053.
 - **Checked:** the 292 files of the user's library, written to `build/sidecar-preview` on the Mac. Every folder and track is there, and all 3,221 values that are also in the logs agree within 0.5.
 - **Known limit:** when a folder is renamed, the file with the old name stays beside the new one. On the user's network share, macOS adds a hidden `._` file to each written file; an app cannot prevent this.
 - **Before the real library:** each step needs the user's approval.
   1. The user looks at `build/sidecar-preview`. Result (2026-12-23): approved.
-  2. Write to `/Volumes/Music/Musica-tests` only. Result (2026-12-23): 25 files for 25 folders, no other file changed by Musica, and nothing is rewritten by a new library. Fixed on the way: files were replaced when only the measuring time differed.
+  2. Write to `/Volumes/Music/Musica-tests` only. Result (2026-12-23): 25 files for 25 folders, no other file changed by Kvil, and nothing is rewritten by a new library. Fixed on the way: files were replaced when only the measuring time differed.
   3. Turn it on in the app, for the whole library. Result (2026-12-23): 267 new files in 95 seconds. Names, sizes and dates of all other files are unchanged, and so are the contents of the logs. A restart writes nothing.
 
 ### P6 part A — Play to a WiiM
@@ -239,13 +247,13 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Steps:**
   - [x] `Scripts/wiim-check.py`, which only reads. Tested against a fake device, not a real one.
   - [x] The user ran it on a WiiM Amp Ultra. The answers are in `Tests/Fixtures/WiiM`.
-  - [x] `MusicaNetwork` module: discovery, serving the original files, control.
-  - [x] WiiM output in `MusicaPlayback`, and choosing it in the player.
+  - [x] `KvilNetwork` module: discovery, serving the original files, control.
+  - [x] WiiM output in `KvilPlayback`, and choosing it in the player.
   - [x] Output menu, volume, maximum volume and what the WiiM is playing.
   - [x] The user's checks: `/Volumes/Music/Musica-tests/README.txt`, section 10.
 - **First check by the user (2026-12-25):** it plays, but changing tracks was unreliable and playable tracks were skipped. Changed since:
   - Whole playlists instead of single tracks (D-058).
-  - A short stop between tracks no longer makes Musica start the next one itself.
+  - A short stop between tracks no longer makes Kvil start the next one itself.
   - Fixed: connections were often left open after a file had been sent.
   - A log for finding faults (`Specs/UPnP.md`).
 - **Second check by the user (2026-12-25), WiiM Amp Ultra:**
@@ -256,9 +264,9 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Third check by the user (2026-12-25):**
   - The response is good now.
   - 2b: 352.8 and 384 kHz play, 705.6 and 768 kHz do not. Changed since: these two are refused (D-062, TBD-014). Checked by the user: only the two up to 384 kHz are left in the library.
-  - H: Musica stops correctly. Changed since: the notice tells a lost network from a WiiM that does not answer, and tracks are not reported as skipped (D-061). Checked by the user: works. Wished for: coming back by itself (WIIM-029).
-  - A queued album follows, but with a gap of about 4 seconds. The WiiM refused to add it to its playlist. Changed since: about 2.5 seconds less. The WiiM gives the reason as error 501, "AddTracksInQueue error". When Musica had to send a new playlist anyway, with both albums in it, the WiiM went from one album to the next by itself. **Open:** find the format the WiiM accepts, so that albums join without a gap (`Specs/UPnP.md`).
-- **Tests:** `Scripts/test.sh`, 237 pass (38 new). No test from before P6 was changed. The fake WiiM is `Tests/MusicaPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
+  - H: Kvil stops correctly. Changed since: the notice tells a lost network from a WiiM that does not answer, and tracks are not reported as skipped (D-061). Checked by the user: works. Wished for: coming back by itself (WIIM-029).
+  - A queued album follows, but with a gap of about 4 seconds. The WiiM refused to add it to its playlist. Changed since: about 2.5 seconds less. The WiiM gives the reason as error 501, "AddTracksInQueue error". When Kvil had to send a new playlist anyway, with both albums in it, the WiiM went from one album to the next by itself. **Open:** find the format the WiiM accepts, so that albums join without a gap (`Specs/UPnP.md`).
+- **Tests:** `Scripts/test.sh`, 237 pass (38 new). No test from before P6 was changed. The fake WiiM is `Tests/KvilPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
 - **Also added:** the Now Playing page with the queue (UI-038, requested by the user). The view that fills the window is now called Full Window Player. Checked by the user: works.
 - **Last check by the user (2026-12-25):** a queued album follows on the WiiM, and works very well.
 - **Waiting for the user's answer, explained after the merge:** a script, run by the user, that tries ways of adding tracks to the WiiM's playlist, to remove the gap; and a `Bugs` folder with a template for bug reports with screenshots.

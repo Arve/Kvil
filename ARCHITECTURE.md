@@ -4,12 +4,12 @@
 
 ## Current modules
 Swift package, defined in `Package.swift`:
-- `MusicaApp`: executable entry point and scenes only.
-- `MusicaVinyl`: draws the record with Metal. Knows nothing about the library or playback.
-- `MusicaUI`: views and app lifecycle. Uses `Library` only through its public interface, and `MusicaNetwork` only for the media server.
-- `MusicaPlayback`: queue, decoding, outputs and volume. No UI, and no dependency on the library.
-- `MusicaNetwork`: finds and controls WiiM devices and serves files to them. Knows nothing about the queue or the library.
-- `MusicaLibrary`: roots, scanning, metadata, album grouping and the database. No UI.
+- `KvilApp`: executable entry point and scenes only.
+- `KvilVinyl`: draws the record with Metal. Knows nothing about the library or playback.
+- `KvilUI`: views and app lifecycle. Uses `Library` only through its public interface, and `KvilNetwork` only for the media server.
+- `KvilPlayback`: queue, decoding, outputs and volume. No UI, and no dependency on the library.
+- `KvilNetwork`: finds and controls WiiM devices and serves files to them. Knows nothing about the queue or the library.
+- `KvilLibrary`: roots, scanning, metadata, album grouping and the database. No UI.
 
 Add other modules when their phase begins.
 
@@ -86,7 +86,7 @@ When headphones are unplugged, macOS can change the default output before removi
 - A WiiM in use stays listed when Bonjour loses sight of it. When it counts as lost is in D-060.
 
 ## Media server for other players
-Separate from `MediaServer`, which lends files to a WiiM that Musica controls.
+Separate from `MediaServer`, which lends files to a WiiM that Kvil controls.
 - `LibraryServer`: runs the server and applies the rules. `LibrarySharing` is its protocol, faked in tests.
 - `SharingPolicy`: the rules as a value: where the server is open (D-067). WiiM devices come from `Player`.
 - `DeviceAccess`, `Neighbours`: ask once about other devices, remember the answer, and recognise and name devices (D-069).
@@ -103,5 +103,5 @@ SwiftUI lays out the whole window for every change, so views that change several
 - `VinylLayout`: speed and sides. `VinylGrooves`: turns the stored levels into a surface: one row of levels for each turn, and a profile from the centre to the edge.
 - `VinylShader`: finds the turn of the music under each pixel, so louder passages look rougher. The light stands still while the record turns.
 - `VinylLight`: where the user points, as direction and height. `VinylLabel`: the cover, or colours and text.
-- `VinylDisplay`: the view on screen. It draws only while something moves. `RecordView` in `MusicaUI` gives it the playing side and the light.
-- Waiting between sides happens in `Player`, which does not know about records: `MusicaUI` tells it which tracks end a side (`sideEnds`), and the output gets the music only up to there (D-074).
+- `VinylDisplay`: the view on screen. It draws only while something moves. `RecordView` in `KvilUI` gives it the playing side and the light.
+- Waiting between sides happens in `Player`, which does not know about records: `KvilUI` tells it which tracks end a side (`sideEnds`), and the output gets the music only up to there (D-074).

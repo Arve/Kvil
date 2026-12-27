@@ -1,0 +1,234 @@
+import AVFoundation
+import CryptoKit
+import ImageIO
+import UniformTypeIdentifiers
+
+/// Finds, scales and caches album covers. Only reads from music folders (META-010).
+///
+/// Order (UI-021): the user's choice, an image in the folder, then the embedded one. Nothing is
+/// looked up online (META-008).
+public actor CoverStore {
+    public enum Size: Int, Sendable {
+        case grid = 400
+        case large = 1400
+    }
+
+    private let store: LibraryStore
+    private let chosen: URL
+    private let cache: URL
+    private var running = 0
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private static let files = DispatchQueue(label: "io.github.arve.kvil.covers", attributes: .concurrent)
+
+    init(store: LibraryStore, chosen: URL, cache: URL) {
+        self.store = store
+        self.chosen = chosen
+        self.cache = cache
+    }
+
+    /// JPEG data, or nil if the album has no cover. `refresh` looks at the files again, to notice
+    /// an image added to the folder later.
+    public func cover(_ album: Int64, _ size: Size, refresh: Bool = false) async -> Data? {
+        // Two at a time, so covers never crowd out playback on a network share.
+        await acquire()
+        defer { release() }
+        guard !Task.isCancelled, let tracks = try? await store.coverFiles(album), !tracks.isEmpty
+        else { return nil }
+        let choice = (try? await store.chosenCover(album)) ?? nil
+
+        var hash = SHA256()
+        hash.update(data: Data((choice ?? "").utf8))
+        for track in tracks { hash.update(data: Data("\(track.path)|\(track.modified)|".utf8)) }
+        let stamp = hash.finalize().prefix(8).map { String(format: "%02x", $0) }.joined()
+        let cached = cache.appending(path: "\(album)-\(size.rawValue)-\(stamp).jpg")
+        if !refresh, let data = try? Data(contentsOf: cached) { return data.isEmpty ? nil : data }
+
+        var source: Data?
+        if let choice { source = try? Data(contentsOf: chosen.appending(path: choice)) }
+        if source == nil { source = await folderImage(tracks.map(\.path)) }
+        if source == nil { source = await embeddedImage(tracks.map(\.path)) }
+        guard !Task.isCancelled else { return nil }
+        let result = source.flatMap { Self.scaled($0, to: size.rawValue) }
+        // An unreachable folder says nothing about the cover, so it is not remembered.
+        guard result != nil || FileManager.default.fileExists(atPath: tracks[0].path) else {
+            return (try? Data(contentsOf: cached)).flatMap { $0.isEmpty ? nil : $0 }
+        }
+        save(result ?? Data(), as: cached, replacing: "\(album)-\(size.rawValue)-")
+        return result
+    }
+
+    /// Stores a scaled copy in Kvil's own folder (UI-022). Returns false if it is not an image.
+    public func choose(_ image: URL, for album: Int64) async -> Bool {
+        guard let data = try? Data(contentsOf: image),
+            let scaled = Self.scaled(data, to: Size.large.rawValue)
+        else { return false }
+        let name = UUID().uuidString + ".jpg"
+        do {
+            try FileManager.default.createDirectory(at: chosen, withIntermediateDirectories: true)
+            try scaled.write(to: chosen.appending(path: name), options: .atomic)
+            removeChosenFile(try await store.setChosenCover(album, name))
+            return true
+        } catch {
+            removeChosenFile(name)
+            return false
+        }
+    }
+
+    public func removeChoice(_ album: Int64) async {
+        removeChosenFile((try? await store.setChosenCover(album, nil)) ?? nil)
+    }
+
+    public func hasChoice(_ album: Int64) async -> Bool {
+        ((try? await store.chosenCover(album)) ?? nil) != nil
+    }
+
+    private func removeChosenFile(_ name: String?) {
+        guard let name else { return }
+        try? FileManager.default.removeItem(at: chosen.appending(path: name))
+    }
+
+    // MARK: - Limiting
+
+    private func acquire() async {
+        if running < 2 {
+            running += 1
+        } else {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+    }
+
+    /// The newest request goes first, because it is for what is on screen now.
+    private func release() {
+        if let next = waiting.popLast() { next.resume() } else { running -= 1 }
+    }
+
+    // MARK: - Sources
+
+    private func folderImage(_ tracks: [String]) async -> Data? {
+        var folders: [String] = []
+        for path in tracks {
+            let folder = parentFolder(path)
+            if !folders.contains(folder) { folders.append(folder) }
+        }
+        // "Album/CD1" keeps its cover in "Album".
+        if let first = folders.first, DiscMarker((first as NSString).lastPathComponent)?.title == "" {
+            folders.append(parentFolder(first))
+        }
+        let candidates = folders
+        return await withCheckedContinuation { continuation in
+            Self.files.async {
+                for folder in candidates {
+                    let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+                    guard let name = Self.bestImage(names) else { continue }
+                    if let data = try? Data(contentsOf: URL(fileURLWithPath: folder + "/" + name)) {
+                        continuation.resume(returning: data)
+                        return
+                    }
+                }
+                continuation.resume(returning: nil)
+            }
+        }
+    }
+
+    /// A usual cover name, or else the only image there is.
+    static func bestImage(_ names: [String]) -> String? {
+        let images = names.filter {
+            !$0.hasPrefix(".")
+                && ["jpg", "jpeg", "png", "heic", "webp"].contains(($0 as NSString).pathExtension.lowercased())
+        }.sorted()
+        for wanted in ["cover", "folder", "front", "album", "artwork"] {
+            if let match = images.first(where: {
+                ($0 as NSString).deletingPathExtension.lowercased() == wanted
+            }) { return match }
+        }
+        return images.count == 1 ? images[0] : nil
+    }
+
+    private func embeddedImage(_ tracks: [String]) async -> Data? {
+        for path in tracks.prefix(2) {
+            if (path as NSString).pathExtension.lowercased() == "flac" {
+                let picture = await withCheckedContinuation { continuation in
+                    Self.files.async { continuation.resume(returning: Self.flacPicture(path)) }
+                }
+                if let picture { return picture }
+                continue
+            }
+            let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+            for item in (try? await asset.load(.metadata)) ?? [] {
+                let id = item.identifier?.rawValue.lowercased() ?? ""
+                guard item.commonKey == .commonKeyArtwork || id.contains("picture") else { continue }
+                if let data = try? await item.load(.dataValue), !data.isEmpty { return data }
+            }
+        }
+        return nil
+    }
+
+    /// The front cover, or else the first picture, of a FLAC file. AVFoundation does not report
+    /// them. Format: RFC 9639, sections 8.1 and 8.8.
+    static func flacPicture(_ path: String) -> Data? {
+        guard let file = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? file.close() }
+        func read(_ count: Int) -> Data? {
+            guard let data = try? file.read(upToCount: count), data.count == count else { return nil }
+            return data
+        }
+        func number(_ data: Data) -> Int { data.reduce(0) { $0 << 8 | Int($1) } }
+        guard read(4) == Data("fLaC".utf8) else { return nil }
+        var first: Data?
+        while let header = read(4) {
+            let length = number(header.dropFirst())
+            if header[0] & 0x7F == 6 {
+                guard let block = read(length) else { return first }
+                var rest = block[...]
+                func take(_ count: Int) -> Data? {
+                    guard count >= 0, rest.count >= count else { return nil }
+                    defer { rest = rest.dropFirst(count) }
+                    return rest.prefix(count)
+                }
+                if let type = take(4).map(number), let mime = take(4).map(number), take(mime) != nil,
+                    let text = take(4).map(number), take(text) != nil, take(16) != nil,
+                    let size = take(4).map(number), let picture = take(size)
+                {
+                    if type == 3 { return Data(picture) }
+                    first = first ?? Data(picture)
+                }
+            } else {
+                guard let here = try? file.offset(),
+                    (try? file.seek(toOffset: here + UInt64(length))) != nil
+                else { return first }
+            }
+            if header[0] & 0x80 != 0 { break }  // The last metadata block
+        }
+        return first
+    }
+
+    // MARK: - Images
+
+    static func scaled(_ data: Data, to pixels: Int) -> Data? {
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: pixels,
+        ] as [CFString: Any]
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { return nil }
+        let result = NSMutableData()
+        guard let target = CGImageDestinationCreateWithData(
+            result, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(
+            target, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        return CGImageDestinationFinalize(target) ? result as Data : nil
+    }
+
+    private func save(_ data: Data, as file: URL, replacing prefix: String) {
+        let manager = FileManager.default
+        if (try? Data(contentsOf: file)) == data { return }  // PERF-003
+        try? manager.createDirectory(at: cache, withIntermediateDirectories: true)
+        for old in (try? manager.contentsOfDirectory(atPath: cache.path)) ?? []
+        where old.hasPrefix(prefix) {
+            try? manager.removeItem(at: cache.appending(path: old))
+        }
+        try? data.write(to: file, options: .atomic)
+    }
+}

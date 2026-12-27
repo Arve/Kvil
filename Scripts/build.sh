@@ -1,11 +1,11 @@
 #!/bin/bash
-# Builds, bundles and signs Musica.app (TECH-003, TECH-006, TECH-007, TECH-008).
+# Builds, bundles and signs Kvil.app (TECH-003, TECH-006, TECH-007, TECH-008).
 set -euo pipefail
 
 usage() {
     echo "Usage: $0 debug|production" >&2
-    echo "  MUSICA_SIGN_IDENTITY  signing identity (default: ad-hoc)" >&2
-    echo "  MUSICA_BUILD_JOBS     maximum parallel compile jobs" >&2
+    echo "  KVIL_SIGN_IDENTITY  signing identity (default: ad-hoc)" >&2
+    echo "  KVIL_BUILD_JOBS     maximum parallel compile jobs" >&2
     exit 2
 }
 
@@ -18,20 +18,20 @@ esac
 config=$1
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-identity=${MUSICA_SIGN_IDENTITY:--}
-jobs=${MUSICA_BUILD_JOBS:-$(sysctl -n hw.ncpu)}
+identity=${KVIL_SIGN_IDENTITY:--}
+jobs=${KVIL_BUILD_JOBS:-$(sysctl -n hw.ncpu)}
 
 # Each configuration has its own scratch folder, so both can build at once.
 swift_args=(--package-path "$root" --scratch-path "$root/.build/$config"
-    --configuration "$swift_config" --product MusicaApp --jobs "$jobs")
+    --configuration "$swift_config" --product KvilApp --jobs "$jobs")
 swift build "${swift_args[@]}"
-binary="$(swift build "${swift_args[@]}" --show-bin-path)/MusicaApp"
+binary="$(swift build "${swift_args[@]}" --show-bin-path)/KvilApp"
 
 out="$root/build/$config"
-app="$out/Musica.app"
+app="$out/Kvil.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$binary" "$app/Contents/MacOS/Musica"
+cp "$binary" "$app/Contents/MacOS/Kvil"
 cp "$root/Resources/Info.plist" "$app/Contents/Info.plist"
 cp "$root"/Resources/*.svg "$app/Contents/Resources/"
 iconutil --convert icns --output "$app/Contents/Resources/AppIcon.icns" \
