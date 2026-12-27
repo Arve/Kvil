@@ -206,6 +206,14 @@ public actor Library {
         revision += 1
     }
 
+    /// Rates an album from one to five stars. Its current rating again removes it (UI-044).
+    public func toggleRating(_ album: Int64, _ stars: Int) async {
+        guard (1...5).contains(stars) else { return }
+        await attempt { try await store.toggleRating(album, stars) }
+        searchIndex = nil
+        revision += 1
+    }
+
     public func artists() async throws -> [LibraryArtist] { try await store.artists() }
 
     /// UI-019

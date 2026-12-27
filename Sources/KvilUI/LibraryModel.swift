@@ -190,6 +190,11 @@ public final class LibraryModel {
         change { await $0.setFavorite(album.id, isFavorite) }
     }
 
+    /// UI-044
+    func toggleRating(_ album: LibraryAlbum, _ stars: Int) {
+        change { await $0.toggleRating(album.id, stars) }
+    }
+
     func setFavorite(_ artist: LibraryArtist, _ isFavorite: Bool) {
         change { await $0.setFavorite(artist: artist.id, isFavorite) }
     }
