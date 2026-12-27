@@ -25,7 +25,7 @@ Tempo (BPM) alone is a weak sign: a slow track can be calm or crushingly heavy. 
 These describe energy, from calm to intense, better than whether music is happy or sad. Prefer words such as "calm", "driving", "dark" and "more like this" to "sad".
 
 ## Tempo
-1. **Tag:** use the BPM tag if there is one. Musica does not read it today.
+1. **Tag:** use the BPM tag if there is one. Kvil does not read it today.
 2. **Groove data:** 20 peak levels a second for each side (section 9.2). A steady beat shows as a repeating pattern, so no file is read again. Expected to be weak for heavily compressed music, because the peaks are nearly flat and all frequencies are mixed.
 3. **New analysis:** find where notes and drum hits begin, separately for bass, middle and treble, about 100 times a second, while the full pass decodes the file. Apple's Accelerate framework is enough, without external dependencies. Tracks that are already measured must be read in full once more.
 

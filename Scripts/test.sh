@@ -10,7 +10,7 @@ mkdir -p "$logs"
 # Three builds run at once; share the cores between them.
 jobs=$(( $(sysctl -n hw.ncpu) / 3 ))
 [ "$jobs" -ge 1 ] || jobs=1
-export MUSICA_BUILD_JOBS=$jobs
+export KVIL_BUILD_JOBS=$jobs
 
 expect() { # requirement, description, expected, actual
     if [ "$3" = "$4" ]; then
@@ -31,8 +31,8 @@ unit_tests() {
 }
 
 check_bundle() { # configuration
-    local app="$root/build/$1/Musica.app" failed=0
-    local binary="$app/Contents/MacOS/Musica" plist="$app/Contents/Info.plist"
+    local app="$root/build/$1/Kvil.app" failed=0
+    local binary="$app/Contents/MacOS/Kvil" plist="$app/Contents/Info.plist"
     local entitlements sandbox=off
 
     "$root/Scripts/build.sh" "$1" || return 1
@@ -42,13 +42,13 @@ check_bundle() { # configuration
         "$(vtool -show-build "$binary" | awk '$1 == "minos" {print $2}')"
     expect TECH-001 "$1 Info.plist minimum macOS" 27.2.1 \
         "$(plutil -extract LSMinimumSystemVersion raw "$plist")"
-    expect TECH-010 "$1 bundle name" Musica "$(plutil -extract CFBundleName raw "$plist")"
+    expect TECH-010 "$1 bundle name" Kvil "$(plutil -extract CFBundleName raw "$plist")"
     local icon="$app/Contents/Resources/$(plutil -extract CFBundleIconFile raw "$plist").icns"
     expect TECH-010 "$1 app icon is bundled at full size" 1024 \
         "$(sips -g pixelWidth "$icon" 2>/dev/null | awk '/pixelWidth/ {print $2}')"
     cmp -s "$root/Resources/turn-record.svg" "$app/Contents/Resources/turn-record.svg"
     expect VIN-010 "$1 has the picture for turning the record" 0 $?
-    expect TECH-007 "$1 bundle identifier" local.musica.app \
+    expect TECH-007 "$1 bundle identifier" io.github.arve.kvil \
         "$(codesign -dv "$app" 2>&1 | sed -n 's/^Identifier=//p')"
     codesign --verify --strict "$app"
     expect TECH-007 "$1 signature is valid" 0 $?

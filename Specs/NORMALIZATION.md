@@ -33,7 +33,7 @@ Default target -16 LUFS; Spotify and YouTube presets -14. Gain is never positive
 None. ReplayGain 2.0 follows NORM-026.
 
 ## Implementation notes (P5)
-- `Normalization` and `Loudness` in `MusicaPlayback` hold the policy. The library only supplies the loudest track and the highest true peak of an album.
+- `Normalization` and `Loudness` in `KvilPlayback` hold the policy. The library only supplies the loudest track and the highest true peak of an album.
 - The gain is applied to the samples of each track before conversion, separate from the volume, so albums with different gains join without a gap. Changing the settings while playing restarts at the same place.
 - An album's gain is fixed when it is played or queued. Values measured later apply the next time.
 - Values from an earlier log are used until the pass has measured the track.

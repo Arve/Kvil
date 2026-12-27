@@ -2,7 +2,7 @@
 
 ## Project instructions
 
-You are working on Musica, a local-first macOS music player.
+You are working on Kvil, a local-first macOS music player.
 
 ### Before starting work
 1. Read `SPECIFICATION.md`.

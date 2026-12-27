@@ -16,7 +16,7 @@ Important initial test areas:
 - Original audio-file immutability.
 
 ## Integration tests
-`MusicaIntegrationTests` runs a real library and player on synthetic files. Sound goes through Apple's audio engine into memory, never to a device. One test mounts and ejects a small disk image in a temporary folder.
+`KvilIntegrationTests` runs a real library and player on synthetic files. Sound goes through Apple's audio engine into memory, never to a device. One test mounts and ejects a small disk image in a temporary folder.
 
 Prefer automating a check here. Ask the human only for what needs real hardware or human judgement.
 

@@ -4,21 +4,21 @@
             "type": "swift",
             "request": "launch",
             "args": [],
-            "cwd": "${workspaceFolder:Musica}",
-            "name": "Debug MusicaApp",
-            "target": "MusicaApp",
+            "cwd": "${workspaceFolder}",
+            "name": "Debug KvilApp",
+            "target": "KvilApp",
             "configuration": "debug",
-            "preLaunchTask": "swift: Build Debug MusicaApp"
+            "preLaunchTask": "swift: Build Debug KvilApp"
         },
         {
             "type": "swift",
             "request": "launch",
             "args": [],
-            "cwd": "${workspaceFolder:Musica}",
-            "name": "Release MusicaApp",
-            "target": "MusicaApp",
+            "cwd": "${workspaceFolder}",
+            "name": "Release KvilApp",
+            "target": "KvilApp",
             "configuration": "release",
-            "preLaunchTask": "swift: Build Release MusicaApp"
+            "preLaunchTask": "swift: Build Release KvilApp"
         }
     ]
 }

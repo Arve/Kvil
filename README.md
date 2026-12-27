@@ -1,8 +1,6 @@
-# Musica
+# Kvil
 
-> Musica is being renamed **Kvil**, nynorsk for "rest". The code and the documentation still use the old name.
-
-Musica is a local-first macOS music player for focused, album-oriented listening. It works without cloud services, telemetry or an account, and never modifies your original audio files.
+Kvil (nynorsk for "rest") is a local-first macOS music player for focused, album-oriented listening. It works without cloud services, telemetry or an account, and never modifies your original audio files.
 
 **Status:** early development. The app scans music folders and groups albums. You can browse by album, artist, genre and folder, search, correct metadata, and play albums without gaps on any output of the Mac or on a WiiM. Volume normalization is optional. The full window player shows the album as a turning vinyl record, drawn from the music itself. Next are a media server for other players on your network, and local recommendations.
 
@@ -11,7 +9,7 @@ Requires an Apple silicon Mac with macOS 27.2.1 or later and Xcode Command Line 
 
 ```sh
 Scripts/build.sh debug        # or: production
-open build/debug/Musica.app
+open build/debug/Kvil.app
 Scripts/test.sh
 ```
 

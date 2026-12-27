@@ -11,7 +11,7 @@ Key invariants:
 - Sidecar scan results and database records must be reconciled.
 
 ## Implementation notes (P2)
-- Database: `~/Library/Application Support/Musica/Library.sqlite`. Schema changes are appended to `LibraryStore.migrations`; never edit an existing migration.
+- Database: `~/Library/Application Support/Kvil/Library.sqlite`. Schema changes are appended to `LibraryStore.migrations`; never edit an existing migration.
 - Scanned extensions: flac, m4a, mp3, aac, wav, wave, aif, aiff, aifc, caf.
 - WAV: AVFoundation exposes title, artist and genre, but not album, album artist or disc number. Such tracks rely on inferred albums (5.2.2) or corrections.
 - At launch, local folders are checked for changes. Network folders are checked when accessed through `Library.checkFolder`, on rescan, or when they come back online (LIB-008).
@@ -22,7 +22,7 @@ Key invariants:
 
 ## Implementation notes (P4)
 - Schema 2 makes one scan reread ALAC and AAC files without a genre, to pick up the older iTunes `gnre` tag.
-- Scaled covers are cached in `~/Library/Caches/Musica/Covers`; chosen covers are in `~/Library/Application Support/Musica/Covers`. "No cover" is remembered too, until the files change or the album is opened.
+- Scaled covers are cached in `~/Library/Caches/Kvil/Covers`; chosen covers are in `~/Library/Application Support/Kvil/Covers`. "No cover" is remembered too, until the files change or the album is opened.
 - Opening an album on a network folder checks that folder for changes, at most every five minutes (LIB-008).
 - Schema 3 records which version of the tag reader last read each file. Raise `AudioFileReader.version` when more tags are read, and the next scan rereads older files once.
 - A correction equal to the tag is not stored. A batch of corrections is applied completely or not at all, with one regrouping.
@@ -33,7 +33,7 @@ Key invariants:
 - Logs match files by exact name. Unmatched rows are tried again when files in the folder change; known rows are not, because the audio may have changed since.
 - Sidecars (`Sidecar.swift`) are only written with `Library(writesSidecars:)`. The same results always give the same bytes, and the database keeps a digest of each file without its time, so unchanged files are not written again. All folders are checked at launch and after scans, regrouping and corrections; during the pass, only the folders of the albums just measured.
 - Values read from a sidecar are kept in `log_values` with their fingerprint. When the pass finds the same fingerprint, those values are used.
-- When a folder is renamed, the sidecar with the old name stays. Musica never deletes files beside the music.
+- When a folder is renamed, the sidecar with the old name stays. Kvil never deletes files beside the music.
 - `Library(measuresLoudness:)` is off by default so that other tests do not wait for it.
 - Favorites and chosen covers follow an album when it is merged into another.
 - Schema 6 gives artists an identity (D-063). `LibraryStore.assignArtists` runs after every grouping and when the library is opened. Spellings are compared exactly since schema 7 (D-065). To join artists by hand, point a row of `artist_spellings` at another artist and set `by_user`. To separate artists with the same name, set `artist_id` and `artist_by_user` on the album. The next run does the rest, and never changes these rows.
