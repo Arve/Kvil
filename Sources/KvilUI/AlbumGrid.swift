@@ -157,7 +157,7 @@ struct GroupsView: View {
         let selected = choice == nil ? groups.first : find(choice)
         HStack(spacing: 0) {
             ScrollViewReader { scroll in
-                List(selection: Binding { selected?.id } set: { session.browser.selectedGroup[section] = $0 }) {
+                List(selection: Binding { selected?.id } set: { session.browser.choose($0, in: section) }) {
                     ForEach(groups) { group in
                         HStack {
                             Text(group.name).lineLimit(1)

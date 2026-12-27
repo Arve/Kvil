@@ -198,6 +198,11 @@ final class Browser {
         open(.playing)
     }
 
+    /// A group is always chosen. A click on the back button makes the list report none.
+    func choose(_ group: String?, in section: BrowserSection) {
+        if let group { selectedGroup[section] = group }
+    }
+
     // MARK: Folders
 
     /// Drops folders that are gone from the selection.

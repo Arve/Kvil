@@ -42,6 +42,18 @@ struct BrowserTests {
         #expect(KeyAction.action(for: "\r", in: .init(acceptsTyping: true)) == nil)
     }
 
+    @Test("The chosen artist and genre stay when the list reports that none is chosen")
+    func keepsChoice() {
+        let browser = Browser()
+        browser.choose("artist:1", in: .artists)
+        browser.choose("Pop", in: .genres)
+        browser.choose(nil, in: .artists)
+        browser.choose(nil, in: .genres)
+        #expect(browser.selectedGroup == [.artists: "artist:1", .genres: "Pop"])
+        browser.choose("artist:2", in: .artists)
+        #expect(browser.selectedGroup[.artists] == "artist:2")
+    }
+
     @Test("KEY-001: letters typed together narrow the match, and a pause starts again")
     func typing() {
         let browser = Browser()
