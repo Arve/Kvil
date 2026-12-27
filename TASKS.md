@@ -153,9 +153,11 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
 ## Bugs to fix later
-- [ ] **Back does not return to the same view.** Reported by the user (2026-12-27): going back from an album page does not show the previous view exactly as it was left. Not investigated yet.
-  - **Known from the code:** Kvil itself remembers the section, the search text, and the chosen artist or genre. It does not store how far a view was scrolled, down a page or sideways in a row of albums, but leaves that to macOS.
-  - **To find out first:** which views it happens in (Home, Albums, Artists, Genres, Folders, search, another album page), and what differs.
+- [ ] **Back forgets the chosen artist.** Reported by the user (2026-12-27).
+  - **To reproduce:** choose an artist far down in Artists, open one of the albums, and click the back button.
+  - **Expected:** the same artist is still chosen, with the list in the same position.
+  - **Actual:** the list is in the same position, but the first artist is chosen and its albums are shown.
+  - **Found so far:** the choice is lost, not only drawn wrongly. The saved state afterwards has no chosen artist, and `GroupsView` in `AlbumGrid.swift` then shows the first one. The only code that can clear it is the selection of the list, which stores "nothing chosen" when macOS reports that. When macOS does so is not confirmed. Genres use the same view and probably have the same bug.
 
 ## Before the public alpha
 Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
