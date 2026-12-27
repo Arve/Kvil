@@ -89,4 +89,27 @@ struct LanguageTests {
         #expect(try await store.albums().map(\.rating) == [5])
         #expect(try await store.albums().map(\.languages.codes) == [[]])
     }
+
+    @Test("META-027: a track follows its album until it has a language, which survives a move and tagging the album")
+    func tracks() async throws {
+        let folder = try TestFolder()
+        try folder.album("music/One", seed: 10, count: 3)
+        let library = try await library(folder)
+        let album = try #require(try await library.albums().first).id
+        let ids = try await library.tracks().map(\.id)
+        await library.setLanguage(.add("nb"), of: [album], isOwn: true)
+        #expect(try await library.tracks().allSatisfy { $0.languages.codes.isEmpty })
+        await library.setLanguage(.add("en"), ofTracks: [ids[0]])
+        await library.setLanguage(.add("sv"), ofTracks: [ids[0], ids[1]])
+        try folder.move("music/One", "music/Moved")
+        await library.rescan()
+        await library.waitUntilIdle()
+        await library.setLanguage(.clear, of: [album], isOwn: true)
+        let tracks = Dictionary(uniqueKeysWithValues: try await library.tracks().map { ($0.id, $0.languages.codes) })
+        #expect(tracks == [ids[0]: ["en", "sv"], ids[1]: ["sv"], ids[2]: []])
+        #expect(try await library.albums().first?.languages.codes == [])
+        #expect(try await library.albums().first?.allLanguages == ["en", "sv"])
+        await library.setLanguage(.clear, ofTracks: Set(ids))
+        #expect(try await library.albums().first?.allLanguages == [])
+    }
 }

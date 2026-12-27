@@ -172,7 +172,7 @@ public final class LibraryModel {
         else { return }
         (albums, artists) = (new, newArtists)
         artistGroups = AlbumGroup.artists(new, newArtists)
-        let used = LanguageText.sorted(Set(new.flatMap(\.languages.codes)).subtracting([AlbumLanguages.instrumental]))
+        let used = LanguageText.sorted(Set(new.flatMap(\.allLanguages)).subtracting([AlbumLanguages.instrumental]))
         if used != usedLanguages { usedLanguages = used }
     }
 
@@ -204,6 +204,7 @@ public final class LibraryModel {
         self.change { library in
             switch target {
             case .album(let album): await library.setLanguage(change, of: [album.id], isOwn: true)
+            case .tracks(let tracks): await library.setLanguage(change, ofTracks: Set(tracks.map(\.id)))
             case .artist(let artist):
                 // Also albums that the filters hide.
                 let albums = (try? await library.albums()) ?? []

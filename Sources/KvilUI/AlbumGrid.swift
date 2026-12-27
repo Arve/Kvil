@@ -84,7 +84,7 @@ struct AlbumCommands: View {
                     isOn: Binding { album.rating == stars } set: { _ in session.model.toggleRating(album, stars) })
             }
         }
-        LanguageMenu(target: .album(album), albums: [album], session: session)
+        LanguageMenu(target: .album(album), session: session)
         if !album.isSingle {
             Button("Find Missing Album Art") { session.artFinder.find(album) }
         }
@@ -121,6 +121,7 @@ struct TrackCommands: View {
     var body: some View {
         if !tracks.isEmpty {
             Button("Edit Info…") { Task { await session.editInfo(tracks.map(\.id)) } }
+            LanguageMenu(target: .tracks(tracks), session: session)
             if showsFolderCommand {
                 Button("Reveal Track Folder in Browser") { session.showFolder(of: tracks) }
             }

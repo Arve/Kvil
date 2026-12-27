@@ -138,7 +138,7 @@ private struct FolderCommands: View {
         GroupingCommands(folders: folders, session: session)
         Divider()
         Button("Find Missing Album Art") { session.findAlbumArt(in: folders) }
-        LanguageMenu(target: .folders(session.browser.tree.musicFolders(in: folders)), albums: [], session: session)
+        LanguageMenu(target: .folders(session.browser.tree.musicFolders(in: folders)), session: session)
         Divider()
         Button("Show in Finder") { session.showInFinder(folders.sorted()) }
             .disabled(!folders.allSatisfy(session.model.isAvailable))

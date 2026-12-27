@@ -38,13 +38,17 @@ public struct LibraryAlbum: Identifiable, Equatable, Sendable {
     public var rating: Int? = nil
     /// Set by the user only (META-026). Empty when unknown.
     public var languages = AlbumLanguages()
+    /// Languages that the user has set for single tracks (META-027).
+    public var trackLanguages: Set<String> = []
+    /// Everything the album is known to hold: its own languages, and those of its tracks.
+    public var allLanguages: Set<String> { trackLanguages.union(languages.codes) }
 
     /// The year of this release, as tagged.
     public var year: String? { date.flatMap(yearPart) }
     public var originalYear: String? { originalDate.flatMap(yearPart) }
 }
 
-/// The languages of an album, or that it is instrumental (META-026).
+/// The languages of an album or a track, or that it is instrumental (META-026, META-027).
 public struct AlbumLanguages: Equatable, Sendable {
     /// The ISO 639 code for "no linguistic content".
     public static let instrumental = "zxx"
@@ -102,6 +106,8 @@ public struct LibraryTrack: Identifiable, Equatable, Sendable {
     public var fidelityReason: String
     /// False until the full pass has measured the track (section 9.1).
     public var isMeasured: Bool
+    /// Set for this track by the user. Empty when it follows its album (META-027).
+    public var languages = AlbumLanguages()
 
     /// LIB-013: lossless first, then the higher bitrate.
     public static func preferred(_ tracks: [LibraryTrack]) -> LibraryTrack? {
