@@ -223,6 +223,12 @@ actor LibraryStore {
             WHERE measurement_state = 'failed'
                 AND measurement_error = 'The file cannot be opened as audio.';
         """,
+        // Artists that the user never wants recommended (REC-014).
+        """
+        CREATE TABLE unrecommended_artists (
+            artist_id INTEGER PRIMARY KEY REFERENCES artists(id) ON DELETE CASCADE
+        );
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {

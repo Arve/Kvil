@@ -80,6 +80,22 @@ struct SimilarityIndexTests {
     }
 }
 
+extension SimilarityIndexTests {
+    @Test("REC-014: artists that are never recommended leave the row, and the next ones follow")
+    func unwanted() {
+        var similar = SimilarAlbums()
+        similar.nearest = Array(2...20)
+        let albums = [
+            album(1, artist: 1), album(2, artist: 2), album(3, artist: 3), album(4, artist: 2), album(5),
+            album(6, artist: 1), album(7, artist: 7),
+        ]
+        #expect(similar.row(for: albums[0], among: albums, limit: 3).map(\.id) == [2, 3, 5])
+        #expect(similar.row(for: albums[0], among: albums, without: [2], limit: 3).map(\.id) == [3, 5, 6])
+        // Also on the artist's own page, where others are still shown.
+        #expect(similar.row(for: albums[0], among: albums, without: [1, 2]).map(\.id) == [3, 5, 7])
+    }
+}
+
 struct SimilarAlbumsTests {
     /// Forty albums with two tracks each, as if they had been scanned and analysed.
     private func library(_ folder: TestFolder) async throws -> Library {

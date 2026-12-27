@@ -242,6 +242,12 @@ public actor Library {
         revision += 1
     }
 
+    /// REC-014
+    public func setNeverRecommended(artist: Int64, _ isNeverRecommended: Bool) async {
+        await attempt { try await store.setNeverRecommended(artist: artist, isNeverRecommended) }
+        revision += 1
+    }
+
     // MARK: Search
 
     /// SRCH-001 to SRCH-003. Throws `SearchError` for an invalid regular expression.

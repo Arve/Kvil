@@ -93,6 +93,7 @@ struct AlbumCommands: View {
             }
         }
         LanguageMenu(target: .album(album), session: session)
+        if let artist = album.artistID { NeverRecommendToggle(artist: artist, model: session.model) }
         if !album.isSingle {
             Button("Find Missing Album Art") { session.artFinder.find(album) }
         }
