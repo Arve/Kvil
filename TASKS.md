@@ -31,7 +31,7 @@
 - [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
 - [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
-- [x] **Language tags** (META-026, META-027). Independent of the other steps. Built 2026-12-27, not yet checked by the user.
+- [x] **Language tags** (META-026, META-027). Independent of the other steps. Complete (2026-12-27). Checked by the user, for an artist, an album and single tracks. Folders are only tested automatically.
   - **Files:** `LanguageViews.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, `FolderBrowserView.swift`, `RootView.swift`, `AppSession.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryTypes.swift`, `LibraryStore.swift` (schema 11), and the translations.
   - **Tests:** `Scripts/test.sh`, 347 pass (8 new). No existing test was changed.
   - **Performance:** the same as before, measured one after the other.
