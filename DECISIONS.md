@@ -459,8 +459,8 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** SRCH-005 to SRCH-010, SRCH-015, UI-047
 
 ## D-086 — Operators and saved searches
-- **Status:** Accepted (2026-12-28). Not built yet.
+- **Status:** Accepted (2026-12-28). Operators are built, saved searches are not.
 - **Decision:** Everything in a search must match, a minus excludes, and there is no plus. Ranges are written `73-113`. Regular expressions are written between slashes. A search can be saved with a name. Loudness has no minus, and `attenuation` tells how much an album is turned down. A dynamics score comes from the stored loudness and peaks.
 - **Rationale:** In a library of one's own, a loose match is noise. Regular expressions as a preference for the whole field could not be combined with operators. Without the minus, a higher loudness number means quieter, so the question "what must be turned down" got an operator of its own.
-- **Consequences:** SRCH-003 changes, and the preference for regular expressions goes away when operators are built. No file has to be measured again.
+- **Consequences:** SRCH-003 changes, and the preference for regular expressions is gone. No file has to be measured again.
 - **Requirements:** SRCH-003, SRCH-011 to SRCH-014, SRCH-016, SRCH-017
