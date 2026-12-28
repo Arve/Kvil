@@ -41,11 +41,8 @@ Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The doc
 - Tracks that match are listed under Tracks. Choosing one opens its album (SRCH-004).
 
 ## Presentation
-| Search | Shown as |
-|---|---|
-| Neither `sort` nor `kind` | The page with the best match, tracks, albums and artists |
-| `sort` | A list with small album art, where the values that were searched for or sorted by stand out |
-| `kind`, with or without `sort` | A view with large album art |
+- Without `kind`: the page with the best match, tracks, albums and artists. With `sort`, each group is sorted by itself, and there is no best match.
+- With `kind`: one kind only, sorted or not. The user can switch between a list and a view with album art. The list has small album art, and MAY show the values that were searched for or sorted by.
 
 ## The dynamics score
 `true peak − mean loudness of the loudest fifth of the track`, from the true peak and the counts of 0.4-second blocks in `measurements`. No file is read again.

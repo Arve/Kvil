@@ -39,6 +39,26 @@ struct PlaybackBarTests {
         #expect(stopped == playing, "stopped at \(stopped), playing at \(playing)")
     }
 
+    @Test("PLAY-008: Play starts where the position slider was moved to, and the next track from its start")
+    func movedBeforePlay() async throws {
+        let rig = try Rig()
+        try rig.level("One/1.aiff", 0.1, tags("One", 1))  // Half a second each.
+        try rig.level("One/2.aiff", 0.2, tags("One", 2))
+        await rig.scan(2)
+        let album = try #require(rig.albums("One").first)
+        rig.player.restore(current: PlaybackText.playable(album, await rig.model.tracks(album)), at: 0, upcoming: [])
+        rig.player.seek(to: 0.4)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.player.state == .stopped && rig.output.starts == 0)
+        rig.player.togglePlay()
+        #expect(rig.player.state == .playing)
+        await rig.waitForEnd()
+        let first = rig.output.left.filter { abs($0 - 0.1) < 0.01 }.count
+        let second = rig.output.left.filter { abs($0 - 0.2) < 0.01 }.count
+        #expect(abs(first - 4_410) < 50, "\(first) frames of the first track")
+        #expect(abs(second - 22_050) < 50, "\(second) frames of the second track")
+    }
+
     /// The first colour from the left. Everything else to the left of the title is grey.
     private static func leftOfAlbumArt(_ session: AppSession) async -> Int? {
         for _ in 0..<100 {

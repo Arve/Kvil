@@ -163,6 +163,7 @@ public final class Player {
         }
         guard !removed.isEmpty else { return [] }
         let before = wanted
+        if removed.contains(where: { $0.id == queue.current?.id }) { startSeconds = 0 }
         queue.remove(Set(removed.map(\.id)))
         if state != .stopped, !isWaitingToTurn { restart(insteadOf: before) }
         return removed.map(\.album)
@@ -183,7 +184,7 @@ public final class Player {
             sink.resume()
         case .stopped:
             if queue.current == nil { queue.next() }
-            startCurrent()
+            startCurrent(at: startSeconds)
         }
     }
 
@@ -257,7 +258,8 @@ public final class Player {
 
     /// Seconds into the current track, as heard. Not observable: it changes all the time.
     public var position: Double {
-        guard state != .stopped, let current = queue.current else { return 0 }
+        guard let current = queue.current else { return 0 }
+        if state == .stopped { return startSeconds }
         if isWaitingToTurn { return queue.currentTrack?.duration ?? 0 }
         guard let clock = sink.clock, clock.run == run else { return startSeconds }
         guard clock.position == .init(entry: current.id, track: queue.trackIndex) else { return 0 }
@@ -265,20 +267,19 @@ public final class Player {
         return queue.currentTrack?.duration.map { min($0, seconds) } ?? seconds
     }
 
-    /// There is a position to show.
-    public var hasPosition: Bool {
-        state != .stopped && (queue.currentTrack?.duration ?? 0) > 0
-    }
+    /// There is a position to show. An album that has not started yet is like one paused at its start.
+    public var hasPosition: Bool { (queue.currentTrack?.duration ?? 0) > 0 }
 
     public var canSeek: Bool { allowsSeeking && hasPosition }
 
     /// Moves within the current track (PLAY-001). Stays paused if paused.
     public func seek(to seconds: Double) {
         guard canSeek, seconds.isFinite, let duration = queue.currentTrack?.duration else { return }
-        run += 1
-        heard = nil
         startSeconds = min(duration, max(0, seconds))
         positionJumps += 1
+        guard state != .stopped else { return }  // Play starts from there.
+        run += 1
+        heard = nil
         if isOnNetwork { network?.setEarlier(queue.earlier) }
         sink.seek(run: run, items: wanted, to: startSeconds, settings: settings)
     }
@@ -414,21 +415,27 @@ public final class Player {
         if let track = queue.currentTrack { onTrackPlayed?(track) }
     }
 
-    private func startCurrent() {
+    private func startCurrent(at seconds: Double = 0) {
         run += 1
         heard = nil
-        startSeconds = 0
+        startSeconds = seconds
         positionJumps += 1
         notice = nil
         awaitedOutput = nil
         guard queue.current != nil else {
             state = .stopped
+            startSeconds = 0
             sink.stop()
             return
         }
         state = .playing
         if isOnNetwork { network?.setEarlier(queue.earlier) }
-        sink.start(run: run, items: wanted, settings: settings)
+        if seconds > 0 {
+            sink.resume()
+            sink.seek(run: run, items: wanted, to: seconds, settings: settings)
+        } else {
+            sink.start(run: run, items: wanted, settings: settings)
+        }
         noteMissingLoudness()
     }
 
@@ -493,6 +500,7 @@ public final class Player {
             } else {
                 queue.finish()
                 state = .stopped
+                startSeconds = 0
             }
         case .folderUnavailable(let name):
             stop(String(localized: "The folder “\(name)” is not available. Playback stopped."))
@@ -517,6 +525,8 @@ public final class Player {
         run += 1
         heard = nil
         state = .stopped
+        startSeconds = 0
+        positionJumps += 1
         sink.stop()
     }
 
