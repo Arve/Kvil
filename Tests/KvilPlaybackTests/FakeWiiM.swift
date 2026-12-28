@@ -40,6 +40,10 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         /// The track ends right after the next answer about the status.
         var endsAfterStatus = false
         var hidesAddress = false
+        /// Requests to the playlist service that get no answer for now. All others are answered.
+        var stuck: Set<String> = []
+        /// How many have come.
+        var stuckRequests = 0
         /// Where to report changes, and how often the device was asked for its status.
         var listeners: [String] = []
         var questions = 0
@@ -222,6 +226,11 @@ final class FakeWiiM: WiiMDirectory, Sendable {
     private static func playlist(
         _ action: String, _ value: (String) -> String, _ state: OSAllocatedUnfairLock<State>
     ) async -> String? {
+        state.withLock { if $0.stuck.contains(action) { $0.stuckRequests += 1 } }
+        while state.withLock({ $0.stuck.contains(action) }) {
+            // The device goes on with it, also when Kvil no longer waits.
+            await Task.detached { try? await Task.sleep(for: .milliseconds(20)) }.value
+        }
         switch action {
         case "CreateQueue", "AppendTracksInQueue":
             guard let xml = try? XMLDocument(xmlString: value("QueueContext")),

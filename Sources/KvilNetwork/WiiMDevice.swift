@@ -112,15 +112,14 @@ public struct WiiMDevice: Sendable {
 
     // MARK: - Playing (UPnP)
 
-    /// Gives the device a whole playlist, as WiiM's own app does, and starts it.
-    /// `index` counts from 0. The device counts from 1.
-    public func start(_ playlist: String, _ tracks: [TrackDescription], at index: Int) async throws {
+    /// Gives the device a whole playlist, as WiiM's own app does. `jump` starts it.
+    public func give(_ playlist: String, _ tracks: [TrackDescription]) async throws {
         try await tell(
             playlists, Self.playlistService, "CreateQueue",
             [("QueueContext", Self.context(playlist, tracks))])
-        try await jump(to: index, in: playlist)
     }
-    /// Plays another track of a playlist that the device already has.
+    /// Plays a track of a playlist that the device already has. `index` counts from 0. The device
+    /// counts from 1.
     public func jump(to index: Int, in playlist: String) async throws {
         try await tell(
             playlists, Self.playlistService, "PlayQueueWithIndex",

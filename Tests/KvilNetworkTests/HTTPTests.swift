@@ -102,6 +102,24 @@ struct HTTPTests {
         }
         #expect(ContinuousClock.now - start < .seconds(2))
     }
+
+    @Test("Running out of time is told from other faults")
+    func timedOut() async throws {
+        let server = HTTPServer { request in
+            if request.path == "/slow" { try? await Task.sleep(for: .seconds(2)) }
+            return .silence
+        }
+        let port = try await server.start()
+        defer { server.stop() }
+        func fault(_ path: String, _ timeout: Double) async -> HTTPError? {
+            do {
+                _ = try await HTTPClient(timeout: timeout).request(URL(string: "http://127.0.0.1:\(port)\(path)")!)
+                return nil
+            } catch { return error as? HTTPError }
+        }
+        #expect(await fault("/slow", 0.2) == .timedOut)
+        #expect(await fault("/", 5) != .timedOut)
+    }
 }
 
 struct WiiMDeviceTests {

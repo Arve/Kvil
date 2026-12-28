@@ -16,11 +16,13 @@ private final class Living {
     let folder = FileManager.default.temporaryDirectory.appending(path: "kvil-\(UUID())/Album")
 
     /// `lost` is how long a device in use may be silent. Longer than a busy computer needs.
-    init(selects: Bool = true, lost: Duration = .milliseconds(1_500)) async throws {
+    init(
+        selects: Bool = true, lost: Duration = .milliseconds(1_500), slowLoad: Duration = .seconds(2)
+    ) async throws {
         wiim = try await FakeWiiM()
         defaults = UserDefaults(suiteName: suite)!
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        player = Self.makePlayer(local, devices, defaults, wiim, lost: lost)
+        player = Self.makePlayer(local, devices, defaults, wiim, lost: lost, slowLoad: slowLoad)
         if selects {
             player.selectOutput(FakeWiiM.id)
             #expect(await eventually { self.player.isVolumeKnown })
@@ -34,7 +36,7 @@ private final class Living {
     static func makePlayer(
         _ local: FakeSink, _ devices: FakeDevices, _ defaults: UserDefaults, _ wiim: FakeWiiM,
         poll: Duration = .milliseconds(20), stop: Duration = .milliseconds(150),
-        lost: Duration = .milliseconds(1_500)
+        lost: Duration = .milliseconds(1_500), slowLoad: Duration = .seconds(2)
     ) -> Player {
         Player(
             sink: local, devices: devices, defaults: defaults, settleTime: .milliseconds(50),
@@ -42,7 +44,7 @@ private final class Living {
                 directory: wiim,
                 timing: .init(
                     poll: poll, quickPoll: .milliseconds(10),
-                    settle: .milliseconds(80), load: .milliseconds(500), slowLoad: .seconds(2),
+                    settle: .milliseconds(80), load: .milliseconds(500), slowLoad: slowLoad,
                     stop: stop, lost: lost, idleLost: .milliseconds(1_500))))
     }
 
@@ -379,6 +381,50 @@ struct WiiMTests {
         s.player.previous()
         #expect(await eventually { s.player.state == .stopped })
         #expect(s.player.notice?.contains("not available") == true)
+    }
+
+    @Test("WIIM-027: a device that is slow to start, but answers questions, is not lost",
+        arguments: ["CreateQueue", "PlayQueueWithIndex"])
+    func slowStart(_ action: String) async throws {
+        let s = try await Living(slowLoad: .seconds(20))
+        s.wiim.change { $0.stuck = [action] }
+        s.player.play(try s.album(1, ["a.flac", "b.flac"]))
+        // Longer than a device may be silent, and than Kvil waits for one answer.
+        try await Task.sleep(for: .seconds(4))
+        #expect(s.player.state == .playing && s.player.notice == nil)
+        #expect(s.player.outputID == FakeWiiM.id)
+        s.wiim.change { $0.stuck = [] }
+        #expect(await eventually { s.wiim.now.status == "play" })
+        s.wiim.change { $0.seconds = 10 }
+        #expect(await eventually { s.player.position >= 10 })
+        // The files are still there for it, and nothing was started twice.
+        #expect(s.wiim.now.track?.content == Data("content of 1-a.flac".utf8))
+        #expect(s.wiim.now.commands.filter { $0 == "play 1" }.count == 1)
+        if action == "PlayQueueWithIndex" { #expect(s.wiim.now.commands == ["list 1-0,1-1", "play 1"]) }
+    }
+
+    @Test("WIIM-027: a device that never starts, but answers questions, is not called lost",
+        arguments: ["CreateQueue", "PlayQueueWithIndex"])
+    func neverStarts(_ action: String) async throws {
+        let s = try await Living()
+        s.wiim.change { $0.stuck = [action] }
+        s.player.play(try s.album(1, ["a.flac", "b.flac"]))
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.notice == "Living Room could not be started. Playback stopped.")
+        #expect(s.player.outputID == FakeWiiM.id)
+        s.wiim.change { $0.stuck = [] }
+    }
+
+    @Test("WIIM-027: a device that disappears while it is slow to start is lost")
+    func goneWhileStarting() async throws {
+        let s = try await Living(slowLoad: .seconds(60))
+        s.wiim.change { $0.stuck = ["PlayQueueWithIndex"] }
+        s.player.play(try s.album(1, ["a.flac"]))
+        #expect(await eventually { s.wiim.now.stuckRequests == 1 })
+        s.wiim.change { $0.isGone = true }
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.notice == "Living Room stopped responding. Playback stopped.")
+        s.wiim.change { $0.stuck = [] }
     }
 
     @Test("WIIM-027: a device that disappears is a lost output")

@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.55.0  
+**Version:** 0.55.1  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -219,7 +219,7 @@ Initial explicit targets: WiiM Ultra and WiiM Amp Ultra.
 | WIIM-024 | A track in a format the renderer does not support MUST be skipped with an in-app notice. |
 | WIIM-025 | The maximum volume of a device MUST be 100% until the user changes it. If the volume is above the maximum when Kvil starts playing, Kvil MUST lower it first. Later changes made outside Kvil MUST be left alone. |
 | WIIM-026 | If another source takes over the renderer, Kvil MUST stop, show what is playing, and not take the renderer back. |
-| WIIM-027 | A renderer that disappears MUST be treated like any other lost output (AUD-014). The notice MUST tell a renderer that stopped responding from a Mac without a network. |
+| WIIM-027 | A renderer that disappears MUST be treated like any other lost output (AUD-014). The notice MUST tell a renderer that stopped responding from a Mac without a network. A renderer that is slow to start the music, but answers questions, has not disappeared: Kvil MUST wait for it, and then say that it could not be started. |
 | WIIM-028 | While Kvil plays to a WiiM, the Mac MUST NOT go to sleep by itself. The display MAY. Quitting Kvil MUST stop the music. |
 | WIIM-029 | (Before the public alpha) When the device running Kvil loses its network while a renderer plays, Kvil SHOULD assume that playback goes on, say so in an unobtrusive overlay, and synchronise with the renderer when the network is back. It MUST give the renderer up only if the network is available and the renderer does not answer. Until this is built, playback stops as in WIIM-027. See TBD-016. |
 | WIIM-030 | On a network that Kvil does not know, it MUST NOT look for devices until the user asks for a search. A request lasts until the Mac joins another network. A network becomes known when the user chooses a WiiM on it. Networks MUST be recognised by their router, not by their name, and one that cannot be recognised MUST be treated as unknown. |

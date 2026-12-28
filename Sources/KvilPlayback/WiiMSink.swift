@@ -253,6 +253,8 @@ private actor Worker {
         var placeAt = ContinuousClock.now
         /// While paused, the device let go of the track.
         var needsReload = false
+        /// The device was told to play it, but has not said that it will.
+        var isUnconfirmed = false
     }
     private var playing: Playing?
     /// What the device was given last. Files that cannot be read are left out.
@@ -264,6 +266,18 @@ private actor Worker {
         var isClosed = false
     }
     private var playlist: Playlist?
+    /// A playlist that the device has not said that it has taken. The same one is offered again, so
+    /// that it does not matter if the device takes the first one late.
+    private struct Offer {
+        var run: Int
+        var start: PlaybackQueue.Position
+        var playlist: Playlist
+        var tracks: [TrackDescription]
+        var since = ContinuousClock.now
+    }
+    private var offer: Offer?
+    /// The device answers questions, but did not take the playlist. It is offered again.
+    private struct IsSlow: Error {}
     /// Every track lent to the device for the playlist.
     private var tokens: [String: PlaybackQueue.Position] = [:]
     private static let log = Logger(subsystem: "io.github.arve.kvil", category: "wiim")
@@ -308,6 +322,8 @@ private actor Worker {
             try await changeMusic()
             try await poll()
             failingSince = nil
+        } catch is IsSlow {
+            failingSince = nil
         } catch {
             let since = failingSince ?? .now
             failingSince = since
@@ -338,7 +354,7 @@ private actor Worker {
     private func forgetDevice() {
         server.stop()
         (output, device, playing, polledAt, failingSince, volumeAt) = (nil, nil, nil, nil, nil, nil)
-        (tokens, playlist) = ([:], nil)
+        (tokens, playlist, offer) = ([:], nil, nil)
         (subscriptions, subscribedAt, other, isDoubtful) = ([], nil, nil, false)
         strangers = 0
     }
@@ -450,10 +466,7 @@ private actor Worker {
                     run: request.run, position: start, seconds: request.seconds,
                     leftBehind: position == start ? nil : position)
                 note("jump to \(index)")
-                try await device.jump(to: index, in: playlist.name)
-                commandAt = .now
-                playing?.loadedAt = .now
-                return
+                return try await self.start(at: index, in: playlist.name, on: device)
             }
         }
         try await load(from: start, at: request.seconds, run: request.run)
@@ -492,25 +505,70 @@ private actor Worker {
             first += 1
         }
         if isFresh { try await limitVolume(device) }
-        server.forgetAll()
-        tokens = [:]
         let start = items[first]
-        var new = Playlist(name: start.album?.title ?? start.track.title)
-        let tracks = await describe(items, for: device, in: &new)
-        guard let index = new.positions.firstIndex(of: start.position) else { return }
-        playlist = new
+        if offer?.run != run || offer?.start != start.position {
+            server.forgetAll()
+            tokens = [:]
+            var new = Playlist(name: start.album?.title ?? start.track.title)
+            let tracks = await describe(items, for: device, in: &new)
+            offer = Offer(run: run, start: start.position, playlist: new, tracks: tracks)
+        }
+        guard let offer, let index = offer.playlist.positions.firstIndex(of: start.position) else { return }
+        playlist = offer.playlist
         playing = Playing(
             run: run, position: start.position, seconds: start.position == position ? seconds : 0)
         strangers = 0
-        note("playlist of \(tracks.count), start at \(index)")
+        note("playlist of \(offer.tracks.count), start at \(index)")
         do {
-            try await device.start(new.name, tracks, at: index)
+            try await device.give(offer.playlist.name, offer.tracks)
+            self.offer = nil
+            try await self.start(at: index, in: offer.playlist.name, on: device)
         } catch WiiMError.refused {
             note("playlist refused")
+            self.offer = nil
             return end(run, .outputFailed)
+        } catch HTTPError.timedOut {
+            await noteSilence(device, "the playlist")
+            _ = try await device.status()  // Fails if the device is gone.
+            guard ContinuousClock.now - offer.since > timing.slowLoad else { throw IsSlow() }
+            self.offer = nil
+            end(run, .outputFailed)
+        }
+    }
+
+    /// A device that does not answer this may still do it, so it is not told twice. `follow` sees
+    /// whether the track starts, and whether the device is still there.
+    private func start(at index: Int, in name: String, on device: WiiMDevice) async throws {
+        do {
+            try await device.jump(to: index, in: name)
+        } catch HTTPError.timedOut {
+            playing?.isUnconfirmed = true
+            await noteSilence(device, "play")
         }
         commandAt = .now
         playing?.loadedAt = .now
+    }
+
+    /// Tells the log what the device holds instead, to find out why it does not answer.
+    private func noteSilence(_ device: WiiMDevice, _ command: String) async {
+        guard let status = try? await device.status() else { return note("no reply to \(command), or to a question") }
+        let place = try? await device.place()
+        let holds =
+            if let place {
+                if isOurs(place) {
+                    "a track from this playlist"
+                } else if place.address.isEmpty {
+                    "no track"
+                } else if URL(string: place.address)?.host() == device.localHost {
+                    "an earlier track from this Mac, port "
+                        + (URL(string: place.address)?.port == Int(port) ? "in use" : "no longer in use")
+                } else {
+                    "a track from elsewhere"
+                }
+            } else {
+                "no answer"
+            }
+        note("no reply to \(command). State: \(status.state), mode \(status.mode). It holds: \(holds)")
     }
 
     /// WIIM-025
@@ -659,9 +717,11 @@ private actor Worker {
         // A large file from a slow share is not a file that cannot be played.
         let isReading = status.state == .loading
             || tokens.contains { $0.value == playing.position && server.isFetching($0.key) }
-        let limit = isReading ? timing.slowLoad : timing.load
+        let limit = isReading || playing.isUnconfirmed ? timing.slowLoad : timing.load
         if ContinuousClock.now - playing.loadedAt > limit {
             note("did not start")
+            // The fault is hardly in the file.
+            if playing.isUnconfirmed { return end(playing.run, .outputFailed) }
             if await refuse(item, playing.run) { try await advance(playing) }
         }
     }
