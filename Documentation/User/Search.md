@@ -68,10 +68,10 @@ Each value has a usual order. Add `.asc` for the lowest value first, or `.desc` 
 
 `added` and `played` tell how long ago something was, so the lowest value is the most recent. What has no value comes last, in both directions.
 
-A sorted search is shown as a list, with small album art and the values you searched for.
+A sorted search shows the same groups as any other: tracks, albums and artists. Each group is sorted by itself.
 
 ### One kind of result
-`kind:` shows only one kind: `kind:artist`, `kind:album`, `kind:track` or `kind:genre`. The results are then shown with large album art, also when they are sorted: `kind:album genre:rock sort:dynamics`.
+`kind:` shows only one kind: `kind:artist`, `kind:album`, `kind:track` or `kind:genre`. For example, `kind:album genre:rock sort:dynamics` lists rock albums, most dynamic first. You can switch between a list and a view with album art.
 
 ### From the tags in your files
 | Operator | Searches in | Example |

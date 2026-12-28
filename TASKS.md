@@ -196,8 +196,8 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Later, documentation:** the developer documents could move to `Documentation/Developer`. A way to build the documentation for users comes after remote CI is set up.
 
 ### Bug — The album in the playback bar was in the middle
-- **Status:** fixed (2026-12-28). Waits for the user's check.
-- **Requirement:** UI-037.
+- **Status:** fixed (2026-12-28), and the position slider is there before playback starts. Waits for the user's check.
+- **Requirements:** UI-037, PLAY-008.
 - **Cause:** the line for the position made the text fill the bar. There is no line while playback is stopped, and since the queue is restored (D-082), the bar shows an album then.
 - **Test:** `PlaybackBarTests.swift`. It fails without the fix.
 

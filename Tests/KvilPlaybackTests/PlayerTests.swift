@@ -240,6 +240,26 @@ struct PlayerTests {
         s.player.play(timed(nil))
         #expect(!s.player.canSeek)  // Unknown length
     }
+
+    @Test("PLAY-008: an album that has not started is at 0:00, and starts where the user puts it")
+    func seekingBeforeStart() {
+        let s = Setup()
+        #expect(!s.player.hasPosition)
+        s.player.restore(current: timed(100), at: 0, upcoming: [])
+        #expect(s.player.hasPosition && s.player.canSeek && s.player.position == 0)
+        s.player.seek(to: 40)
+        #expect(s.player.state == .stopped && s.player.position == 40 && s.sink.commands.isEmpty)
+        s.player.togglePlay()
+        #expect(s.player.state == .playing && s.player.position == 40)
+        guard case .seek(_, _, let seconds) = s.sink.commands.last else {
+            Issue.record("It should start at 40 seconds")
+            return
+        }
+        #expect(seconds == 40)
+        // Another track starts from its beginning.
+        s.player.play(timed(50))
+        #expect(s.player.position == 0)
+    }
 }
 
 /// VIN-010, with sides of two tracks.
