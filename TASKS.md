@@ -180,7 +180,7 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Checked:** with clicks in the real window, all seven sections go back to their own page.
 
 ### Task 2 — Search is a view of its own
-- **Status:** steps 1 and 2 are complete (2026-12-28). Step 2 waits for the user's check. Step 3 is next.
+- **Status:** steps 1 and 2 are complete (2026-12-28). Step 2 is checked by the user. Step 3 is next.
 - **Requirements:** SRCH-003, SRCH-005 to SRCH-019, D-085, D-086, `Specs/SEARCH.md`. Documentation for users: `Documentation/User/Search.md`.
 - **The problem it solves:** search for an album, open it, and click Home. The results stay on top of everything until the search is cleared with the cross in the field.
 - [x] **Step 1, the Search view:** the sidebar, both fields, suggestions, history, and results with a new presentation (SRCH-005 to SRCH-010, SRCH-015). The test of Home can go ahead after this.
