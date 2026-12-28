@@ -71,17 +71,43 @@ The recommendations in Home are important to the user (2026-12-27).
 
 "Never" can only be known with time. An early stop therefore counts little at first, and more as the user keeps listening to other music without returning to the album. How fast is not decided.
 
-**Must be recorded first:** the play history has only songs that were played to the end. An album stopped during the first song leaves no trace, and one stopped during the second looks like one song played. Home also needs to know which albums it has shown and which were chosen. All of it stays on the Mac.
+**In Kvil:** the player tells about each listen (`Listen.swift`), from the start of an album until the user goes on to something else. The library keeps when it began, how it was started, the song it was at last, how many songs played to their end, and how it ended:
+
+| `ending` | Meaning |
+|---|---|
+| `finished` | The music went past the last song by itself. |
+| `left` | The user chose another album, or skipped past the last song. |
+| `interrupted` | Not the user's choice in Kvil: the output or the files disappeared, or something else took over. |
+| none | It is not over, or Kvil was closed first. |
+
+- Other songs of the same album, a pause and turning a record belong to the same listen. Going on with an album that had stopped is a new one (`continued`), so an album that is resumed the next day has been opened again.
+- "Opened again" means played again. Looking at the album's page is not recorded.
+- An interruption says nothing about the album.
+- It is saved at every change, stays on the Mac, and disappears with the file's place in the library.
+- Which albums Home has shown, and whether an album was started from Home, is recorded when Home is built. An album that the user found without Home says more than one that Home suggested. Otherwise Home would learn from itself.
 
 ### The network
-A small neural network can find patterns that nobody has written down, such as weekends that differ from weekdays (REC-016). It has one hidden layer and about 500 numbers, and is written in Swift.
+A small neural network can find patterns that nobody has written down, such as weekends that differ from weekdays (REC-016). It has one hidden layer and about 70 numbers, and is written in Swift.
 
 `score = (1 − w) · simple method + w · network`
 
-- **It sees** the measurements of the sound, the hour, weekday or weekend, liking, and the time since the album was last played.
-- **`w` starts at 0.** Each time the network is trained, different values of `w` are tried on recent listening that it was not trained on. The value that predicts that listening best is the target, scaled by `n / (n + k)`, where n is the number of plays it was tried on.
+- **It sees** about ten values: the measurements of the sound combined into about five, the hour, weekday or weekend, liking, and the time since the album was last played. It never sees which album or artist it is.
+- **`w` starts at 0.** Each time the network is trained, different values of `w` are tried on recent listening that it was not trained on. The value that predicts that listening best is the target, scaled by `n / (n + k)`, where n is the number of album listens it was tried on.
 - **`w` moves in small steps,** goes down when the network guesses worse, and never reaches 1.
 - **To find faults:** the same history gives the same network, and both scores and `w` can be read.
+
+**Against overfitting.** The history is small, and a network can memorise it instead of learning from it.
+- The network learns corrections to the simple method, and is held towards zero, which means no correction.
+- Several networks, each trained on a different part of the history, are averaged.
+- An album listened to counts once, not once for each song.
+- It is tried on later listening than it was trained on. Albums that it was trained on, and albums that are new to it, are counted apart.
+- The listening that chooses `w` is not the listening that confirms it. A gain that can be chance counts as none.
+
+### How to describe it
+Decided by the user (2026-12-28), for user documentation and anything that presents Kvil. Many people are wary of the word "AI".
+- Say that it is machine learning, and not AI as people know it: no chatbot, nothing generated, no online service.
+- Say that it learns on the Mac, from that person's listening only, and that the listening never leaves the Mac.
+- Say that it is small and does not use much of the computer's power. Measure this first, and give the numbers.
 
 ## The tests of Home
 A test where the user judged albums for four times of day was prepared and cancelled (2026-12-28). It would have made one person's habits and culture the default for everyone.
@@ -90,6 +116,7 @@ Automatic tests use made-up listeners instead:
 - Two listeners with opposite habits get opposite suggestions at the same hour.
 - Without history, the hour changes nothing.
 - `w` rises for a listener with clear habits that the simple method misses, stays near 0 for one without habits, and falls and recovers for one who changes habits.
+- When the hours of the history are mixed at random, the gain from the hour disappears.
 - An album stopped early and never opened again falls, and rises again when it is opened.
 
 These tests decide `k`, the steps and the highest `w`. Made-up listeners are simpler than real ones, so the method is also tried on the user's own history when there is enough of it: does it predict what was played?

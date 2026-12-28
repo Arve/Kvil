@@ -233,6 +233,22 @@ actor LibraryStore {
         """,
         // Searches with a name (SRCH-014).
         "CREATE TABLE saved_searches (id INTEGER PRIMARY KEY, name TEXT NOT NULL, text TEXT NOT NULL);",
+        // How albums are listened to, for Home (REC-015). The track tells the album, also after albums
+        // are grouped anew. Without `ending`, it is not over, or Kvil was closed.
+        """
+        CREATE TABLE listens (
+            id TEXT PRIMARY KEY,
+            track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+            started_at REAL NOT NULL,
+            start TEXT NOT NULL,
+            first_index INTEGER NOT NULL,
+            track_count INTEGER NOT NULL,
+            last_index INTEGER NOT NULL,
+            finished_tracks INTEGER NOT NULL,
+            ending TEXT
+        ) WITHOUT ROWID;
+        CREATE INDEX listens_track ON listens(track_id, started_at);
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -905,6 +921,34 @@ actor LibraryStore {
         try db.run(
             "INSERT INTO plays (track_id, finished_at) SELECT id, ? FROM tracks WHERE id = ?",
             date.timeIntervalSince1970, track)
+    }
+
+    /// Adds it, or saves how far it has come.
+    func saveListen(_ listen: AlbumListen) throws {
+        try db.run(
+            """
+            INSERT INTO listens SELECT ?1, id, ?3, ?4, ?5, ?6, ?7, ?8, ?9 FROM tracks WHERE id = ?2
+            ON CONFLICT (id) DO UPDATE SET last_index = excluded.last_index,
+                finished_tracks = excluded.finished_tracks, ending = excluded.ending
+            """, listen.id.uuidString, listen.track, listen.startedAt.timeIntervalSince1970, listen.start,
+            listen.firstIndex, listen.trackCount, listen.lastIndex, listen.finishedTracks, listen.ending)
+    }
+
+    /// The oldest first.
+    func listens() throws -> [AlbumListen] {
+        try db.query(
+            """
+            SELECT l.id, l.track_id, l.started_at, l.start, l.first_index, l.track_count, l.last_index,
+                l.finished_tracks, l.ending, t.album_id
+            FROM listens l JOIN tracks t ON t.id = l.track_id ORDER BY l.started_at
+            """
+        ) {
+            AlbumListen(
+                id: UUID(uuidString: $0.string(0)) ?? UUID(), track: $0.int64(1),
+                startedAt: Date(timeIntervalSince1970: $0.double(2)), start: $0.string(3),
+                firstIndex: $0.int(4), trackCount: $0.int(5), lastIndex: $0.int(6), finishedTracks: $0.int(7),
+                ending: $0.optionalString(8), album: $0.optionalInt64(9))
+        }
     }
 
     func setFavorite(_ album: Int64, _ isFavorite: Bool) throws {

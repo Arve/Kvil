@@ -46,6 +46,14 @@ public final class Player {
 
     /// Called when a track has played to its end.
     @ObservationIgnored public var onTrackPlayed: ((PlayableTrack) -> Void)?
+    /// Called when a listen begins, changes and ends (REC-015).
+    @ObservationIgnored public var onListen: ((Listen) -> Void)?
+    /// Nil when nothing plays or is paused.
+    @ObservationIgnored private var listen: Listen? {
+        didSet { if let listen, listen != oldValue { onListen?(listen) } }
+    }
+    /// The queue entry of the listen.
+    @ObservationIgnored private var listenEntry: Int?
 
     private let localSink: any OutputSink
     private let network: (any NetworkOutput)?
@@ -135,7 +143,10 @@ public final class Player {
     /// Plays an album at once, optionally from a later track (PLAY-002, PLAY-004).
     public func play(_ album: PlayableAlbum, at index: Int = 0) {
         guard album.tracks.indices.contains(index) else { return }
+        let isSame = queue.current?.album.id == album.id
         queue.play(album, at: index)
+        if isSame, listen != nil { listenEntry = queue.current?.id }
+        followListen(.chosen, after: .left)
         startCurrent()
     }
 
@@ -183,7 +194,9 @@ public final class Player {
             state = .playing
             sink.resume()
         case .stopped:
-            if queue.current == nil { queue.next() }
+            let isQueued = queue.current == nil
+            if isQueued { queue.next() }
+            followListen(isQueued ? .queue : .continued, after: .left)
             startCurrent(at: startSeconds)
         }
     }
@@ -191,6 +204,7 @@ public final class Player {
     public func next() {
         guard queue.current != nil else { return }
         queue.next()
+        followListen(.queue, after: .left)
         startCurrent()
     }
 
@@ -198,6 +212,7 @@ public final class Player {
     public func previous() {
         guard queue.current != nil else { return }
         queue.previous()
+        followListen(.queue, after: .left)
         startCurrent()
     }
 
@@ -248,6 +263,7 @@ public final class Player {
     /// The output has played all it was given, and that was the end of a side.
     private func waitToTurn(after position: PlaybackQueue.Position) {
         queue.move(to: position)  // The last tracks may have been skipped.
+        followListen(.queue, after: .finished)
         state = .paused
         sink.pause()
         isWaitingToTurn = true
@@ -412,7 +428,28 @@ public final class Player {
 
     private func trackPlayed() {
         heard = nil
+        listen?.finishedTracks += 1
         if let track = queue.currentTrack { onTrackPlayed?(track) }
+    }
+
+    /// Call when the queue has moved. The last listen ends if another album is current now.
+    private func followListen(_ start: Listen.Start, after end: Listen.End) {
+        if listen != nil, listenEntry == queue.current?.id {
+            listen?.lastIndex = queue.trackIndex
+            return
+        }
+        endListen(end)
+        guard let current = queue.current, let track = queue.currentTrack else { return }
+        listenEntry = current.id
+        listen = Listen(
+            id: UUID(), start: start, startedAt: .now, track: track.id, firstIndex: queue.trackIndex,
+            trackCount: current.album.tracks.count, lastIndex: queue.trackIndex)
+    }
+
+    private func endListen(_ end: Listen.End) {
+        listen?.end = end
+        listen = nil
+        listenEntry = nil
     }
 
     private func startCurrent(at seconds: Double = 0) {
@@ -483,6 +520,7 @@ public final class Player {
         case .started(let position):
             if let heard, heard != position { trackPlayed() }
             queue.move(to: position)
+            followListen(.queue, after: .finished)
             noteMissingLoudness()
             heard = position
             positionJumps += 1
@@ -496,8 +534,10 @@ public final class Player {
             // An album may have been queued just as the last one ended.
             if let next = queue.upcoming.first {
                 queue.move(to: .init(entry: next.id, track: 0))
+                followListen(.queue, after: .finished)
                 startCurrent()
             } else {
+                endListen(.finished)
                 queue.finish()
                 state = .stopped
                 startSeconds = 0
@@ -522,6 +562,7 @@ public final class Player {
     }
 
     private func halt() {
+        endListen(.interrupted)
         run += 1
         heard = nil
         state = .stopped
