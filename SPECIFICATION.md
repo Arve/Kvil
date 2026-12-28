@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.46.0  
+**Version:** 0.47.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -565,6 +565,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-044 | The user MUST be able to rate an album from one to five stars, on its page and from its context menu. Clicking the star that is the current rating MUST remove the rating. Clicking another star changes it. Ratings are optional, survive rescans, and are stored by the application only, never in audio files. |
 | UI-045 | Favorites MUST be shown with a heart, so that they are not confused with ratings (UI-044). |
 | UI-046 | A row of albums that scrolls sideways MUST have buttons at its edges, over the album art, that move it. They appear while the pointer is over the row, and only towards albums outside the view. |
+| UI-047 | A click on a section in the sidebar MUST show the section's own page, also when the section is already chosen and an album or another page is open in it. The artist, genre or folders chosen on that page stay chosen. |
 | UI-019 | Favorites apply to albums and artists, and MUST be available from the media browser. A favorite artist does not make its albums favorites. Albums can also be rated (UI-044). |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
