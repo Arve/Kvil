@@ -42,7 +42,7 @@
 - [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
 - [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012). Leaves out artists that are never recommended (REC-014).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
-- [x] **The artist as a whole, and genre** (REC-002, D-084). Asked for by the user, after artists with many albums were suggested too often. Built (2026-12-28), from a third test with the user. Waits for the user's check.
+- [x] **The artist as a whole, and genre** (REC-002, D-084). Asked for by the user, after artists with many albums were suggested too often. Built (2026-12-28), from a third test with the user. Checked by the user: the suggestions look much better.
   - **Files:** `Similarity.swift`, `GenreFamily.swift` (new), `LibraryStore.swift` and `Library.swift`.
   - **Tests:** `Scripts/test.sh`, 395 pass (5 new). No existing test was changed.
   - **Performance:** better than before. Comparing a library of 870 albums takes 0.036 seconds of processor time instead of 0.053. Finding the row for an album takes 0.04 ms instead of 3.2, when nothing has changed since the last one.
