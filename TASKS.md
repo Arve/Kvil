@@ -170,7 +170,7 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
 Two problems reported by the user (2026-12-28). Both are to be fixed before the test of Home (P7, step 5), because they affect testing.
 
 ### Task 1 — The sidebar goes back to the section
-- **Status:** built (2026-12-28). Waits for the user's check.
+- **Status:** complete (2026-12-28). Checked by the user.
 - **Requirement:** UI-047.
 - **Steps:** Home is open. Open Artists, choose an artist and open an album. Click Artists in the sidebar.
 - **Expected:** the Artists page is shown. **Was:** nothing happened.
@@ -180,7 +180,7 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Checked:** with clicks in the real window, all seven sections go back to their own page.
 
 ### Task 2 — Search is a view of its own
-- **Status:** not started. The points below that are marked as suggestions wait for the user's decision.
+- **Status:** not started. A new feature, on a branch of its own. Do not start before the user has outlined all requirements.
 - **Requirements:** new ones, written when the suggestions are decided. SRCH-001 and UI-033 are affected.
 - **Steps:** Home is open. Click in the search field, search for an album and open it. Click Home, or anything else in the sidebar.
 - **Expected:** the search is cleared, and the chosen view is shown. **Now:** the results stay on top of everything until the search is cleared with the cross in the field.
@@ -193,6 +193,12 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - Choosing Search from another section shows the empty page, with the cursor in the field.
   - Search is just below Home in the sidebar.
   - If the user quits in Search, Kvil opens there again with the same search.
+
+### Later — When to go back to the default view
+- **Status:** deferred. The user tests this in daily use first, and says when it is to be discussed. Do not build anything before that.
+- **Problem:** a user opens an artist, follows similar albums through 8 to 10 pages, finds nothing, and leaves for lunch, sleep or another application. Kvil remembers the place, but the user has lost the context.
+- **The user's idea:** it may make more sense to return to the default view of the section once more than one action has been taken in it.
+- **Affects:** UI-047 (the chosen artist stays chosen) and perhaps UI-033 (Kvil opens where it was left).
 
 ## Bugs to fix later
 - [x] **Back forgets the chosen artist or genre.** Reported by the user (2026-12-27). Fixed (2026-12-27).
