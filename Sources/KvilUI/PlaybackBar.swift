@@ -57,6 +57,8 @@ struct PlaybackBar: View {
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     PositionSlider(player: player, isLarge: false)
                 }
+                // There is no line for the position while playback is stopped (UI-037).
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if !player.queue.upcoming.isEmpty {
                     Menu("Next: \(player.queue.upcoming.count)", systemImage: "list.bullet") {
                         Section("Next") {
