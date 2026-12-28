@@ -1,6 +1,6 @@
 # Searching in Kvil
 
-> **Not finished yet.** Everything down to and including "Words" works now. Quotation marks, operators, sorting and saved searches are being built, in that order. Until then, regular expressions are turned on in Settings and apply to everything in the field.
+> **Not finished yet.** Saved searches are being built. Everything else works.
 
 Search finds artists, albums and tracks in your own library. Nothing you search for leaves your Mac.
 
@@ -71,7 +71,7 @@ Each value has a usual order. Add `.asc` for the lowest value first, or `.desc` 
 A sorted search shows the same groups as any other: tracks, albums and artists. Each group is sorted by itself.
 
 ### One kind of result
-`kind:` shows only one kind: `kind:artist`, `kind:album`, `kind:track` or `kind:genre`. For example, `kind:album genre:rock sort:dynamics` lists rock albums, most dynamic first. You can switch between a list and a view with album art.
+`kind:` shows only one kind: `kind:artist`, `kind:album`, `kind:track` or `kind:genre`. For example, `kind:album genre:rock sort:dynamics` lists rock albums, most dynamic first. You can switch between a view with album art and a list, and Kvil remembers which you used last. Both show the numbers you searched for or sorted by. The first 1,000 results are shown.
 
 ### From the tags in your files
 | Operator | Searches in | Example |
@@ -80,7 +80,7 @@ A sorted search shows the same groups as any other: tracks, albums and artists. 
 | `album:` | Album title | `album:live` |
 | `title:` | Track title | `title:rain` |
 | `genre:` | Genre | `genre:ambient` |
-| `year:` | Year | `year:1970-1979` |
+| `year:` | Year. If Kvil knows when the music first came out, that year counts | `year:1970-1979` |
 | `format:` | File format, or `lossless` | `format:flac` |
 
 ### From you
@@ -92,7 +92,7 @@ A sorted search shows the same groups as any other: tracks, albums and artists. 
 | `played:` | How long since the album was played, or `never` | `played:>1y` |
 | `added:` | How long the album has been in the library | `added:<30d` |
 
-Write time as days (`30d`), weeks (`6w`), months (`3m`) or years (`1y`). `played:>1y` means more than a year ago.
+Write time as days (`30d`), weeks (`6w`), months (`3m`) or years (`1y`). `played:>1y` means more than a year ago, and `added:30d` means within the last 30 days.
 
 ### Measured by Kvil
 Kvil measures your music in the background. New music can be found this way once it has been measured.
@@ -113,7 +113,7 @@ Kvil measures your music in the background. New music can be found this way once
 The last four compare a track with the rest of your library: `bass:>80` finds tracks with more bass than 80 % of your music.
 
 ## When a whole album matches
-Some information, such as tempo, belongs to a single track. An album is found when at least half of its tracks match. Other tracks that match are listed under Tracks.
+Some information, such as tempo, belongs to a single track. An album is found when at least half of its tracks match. Other tracks that match are listed under Tracks. A minus leaves out exactly the albums that would be found without it.
 
 For `il:` and `attenuation:`, the loudest track counts for the whole album. For `dynamics:`, it is the average of the tracks.
 
@@ -147,6 +147,7 @@ If you know regular expressions, write one between slashes, alone or after an op
 | `title:/\bpart (one\|two)\b/` | Track titles with "part one" or "part two" |
 
 ## If you find nothing
+- If Kvil says that it does not understand a value, check the last thing you wrote after a colon, such as `bpm:fast`.
 - Check that there is no space after the colon.
 - Take away one part at a time. Everything has to match.
 - Check whether the information exists: many files have no genre or year.

@@ -32,10 +32,7 @@ struct SearchView: View {
         @Bindable var browser = session.browser
         return HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(
-                session.model.usesRegexSearch ? "Regular expression" : "Artists, albums and tracks",
-                text: $browser.searchText
-            )
+            TextField("Artists, albums and tracks", text: $browser.searchText)
             .textFieldStyle(.plain).focused($isFocused)
             .onSubmit { session.search(browser.searchText) }
             if !browser.searchText.isEmpty {
@@ -101,7 +98,7 @@ extension SearchResults {
                 switch hit {
                 case .album(let album): album.id
                 case .track(let track): track.albumID
-                case .artist: nil
+                case .artist, .genre: nil
                 }
             if let id, !ids.contains(id) { ids.append(id) }
         }
@@ -155,15 +152,15 @@ private struct SearchResultsView: View {
 
     private struct Query: Hashable {
         var text: String
-        var usesRegex: Bool
         var filter: [Bool]
         var revision: Int
+        var target: Double
     }
     private var query: Query {
         Query(
-            text: session.browser.searchText, usesRegex: session.model.usesRegexSearch,
+            text: session.browser.searchText,
             filter: [session.model.filter.hidesLossy, session.model.filter.hidesSingles],
-            revision: session.model.revision)
+            revision: session.model.revision, target: session.player.normalization.target)
     }
 
     var body: some View {
@@ -171,9 +168,22 @@ private struct SearchResultsView: View {
             if let problem {
                 ContentUnavailableView(problem, systemImage: "exclamationmark.magnifyingglass")
             } else if let results, results.isEmpty {
-                ContentUnavailableView.search(text: query.text)
+                VStack(spacing: 0) {
+                    ContentUnavailableView.search(text: query.text)
+                    unknown(results).padding(.bottom, 90)
+                }
             } else if let results {
-                ScrollView { page(results).padding(.bottom, 20) }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 28) {
+                        if let kind = results.kind {
+                            KindResults(kind: kind, results: results, session: session)
+                        } else {
+                            page(results)
+                        }
+                        unknown(results).padding(.horizontal, 28)
+                    }
+                    .padding(.bottom, 20)
+                }
             } else {
                 ProgressView()
             }
@@ -195,18 +205,22 @@ private struct SearchResultsView: View {
 
     private func page(_ results: SearchResults) -> some View {
         LazyVStack(alignment: .leading, spacing: 28) {
-            // Beside each other where there is room.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 28) {
-                    top(results).frame(width: 340)
-                    tracks(results).frame(minWidth: 340)
+            if results.top == nil {
+                tracks(results).padding(.horizontal, 28)
+            } else {
+                // Beside each other where there is room.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 28) {
+                        top(results).frame(width: 340)
+                        tracks(results).frame(minWidth: 340)
+                    }
+                    VStack(alignment: .leading, spacing: 28) {
+                        top(results)
+                        tracks(results)
+                    }
                 }
-                VStack(alignment: .leading, spacing: 28) {
-                    top(results)
-                    tracks(results)
-                }
+                .padding(.horizontal, 28)
             }
-            .padding(.horizontal, 28)
             if !results.albums.isEmpty {
                 shelf("Albums") {
                     ForEach(results.albums) { hit in
@@ -220,7 +234,7 @@ private struct SearchResultsView: View {
             if !results.artists.isEmpty {
                 shelf("Artists") {
                     ForEach(results.artists) { hit in
-                        if let group = group(hit) {
+                        if let group = AlbumGroup(hit, session.model) {
                             ArtistTile(group: group, session: session, willOpen: { session.remember(hit) })
                                 .frame(width: ShelfScroll.tile)
                         }
@@ -230,11 +244,14 @@ private struct SearchResultsView: View {
         }
     }
 
-    private func group(_ hit: SearchHit) -> AlbumGroup? {
-        guard case .artist(let id, let name) = hit else { return nil }
-        return AlbumGroup(
-            name: name, albums: session.model.albums(of: hit),
-            artist: id.flatMap { id in session.model.artists.first { $0.id == id } })
+    /// An album that is missing because of its tags would otherwise look like a fault.
+    @ViewBuilder private func unknown(_ results: SearchResults) -> some View {
+        if results.unknownAlbums > 0 {
+            let albums = LibraryText.count(results.unknownAlbums, "album", "albums")
+            let fields = results.unknownFields.map(\.rawValue).joined(separator: ", ")
+            Text("Left out because something is not known: \(albums) (\(fields))")
+                .font(.callout).foregroundStyle(.secondary)
+        }
     }
 
     private func shelf(_ title: LocalizedStringKey, @ViewBuilder _ tiles: () -> some View) -> some View {
@@ -271,6 +288,7 @@ private struct SearchResultsView: View {
             case .album(let album): (PlaybackText.title(album), PlaybackText.artist(album))
             case .track(let track):
                 (PlaybackText.title(track), [track.artist, track.album].compactMap { $0 }.joined(separator: " — "))
+            case .genre(let name): (name, String(localized: "Genre"))
             }
         Text(title).font(.title2.bold()).lineLimit(2)
         Text(detail).foregroundStyle(.secondary).lineLimit(2)
@@ -287,36 +305,14 @@ private struct SearchResultsView: View {
                     }
                 }
                 ForEach(results.tracks.prefix(showsAllTracks ? .max : 3)) { hit in
-                    if case .track(let track) = hit { row(track, hit) }
+                    HitRow(hit: hit, results: results, session: session)
                 }
             }
         }
-    }
-
-    private func row(_ track: LibraryTrack, _ hit: SearchHit) -> some View {
-        Button { session.choose(hit) } label: {
-            VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    HitCover(hit: hit, session: session).frame(width: 36, height: 36)
-                    VStack(alignment: .leading) {
-                        Text(PlaybackText.title(track)).lineLimit(1)
-                        Text([track.artist, track.album].compactMap { $0 }.joined(separator: " — "))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer()
-                    Text(PlaybackText.duration(track.duration)).monospacedDigit().foregroundStyle(.secondary)
-                }
-                .frame(height: 48)
-                Divider()
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .contextMenu { HitCommands(hit: hit, session: session) }
     }
 }
 
-private struct HitCommands: View {
+struct HitCommands: View {
     let hit: SearchHit
     let session: AppSession
 
@@ -328,6 +324,7 @@ private struct HitCommands: View {
             }
         case .album(let album): AlbumCommands(album: album, session: session)
         case .track(let track): TrackCommands(tracks: [track], session: session)
+        case .genre: EmptyView()
         }
     }
 }

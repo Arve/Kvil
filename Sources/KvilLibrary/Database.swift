@@ -44,6 +44,7 @@ struct Row {
     func optionalInt(_ i: Int32) -> Int? { isNull(i) ? nil : int(i) }
     func optionalInt64(_ i: Int32) -> Int64? { isNull(i) ? nil : int64(i) }
     func optionalDouble(_ i: Int32) -> Double? { isNull(i) ? nil : double(i) }
+    func optionalData(_ i: Int32) -> Data? { isNull(i) ? nil : data(i) }
     func optionalString(_ i: Int32) -> String? { isNull(i) ? nil : string(i) }
 }
 

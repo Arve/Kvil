@@ -30,6 +30,7 @@
 "Add to Queue" = "Legg i kø";
 "Album" = "Album";
 "Album Art" = "Omslagsbilete";
+"Album art" = "Omslagsbilete";
 "Album artist" = "Albumartist";
 "Albums" = "Album";
 "Albums appear here once a track has played to its end" = "Album kjem opp her når eit spor er spelt til slutten";
@@ -100,13 +101,16 @@
 "Kvil appears under Home Music Share in the WiiM Home app. Kvil asks you the first time a phone or another device wants to browse." = "Kvil kjem opp under Home Music Share i WiiM Home-appen. Kvil spør deg første gongen ein telefon eller ei anna eining vil bla i biblioteket.";
 "Kvil cannot recognise this network, so it does not share anything here." = "Kvil kan ikkje kjenne att dette nettverket, og deler difor ingenting her.";
 "Kvil does not know this network, so it is not looking for devices." = "Kvil kjenner ikkje dette nettverket, og leitar difor ikkje etter einingar.";
+"Kvil does not understand a value in this search." = "Kvil forstår ikkje ein verdi i dette søket.";
 "Kvil never turns the device up beyond this. Volume normalization does not apply to a WiiM." = "Kvil skrur aldri eininga høgare opp enn dette. Volumnormalisering gjeld ikkje for ein WiiM.";
 "Kvil remembers your answer for %@" = "Kvil hugsar svaret ditt for %@";
 "Kvil sends the artist and title of albums without album art to MusicBrainz, and fetches images from the Cover Art Archive, which is hosted by the Internet Archive. They also see your IP address, and that you use Kvil. Nothing else about you or your library is sent. Kvil only searches when you ask it to." = "Kvil sender artist og tittel på album utan omslagsbilete til MusicBrainz, og hentar bilete frå Cover Art Archive, som ligg hos Internet Archive. Dei ser òg IP-adressa di, og at du bruker Kvil. Ingenting anna om deg eller biblioteket ditt blir sendt. Kvil søkjer berre når du ber om det.";
 "Language" = "Språk";
+"Left out because something is not known: %@ (%@)" = "Utelate fordi noko ikkje er kjent: %@ (%@)";
 "Let WiiM browse the library on this network" = "La WiiM bla i biblioteket på dette nettverket";
 "Library" = "Bibliotek";
 "Light" = "Lys";
+"List" = "Liste";
 "Log entries and files without a match" = "Loggoppføringar og filer utan treff";
 "Log: %@" = "Logg: %@";
 "Look for Devices" = "Leit etter einingar";
@@ -150,6 +154,7 @@
 "Offline, %@ kept" = "Fråkopla, %@ tekne vare på";
 "Once you choose a WiiM here, Kvil remembers this network." = "Når du vel ein WiiM her, hugsar Kvil dette nettverket.";
 "One Album" = "Eitt album";
+"Only the first %@ are shown." = "Berre dei første %@ blir viste.";
 "Open Privacy Settings…" = "Opne personverninnstillingar …";
 "Open the album" = "Opne albumet";
 "Original year" = "Opphavleg år";
@@ -172,7 +177,6 @@
 "Recent Searches" = "Nylege søk";
 "Recently Added" = "Nyleg lagt til";
 "Recently Played" = "Nyleg spelt";
-"Regular expression" = "Regulært uttrykk";
 "Release year" = "Utgjevingsår";
 "Remove" = "Fjern";
 "Remove Chosen Album Art" = "Fjern valt omslagsbilete";
@@ -189,7 +193,6 @@
 "Save" = "Lagre";
 "Search" = "Søk";
 "Search online for missing album art?" = "Vil du søkje på nettet etter manglande omslagsbilete?";
-"Searches use Swift's regular expression syntax and ignore upper and lower case." = "Søk bruker Swift-syntaksen for regulære uttrykk og skil ikkje mellom store og små bokstavar.";
 "Searching for album art: %@ of %@" = "Søkjer etter omslagsbilete: %@ av %@";
 "Separate Albums" = "Separate album";
 "Several values" = "Fleire verdiar";
@@ -253,8 +256,8 @@
 "Use Tag" = "Bruk tagg";
 "Use a whole number above zero" = "Bruk eit heiltal over null";
 "Use a year with four digits" = "Bruk eit årstal med fire siffer";
-"Use regular expressions" = "Bruk regulære uttrykk";
 "Various Artists" = "Diverse artistar";
+"View" = "Vising";
 "Volume" = "Volum";
 "Volume Down" = "Volum ned";
 "Volume Up" = "Volum opp";

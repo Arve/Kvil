@@ -180,16 +180,20 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Checked:** with clicks in the real window, all seven sections go back to their own page.
 
 ### Task 2 — Search is a view of its own
-- **Status:** step 1 is complete (2026-12-28). Step 2 is next.
+- **Status:** steps 1 and 2 are complete (2026-12-28). Step 2 waits for the user's check. Step 3 is next.
 - **Requirements:** SRCH-003, SRCH-005 to SRCH-019, D-085, D-086, `Specs/SEARCH.md`. Documentation for users: `Documentation/User/Search.md`.
 - **The problem it solves:** search for an album, open it, and click Home. The results stay on top of everything until the search is cleared with the cross in the field.
-- [ ] **Step 1, the Search view:** the sidebar, both fields, suggestions, history, and results with a new presentation (SRCH-005 to SRCH-010, SRCH-015). The test of Home can go ahead after this.
+- [x] **Step 1, the Search view:** the sidebar, both fields, suggestions, history, and results with a new presentation (SRCH-005 to SRCH-010, SRCH-015). The test of Home can go ahead after this.
   - **Files:** `SearchView.swift`, `ToolbarSearch.swift` (new), `SearchHistory.swift` (new), `Browser.swift`, `RootView.swift`, `AppSession.swift`, `AlbumShelf.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, and the translations.
   - **Tests:** `Scripts/test.sh`, 408 pass (11 new). No existing test was changed.
   - **Checked:** typing, arrow keys, Return, going back and the sidebar, in the real window.
   - **Performance:** opening an album page takes as long as before (168 to 181 ms of processor time, against 165 to 184), and nothing is used at rest.
   - **Checked by the user** (2026-12-28): suggestions with the keyboard, going back, leaving Search, a fresh page, and removing recent searches.
-- [ ] **Step 2, operators** (SRCH-003, SRCH-011 to SRCH-013, SRCH-016 to SRCH-019), sorting and kinds included. TBD-024 is decided first. The preference for regular expressions goes away here, not before.
+- [x] **Step 2, operators** (SRCH-003, SRCH-011 to SRCH-013, SRCH-016 to SRCH-019), sorting and kinds included. The preference for regular expressions is gone.
+  - **Files:** `SearchQuery.swift`, `SearchRun.swift`, `SearchMeasurements.swift` and `KindResults.swift` (new), `Search.swift`, `Library.swift`, `Database.swift`, `AudioMeasurer.swift`, `SearchView.swift`, `ToolbarSearch.swift`, `SearchHistory.swift`, `Browser.swift`, `RootView.swift`, `LibraryModel.swift`, `AppSession.swift`, `SettingsView.swift`, `Translation.swift`, and the translations.
+  - **Tests:** `Scripts/test.sh`, 426 pass (15 new). No existing test was changed.
+  - **Checked:** ten searches and every kind of page, in a real window with a copy of the library.
+  - **Performance:** a search with words takes as long as before (0.243 seconds with 100,000 tracks in a debug build, against 0.241; 12 runs of each). The first search for a measured value takes 0.4 seconds with 12,000 tracks, later ones 0.03.
 - [ ] **Step 3, saved searches** (SRCH-014), as tiles at the top of Search, with editing and deleting.
 - **Later, with Home:** saved searches as moods for the recommendations. Decided with the user when Home is designed (P7, step 6).
 - Each step has its own branch. Remove what is finished from the note at the top of `Documentation/User/Search.md`.

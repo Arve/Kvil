@@ -42,6 +42,7 @@ public actor Library {
     private var progress: ScanProgress?
     /// Dropped whenever the library may have changed.
     private var searchIndex: (filter: LibraryFilter, index: SearchIndex)?
+    private var measuredForSearch: (state: [Double], values: [Int64: TrackMeasurements])?
     private var revision = 0
     /// How the albums sound, compared, and what it was built from.
     var similarity: (state: [String], index: Task<SimilarityIndex, Never>)?
@@ -250,10 +251,11 @@ public actor Library {
 
     // MARK: Search
 
-    /// SRCH-001 to SRCH-003. Throws `SearchError` for an invalid regular expression.
+    /// Throws `SearchError` for what cannot be understood. `target` is for `attenuation`.
     public func search(
-        _ text: String, usesRegex: Bool = false, _ filter: LibraryFilter = LibraryFilter()
+        _ text: String, _ filter: LibraryFilter = LibraryFilter(), target: Double = -16
     ) async throws -> SearchResults {
+        let query = try SearchQuery(text)
         let index: SearchIndex
         if let searchIndex, searchIndex.filter == filter {
             index = searchIndex.index
@@ -264,7 +266,17 @@ public actor Library {
             if revision == self.revision { searchIndex = (filter, index) }
         }
         return try await Search.run(
-            text, usesRegex: usesRegex, in: index, choices: try await store.searchChoices())
+            text, in: index, choices: try await store.searchChoices(),
+            measurements: query.needsMeasurements ? try await searchMeasurements() : [:], target: target)
+    }
+
+    /// Read when a search first needs them, and again when something has been measured.
+    private func searchMeasurements() async throws -> [Int64: TrackMeasurements] {
+        let state = try await store.measurementState()
+        if let measuredForSearch, measuredForSearch.state == state { return measuredForSearch.values }
+        let values = await TrackMeasurements.all(try await store.storedMeasurements())
+        measuredForSearch = (state, values)
+        return values
     }
 
     /// Remembers what the user picked for a search (SRCH-002).

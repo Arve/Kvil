@@ -43,11 +43,6 @@ public struct SettingsView: View {
                 Toggle("Hide lossy music", isOn: $model.filter.hidesLossy)
                 Toggle("Hide singles", isOn: $model.filter.hidesSingles)
             }
-            Section("Search") {
-                Toggle("Use regular expressions", isOn: $model.usesRegexSearch)
-                Text("Searches use Swift's regular expression syntax and ignore upper and lower case.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
         }
         .formStyle(.grouped)
         // Scrolls, because everything at once is taller than the screen of a small Mac.
