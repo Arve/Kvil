@@ -41,14 +41,37 @@ An operator searches in one kind of information. Write its name, a colon and wha
 | `bpm:<73` | Less than 73 |
 
 ### Sorting
-`sort:` lists the results by a value, instead of the best match first. Add `.asc` for the lowest first, or `.desc` for the highest first.
+`sort:` lists the results by a value, instead of the best match first.
 
 | Search | Lists |
 |---|---|
+| `bass:>80 bpm:>90 sort:bass` | Fast music with a lot of bass, most bass first |
 | `bass:>80 dynamics:<7 sort:dynamics.asc` | Bass-heavy, hard-mastered music, from the least to the most dynamic |
-| `genre:jazz sort:year.desc` | Jazz, newest first |
+| `genre:jazz sort:year.asc` | Jazz, oldest first |
 
-`kind:` shows only one kind of result: `kind:artist`, `kind:album`, `kind:track` or `kind:genre`.
+Each value has a usual order. Add `.asc` for the lowest value first, or `.desc` for the highest first, to choose yourself.
+
+| Sort by | Usual order | The same as |
+|---|---|---|
+| `sort:dynamics` | Most dynamic first | `.desc` |
+| `sort:range` | Largest difference between quiet and loud first | `.desc` |
+| `sort:rating` | Most stars first | `.desc` |
+| `sort:bass`, `sort:brightness`, `sort:hardness`, `sort:busyness` | Most first | `.desc` |
+| `sort:attenuation` | Turned down the most first | `.desc` |
+| `sort:il` | Loudest first | `.asc` |
+| `sort:bpm` | Slowest first | `.asc` |
+| `sort:length` | Shortest first | `.asc` |
+| `sort:year` | Newest first | `.desc` |
+| `sort:added` | Latest added first | `.asc` |
+| `sort:played` | Latest played first | `.asc` |
+| `sort:artist`, `sort:album`, `sort:title` | A to Z | `.asc` |
+
+`added` and `played` tell how long ago something was, so the lowest value is the most recent. What has no value comes last, in both directions.
+
+A sorted search is shown as a list, with small album art and the values you searched for.
+
+### One kind of result
+`kind:` shows only one kind: `kind:artist`, `kind:album`, `kind:track` or `kind:genre`. The results are then shown with large album art, also when they are sorted: `kind:album genre:rock sort:dynamics`.
 
 ### From the tags in your files
 | Operator | Searches in | Example |

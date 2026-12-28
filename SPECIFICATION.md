@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.49.0  
+**Version:** 0.50.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -508,7 +508,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-013).** **Similarity is resolved (2026-12-27): a test chose the measurements and weights, and all files are analysed (`Specs/RECOMMENDATIONS.md`).** Still open: the numbers for Home, which a test decides. Language as a part of similarity is left for a future version. |
 | TBD-022 | (P14) Languages. **Resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Measured values look the same in every language (UI-042). |
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. |
-| TBD-024 | Search. **Mostly resolved (2026-12-28), see `Specs/SEARCH.md`.** Still open: how results look with `sort` or `kind`, and the direction of `sort` when none is given. |
+| TBD-024 | Search. **Mostly resolved (2026-12-28), see `Specs/SEARCH.md`.** Still open: whether a sorted list without `kind` shows albums or tracks. Suggested, not decided: the usual direction of every `sort` but `dynamics`, and large album art for `kind` without `sort`. |
 
 ## 16. Agent implementation rules
 
@@ -611,8 +611,8 @@ A requirement change MUST be reflected here before the corresponding implementat
 | SRCH-015 | Results MUST be presented in an organized and inviting manner: the best match beside the tracks, then a row of albums and a row of artists. |
 | SRCH-016 | Loudness MUST be written without the minus in a search. How much an album is turned down MUST have an operator of its own. |
 | SRCH-017 | A dynamics score MUST be calculated from values that are already stored. It resembles the DR value but MUST NOT be called that. |
-| SRCH-018 | `sort` MUST order the results by a value, ascending (`sort:dynamics.asc`) or descending (`.desc`). |
-| SRCH-019 | `kind` MUST limit the results to artists, albums, tracks or genres. |
+| SRCH-018 | `sort` MUST order the results by a value, ascending (`sort:dynamics.asc`) or descending (`.desc`). Each value has a default direction, which the documentation for users MUST state. `dynamics` is descending. Without `kind`, the results are a list. It MAY have small album art and highlight the values that matched. |
+| SRCH-019 | `kind` MUST limit the results to artists, albums, tracks or genres. They MAY be shown with large album art, also when sorted. |
 | PLAY-001 | Previous-track and next-track controls MUST exist. A control for seeking within a track MUST be provided, unless seeking is disabled (PLAY-007). |
 | PLAY-002 | Pressing Play on another album MUST play it immediately. Queued albums remain queued (QUE-003). |
 | PLAY-003 | Play buttons MUST switch to the album view. Individual tracks MUST NOT have play buttons. |

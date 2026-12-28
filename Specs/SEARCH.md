@@ -18,7 +18,8 @@ Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The doc
 - A term is a word, a phrase in quotation marks, a regular expression between slashes, or `operator:value`. A minus in front excludes it. There is no plus.
 - A value is text, several texts separated by commas (any of them), a phrase, a regular expression, a number, a range `a-b` with both ends included, `>a` or `<a`.
 - No number is negative, so a range never needs another form.
-- `sort:value.asc` or `sort:value.desc` orders the results. `kind:` limits them to artists, albums, tracks or genres.
+- `sort:value` orders the results. `.asc` or `.desc` after it chooses the direction. The direction without it is in `../Documentation/User/Search.md`: `dynamics` is highest first, decided by the user. What lacks the value comes last in both directions.
+- `kind:` limits the results to artists, albums, tracks or genres.
 - An operator that Kvil does not know is ordinary text. Operators have English names in every language.
 
 ## Operators
@@ -38,6 +39,13 @@ Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The doc
 - `bpm` is 0 without a clear beat, so `bpm:0` finds that music, and `bpm:<73` leaves it out. What counts as clear is chosen when operators are built.
 - What lacks a value never matches it, and a minus does not leave it out. The results say when matches were left out for this reason.
 - Tracks that match are listed under Tracks. Choosing one opens its album (SRCH-004).
+
+## Presentation
+| Search | Shown as |
+|---|---|
+| Neither `sort` nor `kind` | The page with the best match, tracks, albums and artists |
+| `sort` | A list with small album art, where the values that were searched for or sorted by stand out |
+| `kind`, with or without `sort` | A view with large album art |
 
 ## The dynamics score
 `true peak − mean loudness of the loudest fifth of the track`, from the true peak and the counts of 0.4-second blocks in `measurements`. No file is read again.
