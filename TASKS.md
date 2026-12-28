@@ -180,19 +180,14 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Checked:** with clicks in the real window, all seven sections go back to their own page.
 
 ### Task 2 — Search is a view of its own
-- **Status:** not started. A new feature, on a branch of its own. Do not start before the user has outlined all requirements.
-- **Requirements:** new ones, written when the suggestions are decided. SRCH-001 and UI-033 are affected.
-- **Steps:** Home is open. Click in the search field, search for an album and open it. Click Home, or anything else in the sidebar.
-- **Expected:** the search is cleared, and the chosen view is shown. **Now:** the results stay on top of everything until the search is cleared with the cross in the field.
-- **Cause:** search is not a place. The results cover any section for as long as there is text in the field.
-- **Decided by the user:** a search, wherever it is started, leads to a Search view, which can also be reached from the sidebar.
-- **Suggestions, not decided:**
-  - Search opens at the first letter, and shows results while the user types. A click in the field alone changes nothing.
-  - The field stays in the toolbar on every page.
-  - Emptying the field stays in Search, on an empty page with a short hint.
-  - Choosing Search from another section shows the empty page, with the cursor in the field.
-  - Search is just below Home in the sidebar.
-  - If the user quits in Search, Kvil opens there again with the same search.
+- **Status:** specified (2026-12-28). Waits for the user to choose the presentation from pictures, and to decide TBD-024.
+- **Requirements:** SRCH-003, SRCH-005 to SRCH-017, D-085, D-086, `Specs/SEARCH.md`. Documentation for users: `Docs/Search.md`.
+- **The problem it solves:** search for an album, open it, and click Home. The results stay on top of everything until the search is cleared with the cross in the field.
+- [ ] **Step 1, the Search view:** the sidebar, both fields, suggestions, history, and results with a new presentation (SRCH-005 to SRCH-010, SRCH-015). The test of Home can go ahead after this.
+- [ ] **Step 2, operators** (SRCH-003, SRCH-011 to SRCH-013, SRCH-016, SRCH-017). The preference for regular expressions goes away here, not before.
+- [ ] **Step 3, saved searches** (SRCH-014).
+- **Later, with Home:** saved searches as moods for the recommendations. Decided with the user when Home is designed (P7, step 6).
+- Each step has its own branch. Remove what is finished from the note at the top of `Docs/Search.md`, and link to the page from `README.md` when step 1 is merged.
 
 ### Later — When to go back to the default view
 - **Status:** deferred. The user tests this in daily use first, and says when it is to be discussed. Do not build anything before that.

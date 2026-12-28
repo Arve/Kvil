@@ -1,0 +1,119 @@
+# Searching in Kvil
+
+> **Not finished yet.** This page describes how search will work in the next versions of Kvil. Search as a view of its own, operators and saved searches are being built, in that order.
+
+Search finds artists, albums and tracks in your own library. Nothing you search for leaves your Mac.
+
+## Two ways to search
+- **The field at the top of the window** is the quick way. Start typing on any page, and a short list shows the best matches. Choose one to open it, or press Return to see all results.
+- **Search in the sidebar** opens the Search page. It has its own field, your recent searches and your saved searches.
+
+The back button takes you from an album to the results, and then to the top of Search. A click on Search in the sidebar takes you straight to the top.
+
+When you choose something else in the sidebar, the search is cleared. You find it again under your recent searches.
+
+## Words
+Type any part of a name. Upper and lower case do not matter.
+
+| Search | Finds |
+|---|---|
+| `blue` | Everything with "blue" in the name of the artist, album or track |
+| `blue miles` | Only what matches both words |
+| `"kind of blue"` | These words, in this order |
+
+Kvil remembers what you choose, and puts it higher the next time you search for the same thing.
+
+Choosing a track opens its album.
+
+## Operators
+An operator searches in one kind of information. Write its name, a colon and what you are looking for, without a space: `genre:rock`.
+
+**Everything you write has to match.** `bruce genre:rock` finds only rock that also matches "bruce".
+
+| Write | Meaning |
+|---|---|
+| `genre:rock` | The genre has "rock" in it |
+| `-genre:rock` | Leave out rock |
+| `genre:rock,jazz` | Rock or jazz |
+| `artist:"nick cave"` | Quotation marks keep words together |
+| `bpm:73-113` | From 73 to 113, both included |
+| `bpm:>113` | More than 113 |
+| `bpm:<73` | Less than 73 |
+
+### From the tags in your files
+| Operator | Searches in | Example |
+|---|---|---|
+| `artist:` | Artist | `artist:cohen` |
+| `album:` | Album title | `album:live` |
+| `title:` | Track title | `title:rain` |
+| `genre:` | Genre | `genre:ambient` |
+| `year:` | Year | `year:1970-1979` |
+| `format:` | File format, or `lossless` | `format:flac` |
+
+### From you
+| Operator | Searches in | Example |
+|---|---|---|
+| `rating:` | Your stars, or `none` | `rating:4-5` |
+| `favorite:` | Your favorite albums, `yes` or `no` | `favorite:yes` |
+| `language:` | The language you have set | `language:norwegian` |
+| `played:` | How long since the album was played, or `never` | `played:>1y` |
+| `added:` | How long the album has been in the library | `added:<30d` |
+
+Write time as days (`30d`), weeks (`6w`), months (`3m`) or years (`1y`). `played:>1y` means more than a year ago.
+
+### Measured by Kvil
+Kvil measures your music in the background. New music can be found this way once it has been measured.
+
+| Operator | Tells you | Example |
+|---|---|---|
+| `bpm:` | Tempo, in beats per minute | `bpm:73-113` |
+| `length:` | Length of the track, in minutes | `length:>10` |
+| `dynamics:` | How much punch the mastering has left. Most music is between 7 and 14 | `dynamics:>12` |
+| `range:` | The difference between quiet and loud passages, in LU | `range:>10` |
+| `il:` | Loudness in LUFS, written without the minus. **A higher number is quieter** | `il:>15` |
+| `attenuation:` | How many dB Kvil turns the album down to reach your target loudness | `attenuation:>6` |
+| `bass:` | How much bass, from 0 to 100 | `bass:>80` |
+| `brightness:` | From dark (0) to bright (100) | `brightness:<20` |
+| `hardness:` | From soft (0) to hard (100) hits | `hardness:<30` |
+| `busyness:` | From few (0) to many (100) notes and hits | `busyness:>70` |
+
+The last four compare a track with the rest of your library: `bass:>80` finds tracks with more bass than 80 % of your music.
+
+## When a whole album matches
+Some information, such as tempo, belongs to a single track. An album is found when at least half of its tracks match. Other tracks that match are listed under Tracks.
+
+For `il:` and `attenuation:`, the loudest track counts for the whole album. For `dynamics:`, it is the average of the tracks.
+
+## When something is missing
+Kvil never guesses. An album without a genre is not found with `genre:rock`, even if it is rock. It is not left out by `-genre:rock` either. The results tell you when matches are missing for this reason.
+
+## What the measurements can and cannot tell
+- **Tempo** can be measured as half or double what you would tap along to. A ballad at 70 can be found at 140. Music without a clear beat is not found with `bpm:`.
+- **Dynamics** resembles the score of the Dynamic Range Database, but it is not the same, and the numbers can differ by a point or two. It tells how hard the music was compressed when it was mastered, not how varied it is. Recordings from vinyl, and files such as MP3, can get too high a score.
+- **Tempo is not mood.** Slow music can be intense. For calm music, try `hardness:<30 busyness:<30`.
+
+## Saved searches
+Give a search a name to keep it. Saved searches are at the top of Search and in the sidebar. The results follow your library: new albums that match appear by themselves.
+
+Some to start with:
+
+| Name | Search |
+|---|---|
+| Steady rock | `bpm:73-113 genre:rock` |
+| Late night | `hardness:<30 busyness:<30` |
+| Forgotten favorites | `favorite:yes played:>1y` |
+| Jazz I have not heard | `genre:jazz played:never` |
+| New this month | `added:<30d` |
+
+## Regular expressions
+If you know regular expressions, write one between slashes, alone or after an operator. Kvil uses Swift's syntax, and upper and lower case do not matter.
+
+| Search | Finds |
+|---|---|
+| `/^the /` | Names that start with "The" |
+| `title:/\bpart (one\|two)\b/` | Track titles with "part one" or "part two" |
+
+## If you find nothing
+- Check that there is no space after the colon.
+- Take away one part at a time. Everything has to match.
+- Check whether the information exists: many files have no genre or year.
