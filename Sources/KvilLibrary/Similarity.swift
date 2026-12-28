@@ -189,18 +189,33 @@ struct SimilarityIndex: Sendable {
     /// Also those just past the limit.
     func matches(to album: Int64) -> (nearest: [Int64], further: [Int64]) {
         guard ids.count >= Self.minimum, let row = places[album] else { return ([], []) }
-        // Divided by how crowded it is around both, so that albums in the middle of everything do not
-        // resemble them all.
         let distances = distances(from: row)
         var close: [(Int64, Float)] = []
         for place in ids.indices where place != row {
-            let distance =
-                distances[place] / (crowding[place] * crowding[row]).squareRoot() * genreFactor(place, row)
+            let distance = relative(distances[place], place, row)
             if distance < Self.margin { close.append((ids[place], distance)) }
         }
         let sorted = close.sorted { ($0.1, $0.0) < ($1.1, $1.0) }
         let count = sorted.prefix { $0.1 < 1 }.count
         return (sorted[..<count].map(\.0), sorted[count...].map(\.0))
+    }
+
+    /// Divided by how crowded it is around both, so that albums in the middle of everything do not
+    /// resemble them all.
+    private func relative(_ distance: Float, _ place: Int, _ row: Int) -> Float {
+        distance / (crowding[place] * crowding[row]).squareRoot() * genreFactor(place, row)
+    }
+
+    /// How close every album is to one, from 1 for itself to nearly 0. At the limit for similar albums
+    /// it is 0.37. Empty if the album has not been analysed, or the library is small.
+    func closeness(to album: Int64) -> [(id: Int64, closeness: Double)] {
+        guard ids.count >= Self.minimum, let row = places[album] else { return [] }
+        let distances = distances(from: row)
+        return ids.indices.map { place in
+            guard place != row else { return (ids[place], 1) }
+            let distance = relative(distances[place], place, row)
+            return (ids[place], Double(exp(-distance * distance)))
+        }
     }
 
     private func distances(from row: Int) -> [Float] {
@@ -344,19 +359,19 @@ extension Library {
         var result = SimilarAlbums()
         await attempt {
             result.rejected = try await store.notSimilar(to: album)
-            let state = try await store.soundState()
-            let index: SimilarityIndex
-            if let known = similarity, known.state == state {
-                index = await known.index.value
-            } else {
-                let store = store
-                let task = Task(priority: .userInitiated) { await Self.index(store) }
-                similarity = (state, task)
-                index = await task.value
-            }
-            (result.nearest, result.further) = index.matches(to: album)
+            (result.nearest, result.further) = try await similarityIndex().matches(to: album)
         }
         return result
+    }
+
+    /// Kept until tracks have been analysed or regrouped.
+    func similarityIndex() async throws -> SimilarityIndex {
+        let state = try await store.soundState()
+        if let known = similarity, known.state == state { return await known.index.value }
+        let store = store
+        let task = Task(priority: .userInitiated) { await Self.index(store) }
+        similarity = (state, task)
+        return await task.value
     }
 
     @concurrent
