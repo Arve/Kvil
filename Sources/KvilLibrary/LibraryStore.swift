@@ -2,6 +2,8 @@ import Foundation
 
 /// The library database. Every write is a transaction, so an interruption loses at most one batch.
 actor LibraryStore {
+    /// What similarity rests on, and how many changes had been written to the database then.
+    var checkedSounds: (changes: Int64?, state: [String])?
     let db: Database
 
     init(path: String) throws {
@@ -741,7 +743,8 @@ actor LibraryStore {
 
     static let visible = "t.missing_since IS NULL AND t.scan_error IS NULL"
 
-    func albums(_ filter: LibraryFilter = LibraryFilter()) throws -> [LibraryAlbum] {
+    /// Of each album, as the user has corrected them.
+    func genres() throws -> [Int64: [String]] {
         var genres: [Int64: [String]] = [:]
         for (id, genre) in try db.query(
             """
@@ -753,6 +756,11 @@ actor LibraryStore {
         {
             if let genre { genres[id, default: []].append(genre) }
         }
+        return genres
+    }
+
+    func albums(_ filter: LibraryFilter = LibraryFilter()) throws -> [LibraryAlbum] {
+        let genres = try genres()
         var trackLanguages: [Int64: Set<String>] = [:]
         for (id, codes) in try db.query(
             """

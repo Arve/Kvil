@@ -443,3 +443,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** The user's collection spans over three decades. It holds artists that the user no longer wants to hear, but keeps.
 - **Consequences:** The artist's albums still take part in the comparison of sounds, so that other rows stay the same apart from the albums that disappear.
 - **Requirements:** REC-014, REC-001, REC-006
+
+## D-084 — An album has to fit its artist, and genre counts a little
+- **Status:** Accepted (2026-12-28), after the third test with the user.
+- **Decision:** 15 % of the comparison is how the artist sounds as a whole. The same kind of genre brings albums 10 % closer, and another kind puts them 10 % further apart.
+- **Rationale:** A row takes the best album of each artist. With many albums, one that is not typical was enough for an artist to appear almost everywhere. The user did not want to hold artists back for being prominent in the collection, and that also did worse in the test.
+- **Consequences:** The numbers are the same for everyone. Nothing in Kvil is learned from the user's collection, so that the method is not made for one person. "Tune my recommendations" is to let users adapt it to their own collection.
+- **Requirements:** REC-002, REC-001

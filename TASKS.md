@@ -42,6 +42,10 @@
 - [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
 - [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012). Leaves out artists that are never recommended (REC-014).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
+- [x] **The artist as a whole, and genre** (REC-002, D-084). Asked for by the user, after artists with many albums were suggested too often. Built (2026-12-28), from a third test with the user. Waits for the user's check.
+  - **Files:** `Similarity.swift`, `GenreFamily.swift` (new), `LibraryStore.swift` and `Library.swift`.
+  - **Tests:** `Scripts/test.sh`, 395 pass (5 new). No existing test was changed.
+  - **Performance:** better than before. Comparing a library of 870 albums takes 0.036 seconds of processor time instead of 0.053. Finding the row for an album takes 0.04 ms instead of 3.2, when nothing has changed since the last one.
 - [x] **Bug: the menu of a similar album was that of the first album in the row** (REC-005). Found by the user. Fixed (2026-12-28). A list opens one context menu for each of its rows, so "Not Similar" and all other commands acted on the first album. Each album now has its own (`OwnMenu.swift`). Checked by the user: the right album disappears and can be brought back, and a click still opens an album.
   - **Tests:** `Scripts/test.sh`, 390 pass (2 new). No existing test was changed. Also checked with a click on every album in a row, at two window sizes, and with the row scrolled.
   - **Performance:** opening an album page takes as long as before.
@@ -195,6 +199,7 @@ Nothing here blocks another task today. If that changes, the other task is marke
 - [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
 - [ ] **Accessibility review.** Before it, decide with the user about tooltips, such as for the button that turns the record over, which has no label.
 - [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Kvil stops, and the user has to choose the WiiM and press Play again. This matters most if Kvil comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
+- [ ] **"Tune my recommendations"**: a feature that lets users make recommendations specific to their own collection. The method has only been tested with one listener and one collection. A starting point is the third test in `Specs/RECOMMENDATIONS.md`: Kvil shows artists from the user's own library, the user says what fits, and Kvil adapts. Everything stays on the Mac. Needs a design with the user first. Let a few people with other collections try it.
 - [ ] **Albums with several artists** (TBD-017). Needs a design first.
 - [ ] **Joining and separating artists by hand** (TBD-015), with "Merge with" where there are close candidates. Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
 

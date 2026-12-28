@@ -124,6 +124,67 @@ extension SimilarityIndexTests {
     }
 }
 
+extension SimilarityIndexTests {
+    /// The scale, with other artists and genres for some albums.
+    private func index(
+        artists: [Int64: Int64] = [:], genres: [Int64: [String]] = [:]
+    ) -> SimilarityIndex {
+        SimilarityIndex(
+            scale().map { .init(id: $0.id, sounds: $0.sounds, artist: artists[$0.id], genres: genres[$0.id] ?? []) })
+    }
+
+    @Test("REC-002: an artist whose other albums are far away comes later, but one with a single album does not")
+    func catalogue() throws {
+        let plain = index().nearest(to: 20)
+        #expect(index(artists: [20: 1, 21: 2, 19: 3]).nearest(to: 20) == plain)
+        let place = try #require(plain.firstIndex(of: 21))
+        // Album 21 is close, but the artist mostly sounds different.
+        let row = index(artists: [21: 2, 37: 2, 38: 2, 39: 2, 40: 2]).nearest(to: 20)
+        #expect(row.firstIndex(of: 21).map { $0 > place } ?? true)
+        #expect(row.contains(19) && row.contains(18))
+        // When all the artist's albums are close, the first of them stays among the nearest.
+        let near = index(artists: [19: 2, 21: 2, 22: 2]).nearest(to: 20)
+        #expect(!Set(near.prefix(3)).isDisjoint(with: [19, 21, 22]))
+    }
+
+    @Test("REC-002: the same kind of genre counts a little for, another a little against, a missing one not at all")
+    func genre() {
+        let plain = index().nearest(to: 20)
+        #expect(index(genres: [20: ["Rock"]]).nearest(to: 20) == plain)
+        #expect(index(genres: [19: ["Rock"], 21: ["Techno"]]).nearest(to: 20) == plain)
+        #expect(index(genres: [20: ["Rock"], 19: ["Other"], 21: ["Unknown"]]).nearest(to: 20) == plain)
+        #expect(index(genres: [20: ["Rock"], 19: ["Hard Rock"], 21: ["Techno"]]).nearest(to: 20).first == 19)
+        #expect(index(genres: [20: ["Rock"], 21: ["Hard Rock"], 19: ["Techno"]]).nearest(to: 20).first == 21)
+        // Not enough to bring in what sounds different.
+        let same = index(genres: [20: ["Rock"], 1: ["Rock"], 40: ["Rock"]]).nearest(to: 20)
+        #expect(!same.contains(1) && !same.contains(40))
+    }
+
+    @Test("The median and the distance from it are found with one sort")
+    func deviation() {
+        var random = SystemRandomNumberGenerator()
+        for count in 0...60 {
+            // Few different values, so that many are equal.
+            let values = (0..<count).map { _ in Float(Int.random(in: -9...9, using: &random)) / 4 }
+            let (median, deviation) = values.medianAndDeviation
+            #expect(median == values.median)
+            #expect(deviation == values.map { abs($0 - median) }.median)
+        }
+    }
+
+    @Test(
+        "REC-002: genre tags are free text",
+        arguments: [
+            ("Rock", [.rock]), ("Rock & Roll", [.rock]), ("Pop/Rock", [.pop, .rock]), ("Thrash Metal", [.rock]),
+            ("Hip-Hop/Rap", [.hipHop]), ("Trip-Hop", [.electronic]), ("New Age", [.calm]), ("R&B", [.jazz]),
+            ("Folk; World", [.calm, .country]), ("Soundtrack", [.classical]), ("SYNTHPOP", [.pop, .electronic]),
+            ("Dubstep", [.electronic]), ("Other", []), ("", []), ("Rockabye", []), ("¯\\_(ツ)_/¯", []),
+        ] as [(String, Set<GenreFamily>)])
+    func families(genre: String, families: Set<GenreFamily>) {
+        #expect(GenreFamily.families(of: [genre]) == families)
+    }
+}
+
 struct SimilarAlbumsTests {
     /// Forty albums with two tracks each, as if they had been scanned and analysed.
     private func library(_ folder: TestFolder) async throws -> Library {
@@ -187,6 +248,33 @@ struct SimilarAlbumsTests {
         await library.recordPlay(3)
         #expect(await library.similarAlbums(to: 20).nearest == before)
         #expect(await (try folder.library()).similarAlbums(to: 20).nearest == before)
+    }
+
+    @Test("REC-002: a new genre or another artist counts the next time an album is opened")
+    func changes() async throws {
+        let folder = try TestFolder()
+        let library = try await library(folder)
+        let before = await library.similarAlbums(to: 20).nearest
+        try await library.store.script(
+            """
+            UPDATE tracks SET genre = 'Rock', modified = 2 WHERE album_id IN (20, 21);
+            UPDATE tracks SET genre = 'Techno', modified = 2 WHERE album_id = 19;
+            """)
+        #expect(await library.similarAlbums(to: 20).nearest.first == 21)
+        try await library.store.script(
+            """
+            INSERT INTO track_corrections (track_id, field, value) SELECT id, 'genre',
+                CASE album_id WHEN 19 THEN 'Rock' ELSE 'Techno' END FROM tracks WHERE album_id IN (19, 21)
+            """)
+        #expect(await library.similarAlbums(to: 20).nearest.first == 19)
+        try await library.store.script("DELETE FROM track_corrections; UPDATE tracks SET genre = NULL, modified = 3")
+        #expect(await library.similarAlbums(to: 20).nearest == before)
+        try await library.store.script(
+            """
+            INSERT INTO artists (id, name) VALUES (7, 'Seven');
+            UPDATE albums SET artist_id = 7 WHERE id IN (21, 37, 38, 39, 40)
+            """)
+        #expect(await library.similarAlbums(to: 20).nearest != before)
     }
 
     @Test("REC-001: albums count when half of their tracks are analysed, and new ones join")

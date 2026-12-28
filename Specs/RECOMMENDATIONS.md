@@ -35,9 +35,10 @@ Each track is divided into short, overlapping windows. The median and the spread
 1. **Scale.** Skewed values are put on a logarithmic scale. Then `z = (x − median) / (1.4826 × MAD)` against the library, limited to ±3. MAD is the median distance from the median.
 2. **Groups.** Measurements in one group are averaged, so that related ones do not count several times.
 3. **Albums.** An album is the mean μ and the variation σ of its tracks. `d² = Σ w · [(μa − μb)² + (σa − σb)²]` over the groups. With few tracks, σ is pulled towards what is typical for the library.
-4. **Albums that resemble everything.** `d` is divided by √(ra · rb), where r is the distance to the tenth nearest album.
-5. **Similar enough** (REC-004) is a value below 1: closer than what is usual for the tenth neighbour. In the second test, 33 of 49 suggestions below 1 fitted, and 6 of 20 above 1.6.
-6. **Genre** is not used yet. REC-002 allows it to count a little, but too few albums had one to test it.
+4. **The artist as a whole.** 15 % of `d²` is the average `d²` to all albums by the other album's artist (D-084). An artist with one album is not affected.
+5. **Albums that resemble everything.** `d` is divided by √(ra · rb), where r is the distance to the tenth nearest album.
+6. **Genre** (REC-002). The value is multiplied by 0.9 if the albums have a kind of genre in common, and by 1.1 if not. Nothing changes when either has none, or one that Kvil does not know. The kinds are in `GenreFamily.swift`: a general list of words, not made from one collection.
+7. **Similar enough** (REC-004) is a value below 1: closer than what is usual for the tenth neighbour. In the second test, 33 of 49 suggestions below 1 fitted, and 6 of 20 above 1.6.
 
 **In Kvil:** `Similarity.swift` compares the albums when an album is opened, and keeps the result until tracks have been analysed or regrouped.
 - Tempos are put in steps of 1/24 octave, so that albums can be compared quickly.
@@ -102,3 +103,21 @@ Before Home is built, the user judges suggestions from their own library for a m
 - No measurement decides alone. Leaving out any one of them changes little, so the weights stay as they were.
 - About three in ten suggestions still missed. The test had one listener, 20 albums and 200 albums to choose from, with four tracks of each.
 - **Decided by the user (2026-12-27):** the whole library is analysed.
+
+### Result of the third test (2026-12-28)
+The user judged six suggested artists for each of 18 artists, from four methods and mixed with unlikely ones: "fits", "partly", "doesn't fit" or "don't know". 97 answers could be used. The table shows how often a method put two suggestions in the same order as the user.
+
+| Method | Third test | First test | Second test |
+|---|---|---|---|
+| As before | 73 % | 81 % | 74 % |
+| Artists with many albums held back | 69 % | 81 % | 73 % |
+| The artist as a whole | 76 % | 82 % | 74 % |
+| **The artist as a whole, and genre** | **78 %** | **82 %** | **74 %** |
+| Weights learned from the collection, and both of these | 80 % | 76 % | 75 % |
+
+- The gain can partly be chance (95 %: from -3 to +12 points).
+- In Kvil itself, artists that do not fit appeared on 10 % of the pages, against 18 % before. Those that fit appeared as often as before.
+- One artist with 22 albums was among the first six on 84 pages by other artists, and is now on 31.
+- Learned weights were better here but worse in the first test, and need a large collection. They are not used.
+- Music that shares a mood but not a sound is still not found. That would need new measurements.
+- All three tests had the same listener and collection. Whether the method suits others is not known. See "Tune my recommendations" in `TASKS.md`.

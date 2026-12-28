@@ -44,7 +44,7 @@ public actor Library {
     private var searchIndex: (filter: LibraryFilter, index: SearchIndex)?
     private var revision = 0
     /// How the albums sound, compared, and what it was built from.
-    var similarity: (state: [Double], index: Task<SimilarityIndex, Never>)?
+    var similarity: (state: [String], index: Task<SimilarityIndex, Never>)?
     private var failure: String?
     private var observers: [UUID: AsyncStream<LibrarySnapshot>.Continuation] = [:]
 
