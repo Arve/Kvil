@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.54.0  
+**Version:** 0.55.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -442,15 +442,17 @@ External AI services MUST NOT be used. Recommendations SHOULD be sufficiently ex
 | REC-003 | The row of similar albums MUST show at most one album by the same artist. |
 | REC-004 | If no more albums are similar enough, the row MUST show fewer, instead of poor matches. A row with fewer than six albums is filled up to six with albums just past the limit. |
 | REC-005 | The context menu of a similar album MUST offer "Not similar". It removes that pair in both directions, affects no other albums, survives rescans and can be undone. |
-| REC-006 | Home MUST show recommended albums that follow the time of day, such as quiet, contemplative music after midnight. They MUST NOT change while the user looks at them. Defaults apply at first, and the user's own listening takes over as the history grows (UI-005, UI-007). |
+| REC-006 | Home MUST show recommended albums from the first start, also before there is any listening history. What suits the time of day MUST be learned from the user's own listening only. Kvil MUST NOT assume what suits an hour, and has no fixed periods of the day. The albums MUST NOT change while the user looks at them (UI-005, UI-007). |
 | REC-007 | The recommendations in Home MUST mix albums the user knows with albums that are forgotten or never played. |
 | REC-008 | The interface MUST NOT explain why an album is recommended. |
 | REC-009 | Recommendations are whole albums, not single tracks. |
-| REC-010 | In Home, the time of day decides which albums are suitable, and how much the user likes them decides the order among those. Ratings, favorites and listening count. An album without a rating is unknown, never disliked. An estimate from similar rated albums MAY affect the order a little. Some places MUST be kept for albums without a rating or never played. |
+| REC-010 | In Home, how well an album suits the hour, how much the user likes it, and how long ago it was played decide together. Without history the hour counts for nothing, and its part grows with the history. Ratings, favorites and listening count. An album without a rating is unknown, never disliked. An estimate from similar rated albums MAY affect the order a little. Some places MUST be kept for albums without a rating or never played, whatever the user's habits are. |
 | REC-011 | The context menu of a recommended album in Home MUST offer "Suggest less often". It can be undone. |
 | REC-012 | An album that Home has shown often without the user choosing it SHOULD rest for a while. This MUST NOT count as dislike. |
 | REC-013 | Ratings, favorites and listening MUST NOT affect which albums are similar (REC-001). |
 | REC-014 | The user MUST be able to exempt an artist from all recommendations, from the menu of the artist or of an album. The artist's albums then never appear among similar albums or among the recommendations in Home. Nothing else changes: the artist stays in the library, and other artists are not affected. Compilations go by the album's artist. It survives rescans and can be undone. |
+| REC-015 | An album that the user stops during the first or second song, and then never opens again, MUST count against that album in Home. It stops counting if the user opens the album again. |
+| REC-016 | A small neural network MAY take part in the order in Home. It MUST run and learn on the user's Mac, from that user's listening only, and without new dependencies. Its part starts at zero, grows gradually and only as far as it predicts the user's recent listening better than the simple method, and shrinks when it does not. What it has learned MUST be deleted together with the listening history. |
 
 How the similarity is computed is in `Specs/RECOMMENDATIONS.md`. It is not settled until a test with the user's own music has been judged by the user (TBD-021).
 
@@ -505,7 +507,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-018 | (P10) What does a menu bar icon show about what is playing, and what can be controlled from it? Discussed with the user when P10 starts. |
 | TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
 | TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
-| TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-013).** **Similarity is resolved (2026-12-27): a test chose the measurements and weights, and all files are analysed (`Specs/RECOMMENDATIONS.md`).** Still open: the numbers for Home, which a test decides. Language as a part of similarity is left for a future version. |
+| TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-013).** **Similarity is resolved (2026-12-27): a test chose the measurements and weights, and all files are analysed (`Specs/RECOMMENDATIONS.md`).** **Home learns from the user's own listening, without defaults for the time of day (D-088, REC-015, REC-016).** Still open: the numbers for Home, which automatic tests with made-up listeners decide. Language as a part of similarity is left for a future version. |
 | TBD-022 | (P14) Languages. **Resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Measured values look the same in every language (UI-042). |
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. |
 | TBD-024 | Search. **Resolved (2026-12-28), see `Specs/SEARCH.md`.** The usual direction of every `sort` is in `Documentation/User/Search.md`. `kind` starts with album art, and remembers the last choice. |

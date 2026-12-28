@@ -39,9 +39,11 @@
   - **Tests:** `Scripts/test.sh`, 364 pass (8 new). No existing test was changed.
   - **Checked:** the same first album as the tested method for 190 of 197 albums. The differences come from the steps for tempo.
   - **Performance:** comparing the whole library takes 0.05 seconds for 913 albums and 1.6 seconds for 8,000 albums with 104,000 tracks, in the background. Opening an album page takes about 10 ms more processor time, to draw the row. Nothing at rest.
-- [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
-- [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012). Leaves out artists that are never recommended (REC-014).
+- [x] **Step 5, test of Home:** cancelled by the user (2026-12-28), because one person's habits and culture would become the default for everyone. Home has no defaults for the time of day (D-088). Automatic tests with made-up listeners replace it, as a part of steps 6 and 7.
+- [ ] **Step 5b, record what Home learns from** (REC-012, REC-015): albums stopped early, albums opened again, and albums shown and chosen in Home. Today only songs played to the end are recorded. Should come first, because what is not recorded is lost.
+- [ ] **Step 6, Home**, with the simple method and "Suggest less often" (REC-006, REC-007, REC-010 to REC-012, REC-015). The part of the network, `w`, is there from the start and is 0. Leaves out artists that are never recommended (REC-014).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
+- [ ] **Step 7, the network in Home** (REC-016). After step 6. Its part grows gradually, when it predicts the listening better than the simple method.
 - [x] **Tests that failed on a busy computer.** Complete (2026-12-28). Only test helpers changed, nothing in Kvil. The pretend speaker asked for audio before the audio engine had taken it in, the pretend WiiM was given too little time to answer, and one HTTP test was held up by another. Five faults put into Kvil on purpose, such as 2 ms of silence between tracks, are still caught.
 - [x] **The artist as a whole, and genre** (REC-002, D-084). Asked for by the user, after artists with many albums were suggested too often. Built (2026-12-28), from a third test with the user. Checked by the user: the suggestions look much better.
   - **Files:** `Similarity.swift`, `GenreFamily.swift` (new), `LibraryStore.swift` and `Library.swift`.
