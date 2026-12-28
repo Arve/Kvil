@@ -450,3 +450,17 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** A row takes the best album of each artist. With many albums, one that is not typical was enough for an artist to appear almost everywhere. The user did not want to hold artists back for being prominent in the collection, and that also did worse in the test.
 - **Consequences:** The numbers are the same for everyone. Nothing in Kvil is learned from the user's collection, so that the method is not made for one person. "Tune my recommendations" is to let users adapt it to their own collection.
 - **Requirements:** REC-002, REC-001
+
+## D-085 — Search is a place of its own
+- **Status:** Accepted (2026-12-28). Asked for by the user. Not built yet.
+- **Decision:** Search is a section in the sidebar, with a top, results and what is opened from them. The field in the toolbar shows suggestions, and is a shortcut to it. Choosing another section clears the search.
+- **Rationale:** Results used to cover any section for as long as there was text in the field, so the sidebar seemed not to work.
+- **Consequences:** Typing no longer replaces the page. The history brings back a search that was cleared.
+- **Requirements:** SRCH-005 to SRCH-010, SRCH-015, UI-047
+
+## D-086 — Operators and saved searches
+- **Status:** Accepted (2026-12-28). Not built yet.
+- **Decision:** Everything in a search must match, a minus excludes, and there is no plus. Ranges are written `73-113`. Regular expressions are written between slashes. A search can be saved with a name. Loudness has no minus, and `attenuation` tells how much an album is turned down. A dynamics score comes from the stored loudness and peaks.
+- **Rationale:** In a library of one's own, a loose match is noise. Regular expressions as a preference for the whole field could not be combined with operators. Without the minus, a higher loudness number means quieter, so the question "what must be turned down" got an operator of its own.
+- **Consequences:** SRCH-003 changes, and the preference for regular expressions goes away when operators are built. No file has to be measured again.
+- **Requirements:** SRCH-003, SRCH-011 to SRCH-014, SRCH-016, SRCH-017

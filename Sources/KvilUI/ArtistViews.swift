@@ -55,10 +55,15 @@ struct NeverRecommendToggle: View {
 struct ArtistTile: View {
     let group: AlbumGroup
     let session: AppSession
+    /// Runs before the artist opens.
+    var willOpen: () -> Void = {}
 
     var body: some View {
-        if let artist = group.artist, let album = group.albums.first(where: \.isFavorite) ?? group.albums.first {
-            Button { session.browser.open(.artistID(artist.id)) } label: {
+        if let album = group.albums.first(where: \.isFavorite) ?? group.albums.first {
+            Button {
+                willOpen()
+                session.browser.open(group.artist.map { .artistID($0.id) } ?? .artist(group.name))
+            } label: {
                 // As tall as an album, so that both fit in one row.
                 VStack(spacing: 4) {
                     CoverView(portrait: group.name, album: album.id, model: session.model)
@@ -69,7 +74,9 @@ struct ArtistTile: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(group.name), artist")
-            .contextMenu { ArtistCommands(artist: artist, session: session) }
+            .contextMenu {
+                if let artist = group.artist { ArtistCommands(artist: artist, session: session) }
+            }
         }
     }
 }

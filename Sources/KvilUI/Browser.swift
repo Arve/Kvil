@@ -3,7 +3,7 @@ import KvilLibrary
 import Observation
 
 enum BrowserSection: String, Identifiable, Codable {
-    case home, recentlyPlayed, artists, albums, genres, favorites, folders
+    case home, search, recentlyPlayed, artists, albums, genres, favorites, folders
     var id: String { rawValue }
 
     /// The sidebar's groups.
@@ -13,6 +13,7 @@ enum BrowserSection: String, Identifiable, Codable {
     var title: String {
         switch self {
         case .home: String(localized: "Home")
+        case .search: String(localized: "Search")
         case .recentlyPlayed: String(localized: "Recently Played")
         case .artists: String(localized: "Artists")
         case .albums: String(localized: "Albums")
@@ -24,6 +25,7 @@ enum BrowserSection: String, Identifiable, Codable {
     var symbol: String {
         switch self {
         case .home: "house"
+        case .search: "magnifyingglass"
         case .recentlyPlayed: "clock"
         case .artists: "music.microphone"
         case .albums: "square.stack"
@@ -54,6 +56,8 @@ enum Route: Hashable, Codable {
     case artist(String)
     /// What plays, and the queue.
     case playing
+    /// What a search found (SRCH-008).
+    case results(String)
 
     static func artist(of album: LibraryAlbum) -> Route? {
         album.artistID.map { .artistID($0) } ?? album.artist.map { .artist($0) }
@@ -129,10 +133,43 @@ extension [AlbumGroup] {
 @MainActor
 @Observable
 final class Browser {
-    var section: BrowserSection? = .home { didSet { if section != oldValue { path = [] } } }
-    var path: [Route] = []
-    var searchText = ""
+    var section: BrowserSection? = .home {
+        didSet {
+            guard section != oldValue else { return }
+            keptText = nil
+            path = []
+            searchText = ""  // SRCH-010
+        }
+    }
+    var path: [Route] = [] {
+        didSet {
+            // Going back shows what each page was found with.
+            if section == .search, path != oldValue {
+                keptText = nil
+                searchText = openSearch ?? ""
+            }
+        }
+    }
+    /// Shared by the search field at the top of the window and the one in Search.
+    var searchText = "" {
+        didSet {
+            if let keptText, searchText.isEmpty {
+                searchText = keptText
+            } else if section == .search, searchText.isEmpty, case .results = path.last {
+                path = []
+            }
+        }
+    }
+    /// The field at the top of the window has the focus.
     var isSearching = false
+    /// macOS empties the field at the top when it loses the focus.
+    @ObservationIgnored private var keptText: String?
+    /// Raised to put the cursor in the field in Search.
+    private(set) var searchFocus = 0
+    /// The search whose results are open, or lie below the open page.
+    var openSearch: String? {
+        path.lazy.compactMap { if case .results(let text) = $0 { text } else { nil } }.last
+    }
     var isNowPlaying = false
     /// The chosen group, by section.
     var selectedGroup: [BrowserSection: String] = [:]
@@ -174,7 +211,7 @@ final class Browser {
     func closeMissing(_ albums: [LibraryAlbum]) {
         let valid = path.prefix { route in
             switch route {
-            case .playing: true
+            case .playing, .results: true
             case .album(let id, _): albums.contains { $0.id == id }
             case .artistID(let id): albums.contains { $0.artistID == id }
             case .artist(let name):
@@ -186,12 +223,41 @@ final class Browser {
 
     func open(_ route: Route) {
         isNowPlaying = false
-        if path.last != route { path.append(route) }
+        guard path.last != route else { return }
+        // The way back from what was found goes by the results, also when Return was not pressed.
+        if section == .search, path.isEmpty || path.last == openSearch.map(Route.results), !searchText.isEmpty {
+            path = [.results(searchText), route]
+        } else {
+            path.append(route)
+        }
     }
 
     /// Leaves the pages opened from the section, for a click on it in the sidebar (UI-047). The chosen
     /// artist, genre or folders stay.
-    func showSectionPage() { path = [] }
+    func showSectionPage() {
+        path = []
+        guard section == .search else { return }
+        searchText = ""
+        searchFocus += 1
+    }
+
+    /// Shows the results of a search, from anywhere (SRCH-009).
+    func showResults(for text: String) {
+        isNowPlaying = false
+        section = .search
+        path = [.results(text)]
+    }
+
+    /// Leaves the field at the top of the window, without clearing the search.
+    func leaveSearchField() {
+        guard isSearching else { return }
+        keptText = searchText
+        isSearching = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            keptText = nil
+        }
+    }
 
     /// Shows an album from outside the browser, such as from the playback bar.
     func showAlbum(_ id: Int64) { open(.album(id)) }
@@ -233,10 +299,10 @@ final class Browser {
     /// Shows folders in the file browser, from anywhere (UI-013).
     func showFolders(_ folders: Set<String>) {
         isNowPlaying = false
-        searchText = ""
         isSearching = false
         section = .folders
         path = []
+        searchText = ""
         select(folders)
     }
 

@@ -5,6 +5,8 @@ import SwiftUI
 struct AlbumShelf<Tiles: View>: View {
     /// The space before the first tile and after the last.
     let margin: CGFloat
+    /// Of the pictures, which the buttons are level with.
+    var height = ShelfScroll.tile
     @ViewBuilder let tiles: Tiles
     @ViewState private var position = ScrollPosition()
     @ViewState private var sides = ShelfScroll.Sides()
@@ -45,7 +47,7 @@ struct AlbumShelf<Tiles: View>: View {
                 }
             }
             .padding(.horizontal, 8)
-            .frame(height: ShelfScroll.tile)  // Level with the middle of the album art.
+            .frame(height: height)  // Level with the middle of the album art.
         }
         .onHover {
             isHovered = $0

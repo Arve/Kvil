@@ -58,6 +58,7 @@ private struct BrowserView: View {
         NavigationSplitView {
             List(selection: $browser.section) {
                 item(.home)
+                item(.search)
                 Section("Library") { ForEach(BrowserSection.library) { item($0) } }
                 Section("Files") { ForEach(BrowserSection.files) { item($0) } }
             }
@@ -68,16 +69,13 @@ private struct BrowserView: View {
             NavigationStack(path: $browser.path) {
                 root
                     .playbackBar(session)
-                    .navigationTitle(browser.searchText.isEmpty ? browser.section?.title ?? "" : String(localized: "Search"))
+                    .navigationTitle(browser.section?.title ?? "")
                     .navigationDestination(for: Route.self) { route in
                         destination(route).playbackBar(session)
                     }
             }
         }
-        .searchable(
-            text: $browser.searchText, isPresented: $browser.isSearching, placement: .toolbar,
-            prompt: session.model.usesRegexSearch ? "Regular expression" : "Search")
-        .onChange(of: browser.searchText) { browser.path = [] }
+        .modifier(ToolbarSearch(session: session))
     }
 
     private func item(_ section: BrowserSection) -> some View {
@@ -85,25 +83,22 @@ private struct BrowserView: View {
     }
 
     @ViewBuilder private var root: some View {
-        if !session.browser.searchText.isEmpty {
-            SearchView(session: session)
-        } else {
-            switch session.browser.section {
-            case .home: HomeView(session: session)
-            case .albums: grid(albums, empty: "No albums to show")
-            case .artists:
-                GroupsView(section: .artists, groups: session.model.artistGroups, session: session)
-            case .genres:
-                GroupsView(section: .genres, groups: AlbumGroup.genres(albums), session: session)
-            case .recentlyPlayed:
-                grid(
-                    albums.recentlyPlayed,
-                    empty: "Albums appear here once a track has played to its end")
-            case .favorites:
-                FavoritesView(session: session)
-            case .folders: FolderBrowserView(session: session, addFolders: addFolders)
-            case nil: ContentUnavailableView("Choose a section", systemImage: "opticaldisc")
-            }
+        switch session.browser.section {
+        case .home: HomeView(session: session)
+        case .search: SearchView(session: session)
+        case .albums: grid(albums, empty: "No albums to show")
+        case .artists:
+            GroupsView(section: .artists, groups: session.model.artistGroups, session: session)
+        case .genres:
+            GroupsView(section: .genres, groups: AlbumGroup.genres(albums), session: session)
+        case .recentlyPlayed:
+            grid(
+                albums.recentlyPlayed,
+                empty: "Albums appear here once a track has played to its end")
+        case .favorites:
+            FavoritesView(session: session)
+        case .folders: FolderBrowserView(session: session, addFolders: addFolders)
+        case nil: ContentUnavailableView("Choose a section", systemImage: "opticaldisc")
         }
     }
 
@@ -118,6 +113,7 @@ private struct BrowserView: View {
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
         case .playing: PlayingView(session: session)
+        case .results: SearchView(session: session).navigationTitle("Search")
         case .album(let id, let track):
             if let album = albums.first(where: { $0.id == id }) {
                 AlbumView(album: album, session: session, highlighted: track).id(route)

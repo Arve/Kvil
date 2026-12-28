@@ -180,19 +180,19 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Checked:** with clicks in the real window, all seven sections go back to their own page.
 
 ### Task 2 — Search is a view of its own
-- **Status:** not started. A new feature, on a branch of its own. Do not start before the user has outlined all requirements.
-- **Requirements:** new ones, written when the suggestions are decided. SRCH-001 and UI-033 are affected.
-- **Steps:** Home is open. Click in the search field, search for an album and open it. Click Home, or anything else in the sidebar.
-- **Expected:** the search is cleared, and the chosen view is shown. **Now:** the results stay on top of everything until the search is cleared with the cross in the field.
-- **Cause:** search is not a place. The results cover any section for as long as there is text in the field.
-- **Decided by the user:** a search, wherever it is started, leads to a Search view, which can also be reached from the sidebar.
-- **Suggestions, not decided:**
-  - Search opens at the first letter, and shows results while the user types. A click in the field alone changes nothing.
-  - The field stays in the toolbar on every page.
-  - Emptying the field stays in Search, on an empty page with a short hint.
-  - Choosing Search from another section shows the empty page, with the cursor in the field.
-  - Search is just below Home in the sidebar.
-  - If the user quits in Search, Kvil opens there again with the same search.
+- **Status:** step 1 is built (2026-12-28) and waits for the user's check.
+- **Requirements:** SRCH-003, SRCH-005 to SRCH-019, D-085, D-086, `Specs/SEARCH.md`. Documentation for users: `Documentation/User/Search.md`.
+- **The problem it solves:** search for an album, open it, and click Home. The results stay on top of everything until the search is cleared with the cross in the field.
+- [ ] **Step 1, the Search view:** the sidebar, both fields, suggestions, history, and results with a new presentation (SRCH-005 to SRCH-010, SRCH-015). The test of Home can go ahead after this.
+  - **Files:** `SearchView.swift`, `ToolbarSearch.swift` (new), `SearchHistory.swift` (new), `Browser.swift`, `RootView.swift`, `AppSession.swift`, `AlbumShelf.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, and the translations.
+  - **Tests:** `Scripts/test.sh`, 408 pass (11 new). No existing test was changed.
+  - **Checked:** typing, arrow keys, Return, going back and the sidebar, in the real window.
+  - **Performance:** opening an album page takes as long as before (168 to 181 ms of processor time, against 165 to 184), and nothing is used at rest.
+- [ ] **Step 2, operators** (SRCH-003, SRCH-011 to SRCH-013, SRCH-016 to SRCH-019), sorting and kinds included. TBD-024 is decided first. The preference for regular expressions goes away here, not before.
+- [ ] **Step 3, saved searches** (SRCH-014), as tiles at the top of Search, with editing and deleting.
+- **Later, with Home:** saved searches as moods for the recommendations. Decided with the user when Home is designed (P7, step 6).
+- Each step has its own branch. Remove what is finished from the note at the top of `Documentation/User/Search.md`.
+- **Later, documentation:** the developer documents could move to `Documentation/Developer`. A way to build the documentation for users comes after remote CI is set up.
 
 ### Later — When to go back to the default view
 - **Status:** deferred. The user tests this in daily use first, and says when it is to be discussed. Do not build anything before that.

@@ -77,6 +77,28 @@ struct BrowsingTests {
         #expect(try await rig.model.search("track 2").top == hit)
     }
 
+    @Test("SRCH-007 to SRCH-009: a suggestion opens in Search, above its results, and is remembered")
+    func suggestion() async throws {
+        let (rig, session, _) = try await setup()
+        session.browser.section = .artists
+        session.browser.searchText = "track 2"
+        let hit = try #require(try await rig.model.search("track 2").tracks.first)
+        guard case .track(let track) = hit else { return }
+        session.chooseSuggestion(hit)
+        // macOS sends an ordinary search right after the choice.
+        session.search("track 2")
+        #expect(session.browser.section == .search)
+        #expect(session.browser.path == [.results("track 2"), .album(track.albumID!, track: track.id)])
+        #expect(session.searchHistory.searches == ["track 2"])
+        #expect(rig.player.state == .stopped)
+        try await Task.sleep(for: .milliseconds(350))
+        session.search("one")
+        #expect(session.browser.path == [.results("one")] && session.browser.searchText == "one")
+        #expect(session.searchHistory.searches == ["one", "track 2"])
+        session.search("  ")
+        #expect(session.browser.path == [.results("one")])
+    }
+
     @Test("AUD-010, KEY-003, PLAY-001: media keys control the player, and Control Center follows")
     func mediaKeys() async throws {
         let (rig, session, media) = try await setup()
