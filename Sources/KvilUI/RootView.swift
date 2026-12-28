@@ -61,6 +61,7 @@ private struct BrowserView: View {
                 Section("Library") { ForEach(BrowserSection.library) { item($0) } }
                 Section("Files") { ForEach(BrowserSection.files) { item($0) } }
             }
+            .onChosenRowClick { browser.showSectionPage() }
             .albumArtStatus(session.artFinder, session.queueNotice)
             .navigationSplitViewColumnWidth(min: 160, ideal: 190)
         } detail: {

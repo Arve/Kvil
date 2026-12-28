@@ -189,6 +189,10 @@ final class Browser {
         if path.last != route { path.append(route) }
     }
 
+    /// Leaves the pages opened from the section, for a click on it in the sidebar (UI-047). The chosen
+    /// artist, genre or folders stay.
+    func showSectionPage() { path = [] }
+
     /// Shows an album from outside the browser, such as from the playback bar.
     func showAlbum(_ id: Int64) { open(.album(id)) }
 

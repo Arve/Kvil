@@ -82,6 +82,18 @@ struct BrowserTests {
         #expect(browser.path.isEmpty)
     }
 
+    @Test("UI-047: clicking the open section leaves the album, and keeps the chosen artist")
+    func sectionPage() {
+        let browser = Browser()
+        browser.section = .artists
+        browser.choose("artist:1", in: .artists)
+        browser.open(.artistID(1))
+        browser.showAlbum(3)
+        browser.showSectionPage()
+        #expect(browser.path.isEmpty)
+        #expect(browser.section == .artists && browser.selectedGroup[.artists] == "artist:1")
+    }
+
     @Test("UI-038: the page of what plays opens once, and is not restored at the next launch")
     func playingPage() {
         let browser = Browser()

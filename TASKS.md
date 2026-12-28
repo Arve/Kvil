@@ -166,6 +166,34 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
 - [ ] **Step 4, `server-background`** (SRV-001). Sharing stops when the last window closes, with an option, off by default, to keep it running. Today it goes on without a window, and a question about a new device then waits until a window opens.
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
+## Navigation
+Two problems reported by the user (2026-12-28). Both are to be fixed before the test of Home (P7, step 5), because they affect testing.
+
+### Task 1 — The sidebar goes back to the section
+- **Status:** built (2026-12-28). Waits for the user's check.
+- **Requirement:** UI-047.
+- **Steps:** Home is open. Open Artists, choose an artist and open an album. Click Artists in the sidebar.
+- **Expected:** the Artists page is shown. **Was:** nothing happened.
+- **Cause:** a list reports only changes of its choice, and Artists was already chosen.
+- **Files:** `ChosenRowClick.swift` (new), `Browser.swift`, `RootView.swift`.
+- **Tests:** `Scripts/test.sh`, 397 pass (2 new). No existing test was changed.
+- **Checked:** with clicks in the real window, all seven sections go back to their own page.
+
+### Task 2 — Search is a view of its own
+- **Status:** not started. The points below that are marked as suggestions wait for the user's decision.
+- **Requirements:** new ones, written when the suggestions are decided. SRCH-001 and UI-033 are affected.
+- **Steps:** Home is open. Click in the search field, search for an album and open it. Click Home, or anything else in the sidebar.
+- **Expected:** the search is cleared, and the chosen view is shown. **Now:** the results stay on top of everything until the search is cleared with the cross in the field.
+- **Cause:** search is not a place. The results cover any section for as long as there is text in the field.
+- **Decided by the user:** a search, wherever it is started, leads to a Search view, which can also be reached from the sidebar.
+- **Suggestions, not decided:**
+  - Search opens at the first letter, and shows results while the user types. A click in the field alone changes nothing.
+  - The field stays in the toolbar on every page.
+  - Emptying the field stays in Search, on an empty page with a short hint.
+  - Choosing Search from another section shows the empty page, with the cursor in the field.
+  - Search is just below Home in the sidebar.
+  - If the user quits in Search, Kvil opens there again with the same search.
+
 ## Bugs to fix later
 - [x] **Back forgets the chosen artist or genre.** Reported by the user (2026-12-27). Fixed (2026-12-27).
   - **Cause:** a click on the back button makes macOS report that nothing is chosen in the list, and Kvil stored that. It then showed the first artist. The choice now stays until another is made.
