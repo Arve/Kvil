@@ -206,6 +206,12 @@ public actor Library {
         await attempt { try await store.addPlay(track, at: date) }
     }
 
+    /// Keeps how an album is listened to, for Home (REC-015). Stays on this Mac.
+    public func saveListen(_ listen: AlbumListen) async {
+        await attempt { try await store.saveListen(listen) }
+    }
+    public func listens() async throws -> [AlbumListen] { try await store.listens() }
+
     /// UI-019
     public func setFavorite(_ album: Int64, _ isFavorite: Bool) async {
         await attempt { try await store.setFavorite(album, isFavorite) }

@@ -301,3 +301,37 @@ func isInside(_ path: String, _ folder: String) -> Bool {
 }
 
 func parentFolder(_ path: String) -> String { (path as NSString).deletingLastPathComponent }
+
+/// One time an album was listened to (REC-015). `start` and `ending` are the words of `Listen` in
+/// `KvilPlayback`.
+public struct AlbumListen: Equatable, Sendable, Identifiable {
+    public var id: UUID
+    /// Where it began.
+    public var track: Int64
+    public var startedAt: Date
+    public var start: String
+    public var firstIndex: Int
+    public var trackCount: Int
+    public var lastIndex: Int
+    public var finishedTracks: Int
+    /// Nil if it is not over, or Kvil was closed first.
+    public var ending: String?
+    /// The album that the track belongs to now. Only when read from the library.
+    public var album: Int64?
+
+    public init(
+        id: UUID, track: Int64, startedAt: Date, start: String, firstIndex: Int, trackCount: Int,
+        lastIndex: Int, finishedTracks: Int, ending: String? = nil, album: Int64? = nil
+    ) {
+        self.id = id
+        self.track = track
+        self.startedAt = startedAt
+        self.start = start
+        self.firstIndex = firstIndex
+        self.trackCount = trackCount
+        self.lastIndex = lastIndex
+        self.finishedTracks = finishedTracks
+        self.ending = ending
+        self.album = album
+    }
+}

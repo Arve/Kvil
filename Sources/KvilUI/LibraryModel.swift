@@ -57,6 +57,7 @@ public final class LibraryModel {
     private let measuresLoudness: Bool
     private let writesSidecars: Bool
     private var library: Library?
+    @ObservationIgnored private var savingListens: Task<Void, Never>?
     private var isStarted = false
 
     public init(
@@ -223,6 +224,16 @@ public final class LibraryModel {
     // MARK: - Listening
 
     func recordPlay(_ track: Int64) { change { await $0.recordPlay(track) } }
+
+    /// One after another, so that the last state is the one that is kept. Nothing on the screen
+    /// depends on it.
+    func saveListen(_ listen: AlbumListen) {
+        guard let library else { return }
+        savingListens = Task { [savingListens] in
+            await savingListens?.value
+            await library.saveListen(listen)
+        }
+    }
     func setFavorite(_ album: LibraryAlbum, _ isFavorite: Bool) {
         change { await $0.setFavorite(album.id, isFavorite) }
     }

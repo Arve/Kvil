@@ -476,5 +476,5 @@ Record settled product and technical decisions here. Each decision should have a
 - **Status:** Accepted (2026-12-28). Decided by the user. Changes D-079.
 - **Decision:** Home assumes nothing about what suits an hour. It starts with a varied mix, and learns from the user's own listening. A simple method comes first. A small neural network on the user's Mac gradually gets a part in the order, as far as it predicts the listening better. Stopping an album at the first or second song, and never opening it again, is a signal against it.
 - **Rationale:** What suits a morning depends on culture, habits and working hours. A test with one listener would have made that person's taste the default. A network alone would need more listening than a new user has.
-- **Consequences:** Home does not follow the time of day in the first weeks. Early stops must be recorded, which they are not today. Learning across users is not possible, because listening is never uploaded (PROD-005, SEC-001).
+- **Consequences:** Home does not follow the time of day in the first weeks. Early stops are recorded from now on. Learning across users is not possible, because listening is never uploaded (PROD-005, SEC-001).
 - **Requirements:** REC-006, REC-010, REC-015, REC-016

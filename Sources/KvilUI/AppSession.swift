@@ -128,6 +128,7 @@ public final class AppSession {
         self.sleep = sleep
         model.loudnessTarget = { [weak player] in (player?.normalization ?? Normalization()).target }
         player.onTrackPlayed = { [weak model] track in model?.recordPlay(track.id) }
+        player.onListen = { [weak model] in model?.saveListen(AlbumListen($0)) }
         media.connect { [weak player] in player?.perform($0) }
         media.connectSeeking { [weak player] in player?.seek(to: $0) }
         player.sideEnds = RecordView.sideEnds
@@ -590,5 +591,14 @@ final class SleepGuard {
             ProcessInfo.processInfo.endActivity(activity)
             self.activity = nil
         }
+    }
+}
+
+extension AlbumListen {
+    init(_ listen: Listen) {
+        self.init(
+            id: listen.id, track: listen.track, startedAt: listen.startedAt, start: listen.start.rawValue,
+            firstIndex: listen.firstIndex, trackCount: listen.trackCount, lastIndex: listen.lastIndex,
+            finishedTracks: listen.finishedTracks, ending: listen.end?.rawValue)
     }
 }
