@@ -225,6 +225,14 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **The user's idea:** it may make more sense to return to the default view of the section once more than one action has been taken in it.
 - **Affects:** UI-047 (the chosen artist stays chosen) and perhaps UI-033 (Kvil opens where it was left).
 
+## Bug — A WiiM that was slow to start was called lost
+- **Status:** built (2026-12-28). Waits for the user's check. Requirement: WIIM-027.
+- **Reported by the user:** after Kvil was quit and opened again, Play gave "stopped responding", although nothing was wrong with the WiiM.
+- **Cause:** the WiiM did not answer the command to play within 5 seconds, but answered other questions. Kvil sent everything once more and gave up after 10 seconds. It also mistook its own time limit for other faults.
+- **Not known:** why the WiiM did not answer. It may have been waiting for a file from the Kvil that had been quit. The log now tells what it held.
+- **Files:** `WiiMSink.swift`, `WiiMDevice.swift`, `HTTPClient.swift`.
+- **Tests:** `Scripts/test.sh`, 462 pass (4 new). No existing test was changed. The new ones for a slow WiiM fail without the fix.
+
 ## Bugs to fix later
 - [x] **Back forgets the chosen artist or genre.** Reported by the user (2026-12-27). Fixed (2026-12-27).
   - **Cause:** a click on the back button makes macOS report that nothing is chosen in the list, and Kvil stored that. It then showed the first artist. The choice now stays until another is made.

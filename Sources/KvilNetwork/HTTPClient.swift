@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import os
 
 struct HTTPAnswer: Sendable {
     var status: Int
@@ -31,7 +32,11 @@ struct HTTPClient: Sendable {
             NWConnection(
                 host: NWEndpoint.Host(host), port: port,
                 using: scheme == "https" ? Self.unverifiedTLS(queue) : .tcp))
-        let late = DispatchWorkItem { connection.close() }
+        let isLate = OSAllocatedUnfairLock(initialState: false)
+        let late = DispatchWorkItem {
+            isLate.withLock { $0 = true }
+            connection.close()
+        }
         queue.asyncAfter(deadline: .now() + timeout, execute: late)
         defer {
             late.cancel()
@@ -53,14 +58,9 @@ struct HTTPClient: Sendable {
             }
             return answer
         } catch {
-            throw late.isCancelled || !Self.isClosing(error) ? error : HTTPError.timedOut
+            // A connection that Kvil closes itself reports different errors, or just its end.
+            throw isLate.withLock { $0 } ? HTTPError.timedOut : error
         }
-    }
-
-    private static func isClosing(_ error: any Error) -> Bool {
-        if error is CancellationError { return true }
-        if case NWError.posix(.ECANCELED) = error { return true }
-        return false
     }
 
     /// Without the name of the interface, which other devices do not understand.
