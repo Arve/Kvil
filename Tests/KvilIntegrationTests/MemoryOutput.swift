@@ -56,7 +56,8 @@ private final class MemoryRenderer: Renderer, @unchecked Sendable {
     private let mayPlay: () -> Bool
     private let record: ([Float], [Float]) -> Void
     private let lock = NSLock()
-    private var outstanding = 0
+    /// What has not been pulled yet, and when it was scheduled.
+    private var waiting: [(frames: Int, since: ContinuousClock.Instant)] = []
     private var lastScheduled = ContinuousClock.now
     private var isPlaying = false
     private var isStopped = false
@@ -82,9 +83,9 @@ private final class MemoryRenderer: Renderer, @unchecked Sendable {
     }
     func schedule(_ buffer: AVAudioPCMBuffer, onPlayed: @escaping @Sendable () -> Void) {
         lock.withLock {
-            outstanding += Int(buffer.frameLength)
-            lastScheduled = .now
             inner.schedule(buffer, onPlayed: onPlayed)
+            lastScheduled = .now
+            waiting.append((Int(buffer.frameLength), lastScheduled))
         }
     }
     func play() throws {
@@ -106,13 +107,25 @@ private final class MemoryRenderer: Renderer, @unchecked Sendable {
         }
     }
 
+    private func pulled(_ count: Int) {
+        var left = count
+        while left > 0, let first = waiting.first {
+            let part = min(left, first.frames)
+            left -= part
+            if part == first.frames { waiting.removeFirst() } else { waiting[0].frames -= part }
+        }
+    }
+
     private func pull() -> Bool {
         let wait = lock.withLock { () -> Bool in
             guard isPlaying, mayPlay() else { return true }
-            // Do not overtake the decoder, or the engine's silence would be taken for music.
-            guard outstanding > 4096 || lastScheduled.duration(to: .now) > .milliseconds(250)
+            // Do not overtake the decoder, or the engine's silence would be taken for music. The engine
+            // also needs a moment to take in what was scheduled. Kvil itself is up to 20 seconds ahead.
+            let ready = waiting.prefix { $0.since.duration(to: .now) > .milliseconds(200) }
+            guard ready.reduce(0, { $0 + $1.frames }) > 4096 || lastScheduled.duration(to: .now) > .seconds(1)
             else { return true }
             // Without audio waiting, render silence so the engine reports the last buffer as played.
+            let outstanding = waiting.reduce(0) { $0 + $1.frames }
             let frames = outstanding == 0 ? 512 : min(4096, outstanding)
             let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096)!
             guard (try? inner.engine.renderOffline(UInt32(frames), to: buffer)) == .success else {
@@ -120,7 +133,7 @@ private final class MemoryRenderer: Renderer, @unchecked Sendable {
             }
             guard outstanding > 0 else { return true }
             let count = Int(buffer.frameLength)
-            outstanding -= count
+            pulled(count)
             let data = buffer.floatChannelData!
             record(
                 Array(UnsafeBufferPointer(start: data[0], count: count)),

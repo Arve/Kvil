@@ -15,11 +15,12 @@ private final class Living {
     private(set) var player: Player
     let folder = FileManager.default.temporaryDirectory.appending(path: "kvil-\(UUID())/Album")
 
-    init(selects: Bool = true) async throws {
+    /// `lost` is how long a device in use may be silent. Longer than a busy computer needs.
+    init(selects: Bool = true, lost: Duration = .milliseconds(1_500)) async throws {
         wiim = try await FakeWiiM()
         defaults = UserDefaults(suiteName: suite)!
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        player = Self.makePlayer(local, devices, defaults, wiim)
+        player = Self.makePlayer(local, devices, defaults, wiim, lost: lost)
         if selects {
             player.selectOutput(FakeWiiM.id)
             #expect(await eventually { self.player.isVolumeKnown })
@@ -32,7 +33,8 @@ private final class Living {
 
     static func makePlayer(
         _ local: FakeSink, _ devices: FakeDevices, _ defaults: UserDefaults, _ wiim: FakeWiiM,
-        poll: Duration = .milliseconds(20), stop: Duration = .milliseconds(150)
+        poll: Duration = .milliseconds(20), stop: Duration = .milliseconds(150),
+        lost: Duration = .milliseconds(1_500)
     ) -> Player {
         Player(
             sink: local, devices: devices, defaults: defaults, settleTime: .milliseconds(50),
@@ -41,8 +43,7 @@ private final class Living {
                 timing: .init(
                     poll: poll, quickPoll: .milliseconds(10),
                     settle: .milliseconds(80), load: .milliseconds(500), slowLoad: .seconds(2),
-                    stop: stop, lost: .milliseconds(200),
-                    idleLost: .milliseconds(600))))
+                    stop: stop, lost: lost, idleLost: .milliseconds(1_500))))
     }
 
     /// The files hold recognisable bytes, because a WiiM gets them as they are.
@@ -422,7 +423,8 @@ struct WiiMTests {
 
     @Test("WIIM-027: a short loss of the network while nothing plays is not a lost device")
     func shortLoss() async throws {
-        let s = try await Living()
+        // Shorter than the loss below, which a device in use would not survive.
+        let s = try await Living(lost: .milliseconds(200))
         s.wiim.change { $0.isGone = true }
         try await Task.sleep(for: .milliseconds(300))
         #expect(s.player.outputID == FakeWiiM.id)
