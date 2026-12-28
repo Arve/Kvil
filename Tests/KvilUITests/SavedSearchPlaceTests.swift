@@ -87,6 +87,24 @@ struct SavedSearchPlaceTests {
         }
     }
 
+    @Test("SRCH-021: saving a search without an order suggests a varied one, which the user can take away")
+    func varied() async throws {
+        try await withSession { session, browser in
+            browser.showResults(for: "genre:folk")
+            var editor = SearchEditor.suggestion(for: browser.searchText)
+            #expect(editor.isVaried && editor.name == "genre:folk" && editor.text == "genre:folk sort:suggested")
+            editor.isVaried = false
+            #expect(editor.text == "genre:folk")
+            editor.isVaried = true
+            try await session.save(editor)
+            #expect(session.openSavedSearch?.name == "genre:folk")
+            #expect(browser.path == [.results("genre:folk sort:suggested")])
+            #expect(!SearchEditor.suggestion(for: "blue").isVaried)
+            // One that is saved already is left as it is.
+            #expect(!SearchEditor(session.model.savedSearches.first { $0.name == "Rock" }!).isVaried)
+        }
+    }
+
     @Test("SRCH-014: before deleting, the searches that stop working have a line each")
     func warning() {
         let all = [("Late night", "bpm:0"), ("Calm rock", "saved:\"late night\""), ("Calm jazz", "-saved:\"late night\"")]

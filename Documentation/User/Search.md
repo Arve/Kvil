@@ -63,10 +63,22 @@ Each value has a usual order. Add `.asc` for the lowest value first, or `.desc` 
 | `sort:added` | Latest added first | `.asc` |
 | `sort:played` | Latest played first | `.asc` |
 | `sort:artist`, `sort:album`, `sort:title` | A to Z | `.asc` |
+| `sort:suggested` | A varied order, see below | – |
 
 `added` and `played` tell how long ago something was, so the lowest value is the most recent. What has no value comes last, in both directions.
 
 A sorted search shows the same groups as any other: tracks, albums and artists. Each group is sorted by itself.
+
+### A varied order
+`sort:suggested` puts the results in an order that is a little different from day to day, so that you find new things to play.
+
+- The order is the same all day, also if you close Kvil. A new day begins at four in the morning.
+- About a seventh of the albums get a new place each day, so the list changes slowly.
+- Your favorites, albums with many stars, and music you have not heard for a long time come up more often. Albums with few stars, and those you played recently, come up less often. An album without stars is neither. Nothing is left out.
+- An artist does not fill the top of the list, when there are others to choose from.
+- What you play today counts from tomorrow. If you rate an album or make it a favorite, it can move at once.
+
+When you save a search, **Vary the order** adds this for you. Take it away if you want the usual order.
 
 ### One kind of result
 `kind:` shows only one kind: `kind:artist`, `kind:album`, `kind:track` or `kind:genre`. For example, `kind:album genre:rock sort:dynamics` lists rock albums, most dynamic first. You can switch between a view with album art and a list, and Kvil remembers which you used last. Both show the numbers you searched for or sorted by. The first 1,000 results are shown.

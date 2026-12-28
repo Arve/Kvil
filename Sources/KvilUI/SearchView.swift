@@ -37,7 +37,7 @@ struct SearchView: View {
     private var saveButton: some View {
         let saved = session.savedSearch(session.browser.searchText)
         return Button(saved == nil ? "Save…" : "Edit…") {
-            session.searchEditor = saved.map(SearchEditor.init) ?? SearchEditor(text: session.browser.searchText)
+            session.searchEditor = saved.map(SearchEditor.init) ?? .suggestion(for: session.browser.searchText)
         }
         .fixedSize()
     }

@@ -12,6 +12,19 @@ struct SearchEditor: Identifiable {
     init(_ saved: SavedSearch) { (self.saved, name, text) = (saved, saved.name, saved.text) }
     init(text: String) { (self.text, name) = (text, text) }
 
+    /// What Kvil suggests for a search that is not saved: a varied order, where the search has none.
+    static func suggestion(for text: String) -> SearchEditor {
+        var editor = SearchEditor(text: text)
+        if SearchOutline.suitsVarying(text) { editor.isVaried = true }
+        return editor
+    }
+
+    /// SRCH-021. The choice is only a part of the text, so that nothing is hidden.
+    var isVaried: Bool {
+        get { SearchOutline.isVaried(text) }
+        set { text = SearchOutline.setVaried(newValue, text) }
+    }
+
     var canSave: Bool { ![name, text].contains { $0.allSatisfy(\.isWhitespace) } }
 }
 
@@ -31,6 +44,9 @@ struct SearchEditorView: View {
             Form {
                 TextField("Name", text: $editor.name)
                 TextField("Search", text: $editor.text)
+                Toggle("Vary the order", isOn: $editor.isVaried)
+                Text("The order stays the same all day, and slowly changes from day to day.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
             if let problem { Text(problem).foregroundStyle(.red) }
             HStack {

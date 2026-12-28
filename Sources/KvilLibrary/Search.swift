@@ -138,7 +138,7 @@ enum Search {
     static func run(
         _ text: String, usesRegex: Bool = false, in index: SearchIndex, choices: [SearchChoice],
         measurements: [Int64: TrackMeasurements] = [:], target: Double = -16, now: Date = .now,
-        saved: [SavedSearch] = []
+        saved: [SavedSearch] = [], suggested: SuggestedOrder? = nil
     ) async throws -> SearchResults {
         guard !text.allSatisfy(\.isWhitespace) else { return SearchResults() }
         var query = SearchQuery()
@@ -152,7 +152,8 @@ enum Search {
         }
         return try SearchRun(
             query: query, text: fold(text), index: index, choices: choices, measurements: measurements,
-            target: target, now: now
+            target: target, now: now,
+            suggested: query.sort?.field == .suggested ? suggested ?? SuggestedOrder(now: now) : nil
         ).results()
     }
 

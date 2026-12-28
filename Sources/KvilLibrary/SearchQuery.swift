@@ -5,6 +5,8 @@ public enum SearchField: String, CaseIterable, Sendable {
     case artist, album, title, genre, year, format
     case rating, favorite, language, played, added
     case bpm, length, dynamics, range, il, attenuation, bass, brightness, hardness, busyness
+    /// Only an order (SRCH-021).
+    case suggested
 
     enum Content { case text, number, age, flag }
     var content: Content {
@@ -32,7 +34,7 @@ public enum SearchField: String, CaseIterable, Sendable {
     /// The direction of `sort` when none is given (SRCH-018). Nil if the field cannot be sorted by.
     var sortsUpwards: Bool? {
         switch self {
-        case .artist, .album, .title, .bpm, .length, .il, .played, .added: true
+        case .artist, .album, .title, .bpm, .length, .il, .played, .added, .suggested: true
         case .year, .rating, .dynamics, .range, .attenuation, .bass, .brightness, .hardness, .busyness: false
         case .genre, .format, .favorite, .language: nil
         }
@@ -88,9 +90,8 @@ struct SearchQuery {
     var terms: [Term] = []
     var sort: (field: SearchField, isUpwards: Bool)?
     var kind: SearchKind?
-    /// Folded names after `saved:`, with their places in the text.
-    var savedNames: [(name: String, range: Range<String.Index>)] = []
-    var isOnlyNames = false
+    /// Set to learn only how a text is written.
+    var outline: SearchOutline?
     private var saved: [SavedSearch] = []
     private var inside: Set<String> = []
     private var included: [SearchQuery] = []
@@ -104,7 +105,7 @@ struct SearchQuery {
             if case .text(let text) = $0.value, !$0.isExcluded, !$0.isPhrase { text } else { nil }
         }.joined(separator: " ")
     }
-    var needsMeasurements: Bool { 
+    var needsMeasurements: Bool {
         terms.contains { $0.field.isMeasured } || sort?.field.isMeasured == true
             || groups.contains { $0.queries.contains(where: \.needsMeasurements) }
     }
@@ -112,7 +113,7 @@ struct SearchQuery {
     var shownFields: [SearchField] {
         var fields: [SearchField] = []
         for field in terms.filter({ !$0.isExcluded }).map(\.field) + [sort?.field].compactMap(\.self)
-        where field.content == .number && !fields.contains(field) { fields.append(field) }
+        where field.content == .number && field != .suggested && !fields.contains(field) { fields.append(field) }
         return fields
     }
 
@@ -147,6 +148,7 @@ struct SearchQuery {
         while true {
             rest = rest.drop(while: \.isWhitespace)
             guard !rest.isEmpty else { return }
+            let start = rest.startIndex
             var isExcluded = false
             if rest.first == "-", let next = rest.dropFirst().first, !next.isWhitespace {
                 isExcluded = true
@@ -154,19 +156,31 @@ struct SearchQuery {
             }
             if let colon = rest.firstIndex(where: { !$0.isASCII || !$0.isLetter }), rest[colon] == ":" {
                 let name = rest[..<colon].lowercased()
-                let isKnown = SearchField(rawValue: name) != nil || ["sort", "kind", "saved"].contains(name)
+                let isKnown = SearchField(rawValue: name).map { $0 != .suggested } ?? ["sort", "kind", "saved"].contains(name)
                 if isKnown {
                     rest = rest[rest.index(after: colon)...]
                     let values = Self.values(&rest)
                     if name == "saved" {
                         try include(values, isExcluded)
-                    } else if !isOnlyNames {
+                    } else if outline != nil {
+                        if name == "sort" {
+                            if case .plain(let value)? = values.first?.part {
+                                outline?.sorts.append((value.lowercased(), start..<rest.startIndex))
+                            }
+                        } else if !values.isEmpty {
+                            outline?.hasOperators = true
+                        }
+                    } else {
                         try add(name, values.map(\.part), isExcluded)
                     }
                     continue
                 }
             }
-            if let part = Self.part(&rest, endsAtComma: false), !isOnlyNames {
+            if let part = Self.part(&rest, endsAtComma: false) {
+                if outline != nil {
+                    outline?.hasWords = true
+                    continue
+                }
                 switch part {
                 case .plain(let text):
                     let folded = Search.fold(text)
@@ -241,8 +255,10 @@ struct SearchQuery {
             case .regex: throw Self.misunderstood
             }
             guard !name.isEmpty else { continue }
-            savedNames.append((name, range))
-            if isOnlyNames { continue }
+            if outline != nil {
+                outline?.names.append((name, range))
+                continue
+            }
             guard let search = saved.first(where: { Search.fold($0.name) == name }) else {
                 if saved.contains(where: { Search.fold($0.name).hasPrefix(name) }) { continue }
                 throw Self.unknownName
@@ -283,7 +299,7 @@ struct SearchQuery {
                 throw Self.misunderstood
             }
             let direction = pieces.count > 1 ? pieces[1] : ""
-            guard pieces.count <= 2, "asc".hasPrefix(direction) || "desc".hasPrefix(direction) else {
+            guard pieces.count <= (field == .suggested ? 1 : 2), "asc".hasPrefix(direction) || "desc".hasPrefix(direction) else {
                 throw Self.misunderstood
             }
             sort = (field, direction == "asc" ? true : direction == "desc" ? false : usual)

@@ -467,7 +467,7 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-087 — Saved searches in searches, and apart from the suggestions in Home
 - **Status:** Accepted (2026-12-28). Decided by the user.
-- **Decision:** `saved:` includes a saved search in another. `sort:suggested` will give a varied but steady order. The suggestions that Kvil makes by itself in Home stay apart from saved searches for now, even if they come to work like searches with operators that are not shown. Merging them can be tested later.
+- **Decision:** `saved:` includes a saved search in another. `sort:suggested` gives a varied but steady order. The suggestions that Kvil makes by itself in Home stay apart from saved searches for now, even if they come to work like searches with operators that are not shown. Merging them can be tested later.
 - **Rationale:** The operator is not called `mood`, because many saved searches are not moods. Home follows the hour and the user's habits by degrees, while a search is yes or no.
 - **Consequences:** Exempt artists (REC-014) are left out of the suggestions, and still found by searches.
 - **Requirements:** SRCH-014, SRCH-020, SRCH-021
