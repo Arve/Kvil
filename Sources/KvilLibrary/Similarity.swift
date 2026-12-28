@@ -44,6 +44,8 @@ struct SimilarityIndex: Sendable {
     struct Album: Sendable {
         var id: Int64
         var sounds: [Sound]
+        var artist: Int64?
+        var genres: [String] = []
     }
 
     private struct Group {
@@ -86,6 +88,11 @@ struct SimilarityIndex: Sendable {
     private let costs: [Float]
     /// How much is known about the tempo of each album.
     private let certainty: [Float]
+    /// The places of the albums by artists with more than one, and the part of each artist.
+    private let catalogued: [Int]
+    private let catalogues: [Range<Int>]
+    /// A bit for each family, because every pair is compared.
+    private let genres: [UInt16]
     /// The distance to the tenth neighbour.
     private var crowding: [Float] = []
 
@@ -134,6 +141,25 @@ struct SimilarityIndex: Sendable {
         }
         (tempos, costs, certainty) = Self.tempos(sounds, weights, ranges)
 
+        var catalogued: [Int] = []
+        var catalogues: [Range<Int>] = []
+        for (artist, places) in Dictionary(grouping: albums.indices, by: { albums[$0].artist })
+        where artist != nil && places.count > 1 {
+            catalogues.append(catalogued.count..<catalogued.count + places.count)
+            catalogued += places
+        }
+        (self.catalogued, self.catalogues) = (catalogued, catalogues)
+        // Many albums share a few tags.
+        var known: [String: UInt16] = [:]
+        genres = albums.map { album in
+            album.genres.reduce(0) { bits, genre in
+                if let family = known[genre] { return bits | family }
+                let family = GenreFamily.families(of: [genre]).reduce(UInt16(0)) { $0 | 1 << $1.rawValue }
+                known[genre] = family
+                return bits | family
+            }
+        }
+
         let enough = ids.count > Self.neighbour
         crowding = ids.indices.map { row in
             guard enough else { return 1 }
@@ -141,6 +167,17 @@ struct SimilarityIndex: Sendable {
             others[row] = .infinity
             return max(Self.smallest(Self.neighbour, of: others), 1e-6)
         }
+    }
+
+    /// How much an artist's albums on average count beside the album itself. Otherwise, one untypical
+    /// album among many is enough for an artist to turn up everywhere.
+    private static let artistShare = Float(0.15)
+    /// How much nearer albums of the same kind come, and how much further away others are (REC-002).
+    private static let genreShare = Float(0.1)
+
+    private func genreFactor(_ a: Int, _ b: Int) -> Float {
+        if genres[a] == 0 || genres[b] == 0 { return 1 }
+        return genres[a] & genres[b] == 0 ? 1 + Self.genreShare : 1 - Self.genreShare
     }
 
     /// How far past the limit an album may be to fill a short row.
@@ -155,10 +192,13 @@ struct SimilarityIndex: Sendable {
         // Divided by how crowded it is around both, so that albums in the middle of everything do not
         // resemble them all.
         let distances = distances(from: row)
-        let sorted = ids.indices.filter { $0 != row }
-            .map { (ids[$0], distances[$0] / (crowding[$0] * crowding[row]).squareRoot()) }
-            .filter { $0.1 < Self.margin }
-            .sorted { ($0.1, $0.0) < ($1.1, $1.0) }
+        var close: [(Int64, Float)] = []
+        for place in ids.indices where place != row {
+            let distance =
+                distances[place] / (crowding[place] * crowding[row]).squareRoot() * genreFactor(place, row)
+            if distance < Self.margin { close.append((ids[place], distance)) }
+        }
+        let sorted = close.sorted { ($0.1, $0.0) < ($1.1, $1.0) }
         let count = sorted.prefix { $0.1 < 1 }.count
         return (sorted[..<count].map(\.0), sorted[count...].map(\.0))
     }
@@ -183,7 +223,19 @@ struct SimilarityIndex: Sendable {
         for other in ids.indices {
             let isKnown = certainty[row] * certainty[other] > 20
             let squared = isKnown ? tempo[other] * tempo[other] : 1
-            result[other] = (result[other] + squared * Self.tempoWeight / Self.totalWeight).squareRoot()
+            result[other] += squared * Self.tempoWeight / Self.totalWeight
+        }
+        result.withUnsafeMutableBufferPointer { result in
+            // The page's own artist too, or its albums would be nearer than they are to all others.
+            catalogued.withUnsafeBufferPointer { places in
+                for range in catalogues {
+                    var sum: Float = 0
+                    for i in range { sum += result[places[i]] }
+                    let mean = sum / Float(range.count)
+                    for i in range { result[places[i]] += (mean - result[places[i]]) * Self.artistShare }
+                }
+            }
+            for other in result.indices { result[other] = result[other].squareRoot() }
         }
         return result
     }
@@ -205,8 +257,8 @@ struct SimilarityIndex: Sendable {
     /// Against the library, so that every feature counts equally, and none more than three spreads.
     private static func standardized(_ values: [Float], isSkewed: Bool) -> [Float] {
         let values = isSkewed ? values.map { log($0 + 0.01) } : values
-        let median = values.median
-        let spread = 1.4826 * values.map { abs($0 - median) }.median
+        let (median, deviation) = values.medianAndDeviation
+        let spread = 1.4826 * deviation
         return values.map { max(-3, min(3, ($0 - median) / (spread > 0 ? spread : 1))) }
     }
 
@@ -253,11 +305,34 @@ struct SimilarityIndex: Sendable {
 }
 
 extension [Float] {
-    fileprivate var median: Float {
+    var median: Float {
         guard !isEmpty else { return 0 }
         var sorted = self
         vDSP.sort(&sorted, sortOrder: .ascending)
         return (sorted[(count - 1) / 2] + sorted[count / 2]) / 2
+    }
+
+    /// The median, and the median distance from it. Sorts only once.
+    var medianAndDeviation: (median: Float, deviation: Float) {
+        guard !isEmpty else { return (0, 0) }
+        var sorted = self
+        vDSP.sort(&sorted, sortOrder: .ascending)
+        let median = (sorted[(count - 1) / 2] + sorted[count / 2]) / 2
+        // The nearest are in the middle. Take them in order, from either side.
+        var above = sorted.firstIndex { $0 >= median } ?? count
+        var below = above - 1
+        var (previous, last): (Float, Float) = (0, 0)
+        for _ in 0...count / 2 {
+            previous = last
+            if above >= count || (below >= 0 && median - sorted[below] < sorted[above] - median) {
+                last = median - sorted[below]
+                below -= 1
+            } else {
+                last = sorted[above] - median
+                above += 1
+            }
+        }
+        return (median, count % 2 == 0 ? (previous + last) / 2 : last)
     }
 }
 
@@ -296,13 +371,22 @@ extension Library {
 }
 
 extension LibraryStore {
-    /// Changes when tracks have been analysed or belong to other albums.
-    func soundState() throws -> [Double] {
-        try db.query(
+    /// Changes when tracks have been analysed or belong to other albums, when albums belong to other
+    /// artists, and when genres may have changed, in files or by the user.
+    func soundState() throws -> [String] {
+        // Nothing has been written since the last time, so going through all tracks is not needed.
+        let changes = try db.query("SELECT total_changes()") { $0.int64(0) }.first
+        if let checkedSounds, checkedSounds.changes == changes { return checkedSounds.state }
+        let state = try db.query(
             """
-            SELECT count(*), total(t.id), total(t.album_id * t.id % 1000003)
+            SELECT count(*) || ' ' || total(t.album_id * t.id % 1000003) || ' ' || total(t.modified)
             FROM sounds s JOIN tracks t ON t.id = s.track_id WHERE \(Self.visible)
-            """) { [$0.double(0), $0.double(1), $0.double(2)] }.first ?? []
+            UNION ALL SELECT total(id * ifnull(artist_id, 0) % 1000003) FROM albums
+            UNION ALL SELECT ifnull(group_concat(track_id || ifnull(value, '')), '')
+            FROM track_corrections WHERE field = 'genre'
+            """) { $0.optionalString(0) ?? "" }
+        checkedSounds = (changes, state)
+        return state
     }
 
     /// Whole albums where at least half of the tracks have been analysed. The rest could sound
@@ -324,8 +408,16 @@ extension LibraryStore {
                 SELECT t.album_id, count(*) FROM tracks t
                 WHERE t.album_id IS NOT NULL AND \(Self.visible) GROUP BY t.album_id
                 """) { ($0.int64(0), $0.int(1)) })
+        let artists = Dictionary(
+            uniqueKeysWithValues: try db.query("SELECT id, artist_id FROM albums WHERE artist_id IS NOT NULL") {
+                ($0.int64(0), $0.int64(1))
+            })
+        let genres = try genres()
         return sounds.filter { $0.value.count * 2 >= counts[$0.key] ?? 0 }
-            .map { SimilarityIndex.Album(id: $0.key, sounds: $0.value) }
+            .map {
+                SimilarityIndex.Album(
+                    id: $0.key, sounds: $0.value, artist: artists[$0.key], genres: genres[$0.key] ?? [])
+            }
             .sorted { $0.id < $1.id }
     }
 
