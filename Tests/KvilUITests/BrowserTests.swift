@@ -108,6 +108,21 @@ struct BrowserTests {
         #expect(browser.path == [.playing])
     }
 
+    @Test("UI-048: recently added albums open from Home, stay after a restart, and Back leads to Home")
+    func recentlyAdded() throws {
+        let browser = Browser()
+        browser.open(.recentlyAdded)
+        browser.open(.album(3))
+        browser.closeMissing([])
+        #expect(browser.section == .home && browser.path == [.recentlyAdded])
+        let place = try JSONDecoder().decode(Browser.Place.self, from: JSONEncoder().encode(browser.place))
+        let next = Browser()
+        next.place = place
+        #expect(next.section == .home && next.path == [.recentlyAdded])
+        next.path.removeLast()
+        #expect(next.section == .home && next.path.isEmpty)
+    }
+
     @Test("AUD-012: the display is kept awake only while asked")
     func sleep() {
         let guardian = SleepGuard()

@@ -60,6 +60,8 @@ enum Route: Hashable, Codable {
     /// For names that are not an artist, such as "Various Artists", and pages kept by older versions.
     case artist(String)
     case genre(String)
+    /// All albums, the newest first (UI-048).
+    case recentlyAdded
     /// What plays, and the queue.
     case playing
     /// What a search found (SRCH-008).
@@ -222,7 +224,7 @@ final class Browser {
     func closeMissing(_ albums: [LibraryAlbum]) {
         let valid = path.prefix { route in
             switch route {
-            case .playing, .results: true
+            case .playing, .results, .recentlyAdded: true
             case .album(let id, _): albums.contains { $0.id == id }
             case .artistID(let id): albums.contains { $0.artistID == id }
             case .artist(let name):
