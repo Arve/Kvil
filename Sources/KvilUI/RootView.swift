@@ -122,6 +122,11 @@ private struct BrowserView: View {
                     "This album is hidden or no longer in the library", systemImage: "opticaldisc")
             }
         case .artistID(let id): artist { $0.artist?.id == id }
+        case .genre(let name):
+            AlbumGrid(albums: albums.filter { $0.has(genre: name) }, session: session) {
+                Text(name).font(.title.bold())
+            }
+            .navigationTitle(name)
         case .artist(let name): artist { $0.name.lowercased() == name.lowercased() }
         }
     }

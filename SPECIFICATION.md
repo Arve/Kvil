@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.51.0  
+**Version:** 0.52.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -508,7 +508,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-013).** **Similarity is resolved (2026-12-27): a test chose the measurements and weights, and all files are analysed (`Specs/RECOMMENDATIONS.md`).** Still open: the numbers for Home, which a test decides. Language as a part of similarity is left for a future version. |
 | TBD-022 | (P14) Languages. **Resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Measured values look the same in every language (UI-042). |
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. |
-| TBD-024 | Search. **Mostly resolved (2026-12-28), see `Specs/SEARCH.md`.** Suggested, not decided: the usual direction of every `sort` but `dynamics`, and which of the two views `kind` starts with. |
+| TBD-024 | Search. **Resolved (2026-12-28), see `Specs/SEARCH.md`.** The usual direction of every `sort` is in `Documentation/User/Search.md`. `kind` starts with album art, and remembers the last choice. |
 
 ## 16. Agent implementation rules
 

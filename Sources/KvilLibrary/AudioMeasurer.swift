@@ -33,9 +33,11 @@ struct LoudnessBlocks: Equatable, Sendable {
 
     mutating func add(_ other: LoudnessBlocks) { counts.merge(other.counts, uniquingKeysWith: +) }
 
+    static func energy(_ step: Int) -> Double { pow(10, (floor + Double(step) / 10 + 0.05) / 10) }
+
     /// Gated as in ITU-R BS.1770: blocks more than 10 LU below the mean do not count.
     var integrated: Double? {
-        func energy(_ step: Int) -> Double { pow(10, (Self.floor + Double(step) / 10 + 0.05) / 10) }
+        let energy = Self.energy
         func mean(from threshold: Double) -> Double? {
             var (sum, count) = (0.0, 0)
             for (step, number) in counts where energy(step) >= threshold {

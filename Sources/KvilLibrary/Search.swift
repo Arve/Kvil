@@ -5,6 +5,8 @@ public enum SearchHit: Equatable, Sendable, Identifiable {
     case artist(Int64?, name: String)
     case album(LibraryAlbum)
     case track(LibraryTrack)
+    /// Only when the search asks for genres (SRCH-019).
+    case genre(String)
 
     public var id: String {
         if case .artist(let id?, _) = self { "artist:#\(id)" } else { key }
@@ -15,17 +17,39 @@ public enum SearchHit: Equatable, Sendable, Identifiable {
         case .artist(_, let name): "artist:" + Search.fold(name)
         case .album(let album): "album:\(album.id)"
         case .track(let track): "track:\(track.id)"
+        case .genre(let name): "genre:" + Search.fold(name)
         }
     }
 }
 
 public struct SearchResults: Equatable, Sendable {
-    /// The best hit of any kind.
+    /// The best hit of any kind. Nil if nothing makes one better than another: without words to look
+    /// for, and when the user has chosen the order or the kind.
     public var top: SearchHit?
     public var artists: [SearchHit] = []
     public var albums: [SearchHit] = []
     public var tracks: [SearchHit] = []
-    public var isEmpty: Bool { top == nil }
+    public var genres: [SearchHit] = []
+    /// How many there are of each kind, also those past the limit.
+    public var counts: [SearchKind: Int] = [:]
+    public var kind: SearchKind?
+    public var isSorted = false
+    /// What was searched for or sorted by, in numbers, and the values of what was found, by its ID.
+    public var fields: [SearchField] = []
+    public var values: [String: [Double?]] = [:]
+    /// Albums that match in all they are known by, but lack something the search asks for.
+    public var unknownAlbums = 0
+    public var unknownFields: [SearchField] = []
+
+    public var isEmpty: Bool { SearchKind.allCases.allSatisfy { self[$0].isEmpty } }
+    public subscript(kind: SearchKind) -> [SearchHit] {
+        switch kind {
+        case .artist: artists
+        case .album: albums
+        case .track: tracks
+        case .genre: genres
+        }
+    }
     public init() {}
 }
 
@@ -55,7 +79,8 @@ struct SearchIndex: Sendable {
             (self.hit, self.name, self.others) = (hit, name, others.compactMap { $0 })
             self.bonus = bonus
             foldedName = Array((" " + Search.fold(name)).utf8)
-            foldedAll = foldedName + self.others.flatMap { (" " + Search.fold($0)).utf8 }
+            // The mark between names keeps a phrase from matching across them.
+            foldedAll = foldedName + self.others.flatMap { ("| " + Search.fold($0)).utf8 }
         }
     }
     var artists: [Entry] = []
@@ -105,97 +130,36 @@ enum Search {
         return words.isEmpty ? folded.split(whereSeparator: \.isWhitespace).joined(separator: " ") : words
     }
 
+    /// Shown when the search asks for one kind.
+    static let kindLimit = 1_000
+
+    /// `target` is the loudness that Kvil turns albums down to, for `attenuation`.
     @concurrent
     static func run(
-        _ text: String, usesRegex: Bool, in index: SearchIndex, choices: [SearchChoice]
+        _ text: String, usesRegex: Bool = false, in index: SearchIndex, choices: [SearchChoice],
+        measurements: [Int64: TrackMeasurements] = [:], target: Double = -16, now: Date = .now
     ) async throws -> SearchResults {
-        let query = fold(text)
         guard !text.allSatisfy(\.isWhitespace) else { return SearchResults() }
-        let matcher = usesRegex ? try Matcher(regex: text) : Matcher(query)
-
-        // What was picked for this search, or for a shorter or longer form of it, comes first.
-        var remembered: [String: Int] = [:]
-        for choice in choices
-        where choice.query.hasPrefix(query) || query.hasPrefix(choice.query) {
-            remembered[choice.item, default: 0] += choice.count * (choice.query == query ? 1_000 : 1)
+        var query = SearchQuery()
+        if usesRegex {
+            query.words = [.init(value: try SearchQuery.regex(text))]
+        } else {
+            query = try SearchQuery(text)
         }
-        func best(_ entries: [SearchIndex.Entry]) throws -> [Scored] {
-            var found: [Scored] = []
-            for entry in entries {
-                try Task.checkCancellation()
-                guard let score = matcher.score(entry) else { continue }
-                found.append(
-                    Scored(
-                        hit: entry.hit,
-                        memory: remembered.isEmpty ? 0 : remembered[entry.hit.key] ?? 0,
-                        score: score + entry.bonus, name: entry.name))
-            }
-            return Array(found.sorted().prefix(limit))
+        guard !query.words.isEmpty || !query.terms.isEmpty || query.kind != nil || query.sort != nil else {
+            return SearchResults()
         }
-        let (artists, albums, tracks) = (
-            try best(index.artists), try best(index.albums), try best(index.tracks)
-        )
-        var results = SearchResults()
-        results.top = [artists, albums, tracks].compactMap(\.first).min()?.hit
-        results.artists = artists.map(\.hit)
-        results.albums = albums.map(\.hit)
-        results.tracks = tracks.map(\.hit)
-        return results
+        return try SearchRun(
+            query: query, text: fold(text), index: index, choices: choices, measurements: measurements,
+            target: target, now: now
+        ).results()
     }
 
-    /// Smaller sorts first: remembered, then the stricter match, then by name.
-    private struct Scored: Comparable {
-        var hit: SearchHit
-        var memory: Int
-        var score: Int
-        var name: String
-        static func < (a: Scored, b: Scored) -> Bool {
-            if a.memory != b.memory { return a.memory > b.memory }
-            if a.score != b.score { return a.score > b.score }
-            return a.name < b.name
-        }
-        static func == (a: Scored, b: Scored) -> Bool { !(a < b) && !(b < a) }
-    }
-
-    private struct Matcher {
-        private var query: [UInt8] = []
-        private var words: [[UInt8]] = []
-        private var regex: Regex<AnyRegexOutput>?
-
-        init(_ query: String) {
-            self.query = Array((" " + query).utf8)
-            words = query.split(separator: " ").map { Array((" " + $0).utf8) }
-        }
-
-        /// SRCH-003: Apple's syntax, ignoring case.
-        init(regex pattern: String) throws {
-            do {
-                regex = try Regex(pattern).ignoresCase()
-            } catch {
-                throw SearchError(message: "This is not a valid regular expression.")
-            }
-        }
-
-        /// Nil unless everything asked for is found in the name or the other fields.
-        func score(_ entry: SearchIndex.Entry) -> Int? {
-            if let regex {
-                if entry.name.contains(regex) { return 60 }
-                return entry.others.contains { $0.contains(regex) } ? 20 : nil
-            }
-            let name = entry.foldedName
-            if name == query { return 100 }
-            if name.starts(with: query) { return 80 }
-            if words.allSatisfy({ contains(name, $0[...]) }) { return 60 }
-            if contains(name, query.dropFirst()) { return 40 }
-            if words.allSatisfy({ contains(entry.foldedAll, $0[...]) }) { return 20 }
-            return nil
-        }
-
-        private func contains(_ text: [UInt8], _ part: ArraySlice<UInt8>) -> Bool {
-            text.withUnsafeBytes { text in
-                part.withUnsafeBytes { part in
-                    memmem(text.baseAddress!, text.count, part.baseAddress!, part.count) != nil
-                }
+    static func contains(_ text: [UInt8], _ part: ArraySlice<UInt8>) -> Bool {
+        text.withUnsafeBytes { text in
+            part.withUnsafeBytes { part in
+                part.isEmpty || !text.isEmpty
+                    && memmem(text.baseAddress!, text.count, part.baseAddress!, part.count) != nil
             }
         }
     }

@@ -55,6 +55,8 @@ enum StoredText {
         "Several folders have the same disc number.",
         "Disc and track numbers clash.",
         "The folder names differ only by disc number, but some tags are missing.",
+        // Searching
+        "Kvil does not understand a value in this search.",
         // Reading and measuring files
         "The file cannot be opened as audio.",
         "The file cannot be opened as audio (%@).",

@@ -54,6 +54,7 @@ enum Route: Hashable, Codable {
     case artistID(Int64)
     /// For names that are not an artist, such as "Various Artists", and pages kept by older versions.
     case artist(String)
+    case genre(String)
     /// What plays, and the queue.
     case playing
     /// What a search found (SRCH-008).
@@ -123,6 +124,11 @@ struct AlbumGroup: Identifiable, Equatable {
         }
         return without.albums.isEmpty ? sorted : sorted + [without]
     }
+}
+
+extension LibraryAlbum {
+    /// Spellings that differ only in case belong together.
+    func has(genre: String) -> Bool { genres.contains { $0.lowercased() == genre.lowercased() } }
 }
 
 extension [AlbumGroup] {
@@ -216,6 +222,7 @@ final class Browser {
             case .artistID(let id): albums.contains { $0.artistID == id }
             case .artist(let name):
                 AlbumGroup.artists(albums).contains { $0.name.lowercased() == name.lowercased() }
+            case .genre(let name): albums.contains { $0.has(genre: name) }
             }
         }
         if valid.count < path.count { path = Array(valid) }

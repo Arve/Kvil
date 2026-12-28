@@ -69,7 +69,12 @@ public final class AppSession {
         didSet { defaults?.set(try? JSONEncoder().encode(recordLight), forKey: Key.recordLight) }
     }
     @ObservationIgnored private let defaults: UserDefaults?
+    /// How one kind of result is shown (SRCH-019).
+    var listsSearchResults: Bool {
+        didSet { defaults?.set(listsSearchResults, forKey: Key.listsSearchResults) }
+    }
     private enum Key {
+        static let listsSearchResults = "listsSearchResults"
         static let letsDisplaySleep = "letsDisplaySleep"
         static let appearance = "appearance"
         static let place = "browserPlace"
@@ -107,6 +112,7 @@ public final class AppSession {
         self.sharing = sharing
         keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
         showsRecord = defaults?.bool(forKey: Key.hidesRecord) != true
+        listsSearchResults = defaults?.bool(forKey: Key.listsSearchResults) == true
         recordLight =
             defaults?.data(forKey: Key.recordLight)
             .flatMap { try? JSONDecoder().decode(VinylLight.self, from: $0) } ?? .standard
@@ -116,6 +122,7 @@ public final class AppSession {
         self.player = player
         self.media = media
         self.sleep = sleep
+        model.loudnessTarget = { [weak player] in (player?.normalization ?? Normalization()).target }
         player.onTrackPlayed = { [weak model] track in model?.recordPlay(track.id) }
         media.connect { [weak player] in player?.perform($0) }
         media.connectSeeking { [weak player] in player?.seek(to: $0) }
@@ -320,6 +327,7 @@ public final class AppSession {
         case .album(let album): browser.open(.album(album.id))
         case .track(let track):
             if let album = track.albumID { browser.open(.album(album, track: track.id)) }
+        case .genre(let name): browser.open(.genre(name))
         }
     }
 

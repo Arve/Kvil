@@ -2,7 +2,7 @@
 
 Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The documentation for users is `../Documentation/User/Search.md`, and MUST be kept in step with this file.
 
-**Status:** the places are built. Operators, sorting and saved searches are not. Open points are in TBD-024.
+**Status:** the places, operators, sorting and kinds are built. Saved searches are not.
 
 ## Places
 - Search is a section, with three levels: the top (field, history, saved searches), the results, and what is opened from them.
@@ -18,8 +18,10 @@ Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The doc
 - A term is a word, a phrase in quotation marks, a regular expression between slashes, or `operator:value`. A minus in front excludes it. There is no plus.
 - A value is text, several texts separated by commas (any of them), a phrase, a regular expression, a number, a range `a-b` with both ends included, `>a` or `<a`.
 - No number is negative, so a range never needs another form.
-- `sort:value` orders the results. `.asc` or `.desc` after it chooses the direction. The direction without it is in `../Documentation/User/Search.md`: `dynamics` is highest first, decided by the user. What lacks the value comes last in both directions.
+- `sort:value` orders the results. `.asc` or `.desc` after it chooses the direction. The direction without it is in `../Documentation/User/Search.md`: `dynamics` is highest first, decided by the user. What lacks the value comes last in both directions. An artist or a genre has the place of the first of its albums. An album has the median of its tracks, except where the table below says otherwise.
 - `kind:` limits the results to artists, albums, tracks or genres.
+- What is not finished, such as `genre:` or `bpm:>`, is left out while the user types. A value that cannot be understood, such as `bpm:fast`, is reported.
+- Loose signs, as in "this & that", are not words, unless the search has nothing else.
 - An operator that Kvil does not know is ordinary text. Operators have English names in every language.
 
 ## Operators
@@ -35,20 +37,26 @@ Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The doc
 - `il` is Integrated Loudness without its minus, so a higher number is quieter.
 - `attenuation` is the difference between the album and the user's target (NORM-012), never below 0. It follows the target, but not the mode of normalization or the protection against overs.
 - `bass`, `brightness`, `hardness` and `busyness` go from 0 to 100: the share of the library with a lower value.
-- `played` and `added` are ages: `30d`, `6w`, `3m`, `1y`, or `never` for `played`.
-- `bpm` is 0 without a clear beat, so `bpm:0` finds that music, and `bpm:<73` leaves it out. What counts as clear is chosen when operators are built.
-- What lacks a value never matches it, and a minus does not leave it out. The results say when matches were left out for this reason.
+- `hardness` ranks the sum of three ranks, for `attack`, `punch` and `flux`.
+- `year` is the original year if it is known (META-017), otherwise that of the release.
+- `played` and `added` are ages: `30d`, `6w`, `3m`, `1y`, or `never` for `played`. An age without `>` or `<` means within that time.
+- On an album with several genres, a track is matched by its own.
+- `bpm` is 0 without a clear beat, so `bpm:0` finds that music, and `bpm:<73` leaves it out. A beat is clear when `Sound.beat` is at least 0.15. Below that are 53 % of the classical tracks in the test library, and 10 % of pop and rock.
+- What lacks a value never matches it, and a minus does not leave it out. A minus leaves out exactly the albums that the operator finds without it. The results say when matches were left out for this reason.
 - Tracks that match are listed under Tracks. Choosing one opens its album (SRCH-004).
 
 ## Presentation
-- Without `kind`: the page with the best match, tracks, albums and artists. With `sort`, each group is sorted by itself, and there is no best match.
-- With `kind`: one kind only, sorted or not. The user can switch between a list and a view with album art. The list has small album art, and MAY show the values that were searched for or sorted by.
+- Without `kind`: the page with the best match, tracks, albums and artists. With `sort`, each group is sorted by itself, and there is no best match. There is none for a search without words either, because nothing makes one result better than another.
+- With `kind`: one kind only, sorted or not, and at most 1,000. The user can switch between a list and a view with album art. It starts with album art, and the last choice is remembered. The list has small album art. Both show the values that were searched for or sorted by.
 
 ## The dynamics score
 `true peak − mean loudness of the loudest fifth of the track`, from the true peak and the counts of 0.4-second blocks in `measurements`. No file is read again.
 
 - Compared with a calculation of the usual DR value for 40 tracks (2026-12-28), after a constant of −0.44: 27 within 1, 39 within 2, on average 0.8 apart, at most 2.3. Correlation 0.93. LRA has 0.43, so it says something else.
 - It uses true peak and K-weighted loudness, where DR uses sample peak and plain RMS over 3 seconds. The interface MUST NOT call it DR.
+
+## Speed
+Measurements are read when a search first needs them, and again when something has been measured (`Library.searchMeasurements`). With 12,000 tracks that takes 0.4 seconds, and later searches 0.03 (2026-12-28, M1).
 
 ## Later
 Saved searches may define moods for the recommendations in Home. That is decided with the user when Home is designed. The search engine SHOULD therefore be able to give the set of matching albums without a view.

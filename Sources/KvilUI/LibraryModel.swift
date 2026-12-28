@@ -38,14 +38,14 @@ public final class LibraryModel {
         }
     }
     /// SRCH-003. Off by default.
-    var usesRegexSearch: Bool { didSet { defaults.set(usesRegexSearch, forKey: Key.usesRegex) } }
+    /// What Kvil turns albums down to, for `attenuation` in a search.
+    @ObservationIgnored var loudnessTarget: () -> Double = { Normalization().target }
     /// Grows when an album's cover changes, so that views load it again.
     private(set) var coverRevision: [Int64: Int] = [:]
 
     private enum Key {
         static let hidesLossy = "hidesLossy"
         static let hidesSingles = "hidesSingles"
-        static let usesRegex = "usesRegexSearch"
         static let pausesMeasuring = "pausesMeasuring"
     }
     private let defaults: UserDefaults
@@ -69,7 +69,6 @@ public final class LibraryModel {
         filter = LibraryFilter(
             hidesLossy: defaults.bool(forKey: Key.hidesLossy),
             hidesSingles: defaults.bool(forKey: Key.hidesSingles))
-        usesRegexSearch = defaults.bool(forKey: Key.usesRegex)
         images.totalCostLimit = 200_000_000
     }
 
@@ -268,7 +267,7 @@ public final class LibraryModel {
     // MARK: - Search
 
     func search(_ text: String) async throws -> SearchResults {
-        try await library?.search(text, usesRegex: usesRegexSearch, filter) ?? SearchResults()
+        try await library?.search(text, filter, target: loudnessTarget()) ?? SearchResults()
     }
 
     func rememberChoice(_ hit: SearchHit, for text: String) {

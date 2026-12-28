@@ -16,7 +16,7 @@ struct ToolbarSearch: ViewModifier {
         content
             .searchable(
                 text: $browser.searchText, isPresented: $browser.isSearching, placement: .toolbar,
-                prompt: session.model.usesRegexSearch ? "Regular expression" : "Search")
+                prompt: "Search")
             .searchSuggestions {
                 if browser.isSearching, !browser.searchText.isEmpty, !found.isEmpty {
                     ForEach(found) { hit in
@@ -57,6 +57,7 @@ private struct SuggestionRow: View {
                     lines(
                         PlaybackText.title(track),
                         [String(localized: "Track"), track.artist].compactMap { $0 }.joined(separator: " · "))
+                case .genre(let name): lines(name, String(localized: "Genre"))
                 }
             }
         }
@@ -88,6 +89,12 @@ struct HitCover: View {
             } else {
                 symbol("music.note")
             }
+        case .genre:
+            if let album = session.model.albums(of: hit).first {
+                CoverView(album, .grid, model: session.model)
+            } else {
+                symbol("guitars")
+            }
         }
     }
 
@@ -105,6 +112,7 @@ extension LibraryModel {
         case .artist(nil, let name): albums.filter { $0.artistID == nil && $0.artist == name }
         case .album(let album): [album]
         case .track(let track): albums.filter { $0.id == track.albumID }
+        case .genre(let name): albums.filter { $0.has(genre: name) }
         }
     }
 }
