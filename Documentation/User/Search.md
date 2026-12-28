@@ -137,7 +137,7 @@ To change or delete a saved search, right-click it. **Edit…** is also beside t
 | `saved:"late night","steady rock"` | What fits either of them |
 | `-saved:"late night"` | Everything but what fits "Late night" |
 
-- You can use `saved:` in saved searches too. They follow when you change or rename the one they include. If you delete it, they stop working, and Kvil tells you which before you delete.
+- You can use `saved:` in saved searches too. They follow when you change or rename the one they include. If you delete it, they stop working, and Kvil tells you which before you delete. They work again if you save a search with the same name.
 - A `sort:` or `kind:` in the saved search is used too, unless you write your own or include several.
 
 Some to start with:

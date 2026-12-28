@@ -247,10 +247,11 @@
 "The sound of %@ of %@ analysed. Paused." = "Lyden til %@ av %@ er analysert. Sett på pause.";
 "There is already a saved search with this name." = "Det finst allereie eit lagra søk med dette namnet.";
 "There is no saved search with this name." = "Det finst ikkje noko lagra søk med dette namnet.";
-"These saved searches include it, and will stop working: %@. This cannot be undone." = "Desse lagra søka inneheld det, og sluttar å verke: %@. Dette kan ikkje angrast.";
+"These saved searches include it, and will stop working:" = "Desse lagra søka inneheld det, og sluttar å verke:";
 "This Mac lost its network connection." = "Denne Macen mista nettverkssambandet.";
 "This album is hidden or no longer in the library" = "Dette albumet er skjult eller ikkje lenger i biblioteket";
 "This artist is hidden or no longer in the library" = "Denne artisten er skjult eller ikkje lenger i biblioteket";
+"This cannot be undone." = "Dette kan ikkje angrast.";
 "This includes the folders below your selection:" = "Dette omfattar mappene under dei du har valt:";
 "Title" = "Tittel";
 "Top Result" = "Beste treff";

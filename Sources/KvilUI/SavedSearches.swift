@@ -71,7 +71,7 @@ extension View {
     func savedSearchDialogs(_ session: AppSession) -> some View { modifier(SavedSearchDialogs(session: session)) }
 }
 
-private struct SavedSearchDialogs: ViewModifier {
+struct SavedSearchDialogs: ViewModifier {
     let session: AppSession
 
     func body(content: Content) -> some View {
@@ -87,12 +87,17 @@ private struct SavedSearchDialogs: ViewModifier {
                 Button("Delete", role: .destructive) { session.model.deleteSavedSearch(search) }
                 Button("Cancel", role: .cancel) {}
             } message: { search in
-                let users = session.model.savedSearches.filter { $0.uses(search) }.map(\.name)
-                if users.isEmpty {
-                    Text("Your music is not affected. This cannot be undone.")
-                } else {
-                    Text("These saved searches include it, and will stop working: \(users.formatted(.list(type: .and))). This cannot be undone.")
-                }
+                Text(Self.warning(search, among: session.model.savedSearches))
             }
+    }
+
+    /// Searches that include the deleted one have a line each, in a paragraph of their own.
+    static func warning(_ search: SavedSearch, among all: [SavedSearch]) -> String {
+        let users = all.filter { $0.uses(search) }.map { "• " + $0.name }
+        guard !users.isEmpty else { return String(localized: "Your music is not affected. This cannot be undone.") }
+        return [
+            String(localized: "These saved searches include it, and will stop working:"),
+            users.joined(separator: "\n"), String(localized: "This cannot be undone."),
+        ].joined(separator: "\n\n")
     }
 }
