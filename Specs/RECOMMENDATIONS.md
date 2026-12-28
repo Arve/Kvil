@@ -51,16 +51,48 @@ Each track is divided into short, overlapping windows. The median and the spread
 ## Home
 The recommendations in Home are important to the user (2026-12-27).
 
-- **Suitable for the hour:** `fit = (1 − h) · default mood for the hour + h · habit`. Albums that do not fit are left out, however much the user likes them.
-- **Order among those:** by liking and freshness.
-- **Liking** comes from the rating, favorites and listening. Without a rating it is estimated, `(Σ similarity · rating + k · the user's average) / (Σ similarity + k)`, and counts only a little. Similar sound does not mean equally good, and people mostly rate what they like.
-- Playing an album through from Home counts for it. "Suggest less often" counts clearly against it (REC-011). An album shown often and never chosen rests (REC-012).
-- Habit is similarity to each album played around that hour, where recent listening counts more. The albums are not averaged, because the average of jazz and metal is something the user never plays.
+- **No assumptions about the hour** (REC-006, D-088). Without history, Home shows a varied mix from what the user likes, has not heard for a while and has never played.
+- **The simple method** puts together how well an album suits the hour, liking and freshness. It works from the first play.
+- **Suitable for the hour:** `fit = (1 − h) · neutral + h · habit`, where neutral is the same for all albums.
+- Habit is similarity to each album played around that hour, where recent listening counts more. The albums are not averaged, because the average of jazz and metal is something the user never plays. The hours around now count gradually, across midnight too. There are no fixed periods.
 - `h = n / (n + 20)`, where n is the number of album listens around that hour.
-- Freshness rises with the time since the album was last played. Some places are kept for albums the user knows (REC-007), and some for albums that are unrated or never played (REC-010), and albums that are nearly alike are spread out.
+- **Liking** comes from the rating, favorites and listening. Without a rating it is estimated, `(Σ similarity · rating + k · the user's average) / (Σ similarity + k)`, and counts only a little. Similar sound does not mean equally good, and people mostly rate what they like.
+- Freshness rises with the time since the album was last played. Some places are kept for albums the user knows (REC-007), and some for albums that are unrated or never played (REC-010), and albums that are nearly alike are spread out. These places are outside the scores, so that Home does not only repeat the user's habits.
 
-## The test of Home
-Before Home is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
+### Signals
+| Signal | Meaning |
+|---|---|
+| A rating or a favorite | How much the user likes the album. |
+| An album played through | Counts for the album, and for music like it around that hour. |
+| An album stopped during the first or second song, and never opened again | Counts against the album (REC-015). |
+| An album stopped early, but opened again later | Does not count against it. |
+| "Suggest less often" | Counts clearly against the album (REC-011). |
+| Shown often in Home and never chosen | The album rests for a while. This is not dislike (REC-012), and the network does not learn it as dislike either. |
+
+"Never" can only be known with time. An early stop therefore counts little at first, and more as the user keeps listening to other music without returning to the album. How fast is not decided.
+
+**Must be recorded first:** the play history has only songs that were played to the end. An album stopped during the first song leaves no trace, and one stopped during the second looks like one song played. Home also needs to know which albums it has shown and which were chosen. All of it stays on the Mac.
+
+### The network
+A small neural network can find patterns that nobody has written down, such as weekends that differ from weekdays (REC-016). It has one hidden layer and about 500 numbers, and is written in Swift.
+
+`score = (1 − w) · simple method + w · network`
+
+- **It sees** the measurements of the sound, the hour, weekday or weekend, liking, and the time since the album was last played.
+- **`w` starts at 0.** Each time the network is trained, different values of `w` are tried on recent listening that it was not trained on. The value that predicts that listening best is the target, scaled by `n / (n + k)`, where n is the number of plays it was tried on.
+- **`w` moves in small steps,** goes down when the network guesses worse, and never reaches 1.
+- **To find faults:** the same history gives the same network, and both scores and `w` can be read.
+
+## The tests of Home
+A test where the user judged albums for four times of day was prepared and cancelled (2026-12-28). It would have made one person's habits and culture the default for everyone.
+
+Automatic tests use made-up listeners instead:
+- Two listeners with opposite habits get opposite suggestions at the same hour.
+- Without history, the hour changes nothing.
+- `w` rises for a listener with clear habits that the simple method misses, stays near 0 for one without habits, and falls and recovers for one who changes habits.
+- An album stopped early and never opened again falls, and rises again when it is opened.
+
+These tests decide `k`, the steps and the highest `w`. Made-up listeners are simpler than real ones, so the method is also tried on the user's own history when there is enough of it: does it predict what was played?
 
 ## The test of similarity
 1. About 40 varied albums are measured outside the app.
