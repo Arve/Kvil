@@ -57,10 +57,10 @@ struct SearchOperatorTests {
         8: .init(bpm: 80, dynamics: 7, range: 3, il: 9, bass: 85),
     ]
 
-    private func search(_ text: String) async throws -> SearchResults {
+    private func search(_ text: String, saved: [SavedSearch] = []) async throws -> SearchResults {
         try await Search.run(
             text, in: await SearchIndex.build(albums, tracks), choices: [], measurements: measurements, target: -16,
-            now: now)
+            now: now, saved: saved)
     }
     private func found(_ text: String, _ kind: SearchKind = .album) async throws -> [Int] {
         try await search(text)[kind].map { Int($0.key.split(separator: ":")[1])! }
@@ -133,6 +133,57 @@ struct SearchOperatorTests {
         await #expect(throws: SearchError(message: "This is not a valid regular expression.")) {
             try await search("/(/")
         }
+    }
+
+    private static let saved: [SavedSearch] = [
+        ("Rock", "genre:rock sort:year.asc"), ("Old Jazz", "genre:jazz kind:album"), ("Bass", "bass:>50"),
+        ("Named", "blue -kind"), ("Mixed", "saved:rock,\"old jazz\""), ("Not loud", "-title:six"),
+        ("Fast", "bpm:>113"), ("Loose", "album:loud"),
+    ].enumerated().map { SavedSearch(id: Int64($0), name: $1.0, text: $1.1) }
+
+    @Test(
+        "SRCH-020: a saved search in a search, as in brackets",
+        arguments: [
+            ("saved:rock", [2, 4]), ("saved:ROCK rating:none", [2]), ("saved:\"old jazz\"", [1]), ("saved:named", [2]),
+            ("saved:rock,\"old jazz\"", [1, 2, 4]), ("saved:mixed rating:5", [1]), ("-saved:rock", [1, 3]),
+            ("blue -saved:named", [1, 3]), ("-saved:rock,\"old jazz\"", [3]), ("saved:rock saved:bass", [2, 4]),
+            ("saved:rock saved:\"old jazz\"", []), ("saved:named,loose", [2, 4]),
+            // One saved search joins the rest, so the same tracks must match all of it.
+            ("saved:fast bass:>55", [2, 4]), ("saved:fast bass:<55", []), ("saved:\"not loud\" genre:rock", [2, 4]),
+            // Not finished yet.
+            ("blue saved:", [1, 2, 3]), ("blue saved:old", [1, 2, 3]), ("blue saved:\"old ja", [1, 2, 3]),
+        ])
+    func saved(_ text: String, _ expected: [Int]) async throws {
+        let found = try await search(text, saved: Self.saved).albums
+        #expect(found.map { Int($0.key.split(separator: ":")[1])! }.sorted() == expected)
+    }
+
+    @Test("SRCH-020: tracks are judged by themselves, and lacking information is told")
+    func savedTracks() async throws {
+        #expect(try await search("saved:fast,loose", saved: Self.saved).tracks.count == 4)
+        #expect(try await search("-saved:fast", saved: Self.saved).tracks.count == 5)
+        let results = try await search("blue saved:bass,rock", saved: Self.saved)
+        #expect(results.albums.count == 1 && results.unknownAlbums == 1 && results.unknownFields == [.genre, .bass])
+    }
+
+    @Test("SRCH-020: the order and kind of a single saved search are used, unless the search has its own")
+    func savedOrder() async throws {
+        func albums(_ text: String) async throws -> [String] {
+            try await search(text, saved: Self.saved).albums.map(\.key)
+        }
+        #expect(try await albums("saved:rock") == ["album:2", "album:4"])
+        #expect(try await albums("saved:rock sort:year") == ["album:4", "album:2"])
+        #expect(try await search("saved:rock -saved:named", saved: Self.saved).isSorted)
+        #expect(try await search("saved:rock saved:bass", saved: Self.saved).isSorted == false)
+        #expect(try await search("saved:\"old jazz\"", saved: Self.saved).kind == .album)
+        #expect(try await search("saved:\"old jazz\" kind:track", saved: Self.saved).kind == .track)
+    }
+
+    @Test("SRCH-020: an unknown name, and a search that includes itself, are explained")
+    func savedErrors() async {
+        await #expect(throws: SearchQuery.unknownName) { try await search("saved:folk", saved: Self.saved) }
+        let circle = [SavedSearch(id: 1, name: "A", text: "saved:b"), SavedSearch(id: 2, name: "B", text: "-saved:a")]
+        await #expect(throws: SearchQuery.usesItself) { try await search("saved:a", saved: circle) }
     }
 
     @Test("SRCH-013: tracks match by themselves, and artists by their albums")

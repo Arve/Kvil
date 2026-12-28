@@ -2,21 +2,44 @@ import Foundation
 
 /// One search in the index.
 final class SearchRun {
+    /// What a search asks of an album or a track, made ready.
+    private struct Filter {
+        let plain: PlainMatcher?
+        /// Phrases, regular expressions and what is excluded. Most searches have none.
+        let otherWords: [SearchQuery.Words]
+        let terms: [SearchQuery.Term]
+        let albumTerms: [SearchQuery.Term]
+        let trackTerms: [SearchQuery.Term]
+        /// Each leaves out the albums that it would find without its minus.
+        let excludedTrackTerms: [SearchQuery.Term]
+        /// Saved searches: any of these.
+        let groups: [(isExcluded: Bool, filters: [Filter])]
+
+        init(_ query: SearchQuery) {
+            let plainText = query.plainText
+            plain = plainText.isEmpty ? nil : PlainMatcher(plainText)
+            otherWords = query.words.filter { $0.isPhrase || $0.isExcluded || $0.isRegex }
+            terms = query.terms
+            albumTerms = terms.filter { !$0.field.isOfTracks }
+            trackTerms = terms.filter { $0.field.isOfTracks && !$0.isExcluded }
+            excludedTrackTerms = terms.filter { $0.field.isOfTracks && $0.isExcluded }.map {
+                var term = $0
+                term.isExcluded = false
+                return term
+            }
+            groups = query.groups.map { ($0.isExcluded, $0.queries.map(Filter.init)) }
+        }
+    }
+
     private let query: SearchQuery
+    private let filter: Filter
     private let index: SearchIndex
     private let measurements: [Int64: TrackMeasurements]
     private let target: Double
     private let now: Date
 
-    private let plain: PlainMatcher?
-    /// Phrases, regular expressions and what is excluded. Most searches have none.
-    private let otherWords: [SearchQuery.Words]
     /// What was picked for this search, or for a shorter or longer form of it.
     private var remembered: [String: Int] = [:]
-    private let albumTerms: [SearchQuery.Term]
-    private let trackTerms: [SearchQuery.Term]
-    /// Each leaves out the albums that it would find without its minus.
-    private let excludedTrackTerms: [SearchQuery.Term]
 
     private var albums: [Int64: LibraryAlbum] = [:]
     private var tracks: [Int64: [SearchIndex.Entry]] = [:]
@@ -31,20 +54,11 @@ final class SearchRun {
     ) {
         (self.query, self.index, self.measurements) = (query, index, measurements)
         (self.target, self.now) = (target, now)
-        let plainText = query.plainText
-        plain = plainText.isEmpty ? nil : PlainMatcher(plainText)
-        otherWords = query.words.filter { $0.isPhrase || $0.isExcluded || $0.isRegex }
-        albumTerms = query.terms.filter { !$0.field.isOfTracks }
-        trackTerms = query.terms.filter { $0.field.isOfTracks && !$0.isExcluded }
-        excludedTrackTerms = query.terms.filter { $0.field.isOfTracks && $0.isExcluded }.map {
-            var term = $0
-            term.isExcluded = false
-            return term
-        }
+        filter = Filter(query)
         for choice in choices where choice.query.hasPrefix(text) || text.hasPrefix(choice.query) {
             remembered[choice.item, default: 0] += choice.count * (choice.query == text ? 1_000 : 1)
         }
-        guard !query.terms.isEmpty || query.sort != nil || query.kind != nil else { return }
+        guard query.hasConditions || query.sort != nil || query.kind != nil else { return }
         for entry in index.artists {
             if case .artist(let id?, _) = entry.hit { spellings[id] = [entry.name] + entry.others }
         }
@@ -61,11 +75,12 @@ final class SearchRun {
         // Albums that fit all operators, whatever they are called.
         var fitting: Set<Int64>?
         var unknown: [Int64: Set<SearchField>] = [:]
-        if !query.terms.isEmpty {
+        if query.hasConditions {
             var found: Set<Int64> = []
-            for album in albums.values {
+            for entry in index.albums {
+                guard case .album(let album) = entry.hit else { continue }
                 try Task.checkCancellation()
-                switch check(album) {
+                switch check(album, entry, filter) {
                 case (.yes, _): found.insert(album.id)
                 case (.unknown, let fields): unknown[album.id] = fields
                 case (.no, _): break
@@ -91,21 +106,21 @@ final class SearchRun {
 
         if wants(.artist) {
             let artists = fitting.map { ids in Set(albums.values.filter { ids.contains($0.id) }.map(ArtistKey.init)) }
-            add(.artist, try matches(index.artists) { hit in
-                guard let artists, case .artist(let id, let name) = hit else { return true }
+            add(.artist, try matches(index.artists) { entry in
+                guard let artists, case .artist(let id, let name) = entry.hit else { return true }
                 return artists.contains(id.map { .id($0) } ?? .name(Search.fold(name)))
             })
         }
         if wants(.album) {
-            add(.album, try matches(index.albums) { hit in
-                guard let fitting, case .album(let album) = hit else { return true }
+            add(.album, try matches(index.albums) { entry in
+                guard let fitting, case .album(let album) = entry.hit else { return true }
                 return fitting.contains(album.id)
             })
         }
         if wants(.track) {
-            add(.track, try matches(index.tracks) { hit in
-                guard !query.terms.isEmpty, case .track(let track) = hit else { return true }
-                return check(track) == .yes
+            add(.track, try matches(index.tracks) { entry in
+                guard query.hasConditions, case .track(let track) = entry.hit else { return true }
+                return check(track, entry, filter) == .yes
             })
         }
         if wants(.genre) {
@@ -121,8 +136,8 @@ final class SearchRun {
             results.top = best.min()?.hit
         }
         if !unknown.isEmpty {
-            let named = try matches(index.albums) { hit in
-                if case .album(let album) = hit { unknown[album.id] != nil } else { false }
+            let named = try matches(index.albums) { entry in
+                if case .album(let album) = entry.hit { unknown[album.id] != nil } else { false }
             }
             results.unknownAlbums = named.count
             let fields = named.reduce(into: Set<SearchField>()) { fields, found in
@@ -141,12 +156,13 @@ final class SearchRun {
     // MARK: - Names
 
     private func matches(
-        _ entries: [SearchIndex.Entry], where fits: (SearchHit) -> Bool
+        _ entries: [SearchIndex.Entry], where fits: (SearchIndex.Entry) -> Bool
     ) throws -> [Scored] {
         var found: [Scored] = []
+        let filter = filter
         for entry in entries {
             try Task.checkCancellation()
-            guard let score = score(entry), fits(entry.hit) else { continue }
+            guard let score = score(entry, filter), fits(entry) else { continue }
             found.append(
                 Scored(
                     hit: entry.hit, memory: remembered.isEmpty ? 0 : remembered[entry.hit.key] ?? 0,
@@ -156,14 +172,14 @@ final class SearchRun {
     }
 
     /// Nil unless every word is found in the name or the other fields.
-    private func score(_ entry: SearchIndex.Entry) -> Int? {
+    private func score(_ entry: SearchIndex.Entry, _ filter: Filter) -> Int? {
         var lowest = 100
-        if let plain {
+        if let plain = filter.plain {
             guard let score = plain.score(entry) else { return nil }
             lowest = score
         }
-        if otherWords.isEmpty { return lowest }
-        for word in otherWords {
+        if filter.otherWords.isEmpty { return lowest }
+        for word in filter.otherWords {
             let place: Int? =
                 switch word.value {
                 case .text(let text):
@@ -198,9 +214,33 @@ final class SearchRun {
 
     private enum Fit { case yes, no, unknown }
 
-    private func check(_ album: LibraryAlbum) -> (Fit, Set<SearchField>) {
+    /// A saved search among the conditions also asks for its words.
+    private func check(
+        _ groups: [(isExcluded: Bool, filters: [Filter])], _ unknown: inout Set<SearchField>, _ entry: SearchIndex.Entry,
+        _ check: (Filter) -> (Fit, Set<SearchField>)
+    ) -> Bool {
+        for group in groups {
+            var (isFound, lacks): (Bool, Set<SearchField>) = (false, [])
+            for filter in group.filters where !isFound && score(entry, filter) != nil {
+                let (fit, fields) = check(filter)
+                if fit == .yes { isFound = true }
+                if fit == .unknown { lacks.formUnion(fields) }
+            }
+            if group.isExcluded {
+                if isFound { return false }
+            } else if !isFound {
+                if lacks.isEmpty { return false }
+                unknown.formUnion(lacks)
+            }
+        }
+        return true
+    }
+
+    private func check(
+        _ album: LibraryAlbum, _ entry: SearchIndex.Entry, _ filter: Filter
+    ) -> (Fit, Set<SearchField>) {
         var unknown: Set<SearchField> = []
-        for term in albumTerms {
+        for term in filter.albumTerms {
             switch check(term, texts: texts(term.field, of: album), number: number(term.field, of: album)) {
             case .no: return (.no, [])
             case .unknown: unknown.insert(term.field)
@@ -208,16 +248,16 @@ final class SearchRun {
             }
         }
         let tracks = tracks[album.id] ?? []
-        for term in excludedTrackTerms where !tracks.isEmpty {
+        for term in filter.excludedTrackTerms where !tracks.isEmpty {
             let count = tracks.count { if case .track(let track) = $0.hit { check(track, [term]).0 == .yes } else { false } }
             if count * 2 >= tracks.count { return (.no, []) }
         }
-        if !trackTerms.isEmpty {
+        if !filter.trackTerms.isEmpty {
             var (fitting, possible) = (0, 0)
             var fields: Set<SearchField> = []
             for entry in tracks {
                 guard case .track(let track) = entry.hit else { continue }
-                let (fit, lacks) = check(track, trackTerms)
+                let (fit, lacks) = check(track, filter.trackTerms)
                 if fit == .yes { fitting += 1 }
                 if fit == .unknown {
                     possible += 1
@@ -227,10 +267,20 @@ final class SearchRun {
             if tracks.isEmpty || (fitting + possible) * 2 < tracks.count { return (.no, []) }
             if fitting * 2 < tracks.count { unknown.formUnion(fields) }
         }
+        guard check(filter.groups, &unknown, entry, { check(album, entry, $0) }) else { return (.no, []) }
         return (unknown.isEmpty ? .yes : .unknown, unknown)
     }
 
-    private func check(_ track: LibraryTrack) -> Fit { check(track, query.terms).0 }
+    private func check(_ track: LibraryTrack, _ entry: SearchIndex.Entry, _ filter: Filter) -> Fit {
+        let fit = check(track, filter.terms).0
+        guard fit != .no, !filter.groups.isEmpty else { return fit }
+        var unknown: Set<SearchField> = []
+        guard check(filter.groups, &unknown, entry, { filter in
+            let fit = check(track, entry, filter)
+            return (fit, fit == .unknown ? Set(filter.terms.map(\.field)) : [])
+        }) else { return .no }
+        return unknown.isEmpty ? fit : .unknown
+    }
 
     private func check(_ track: LibraryTrack, _ terms: [SearchQuery.Term]) -> (Fit, Set<SearchField>) {
         var unknown: Set<SearchField> = []

@@ -1,12 +1,10 @@
 # Searching in Kvil
 
-> **Not finished yet.** Saved searches are being built. Everything else works.
-
 Search finds artists, albums and tracks in your own library. Nothing you search for leaves your Mac.
 
 ## Two ways to search
 - **The field at the top of the window** is the quick way. Start typing on any page, and a short list shows the best matches. Choose one to open it, or press Return to see all results.
-- **Search in the sidebar** opens the Search page. It has its own field, which shows the results while you type, and your recent searches. Your saved searches will be here too.
+- **Search in the sidebar** opens the Search page. It has its own field, which shows the results while you type, your saved searches and your recent searches.
 
 The back button takes you from an album to the results, and then to the top of Search. A click on Search in the sidebar always gives you a fresh Search page.
 
@@ -126,7 +124,21 @@ Kvil never guesses. An album without a genre is not found with `genre:rock`, eve
 - **Tempo is not mood.** Slow music can be intense. For calm music, try `hardness:<30 busyness:<30`.
 
 ## Saved searches
-Give a search a name to keep it. Saved searches are at the top of Search and in the sidebar. You can change or delete them. The results follow your library: new albums that match appear by themselves.
+Click **Save…** beside the field on the Search page, and give the search a name. Saved searches are at the top of Search and in the sidebar. The results follow your library: new albums that match appear by themselves.
+
+To change or delete a saved search, right-click it. **Edit…** is also beside the field when a saved search is open. If you change the text in the field instead, the saved search stays as it was.
+
+### Use a saved search in another
+`saved:` includes a saved search. It counts as if you had written it out.
+
+| Search | Finds |
+|---|---|
+| `saved:"late night" genre:jazz` | Jazz that also fits your search "Late night" |
+| `saved:"late night","steady rock"` | What fits either of them |
+| `-saved:"late night"` | Everything but what fits "Late night" |
+
+- You can use `saved:` in saved searches too. They follow when you change or rename the one they include. If you delete it, they stop working, and Kvil tells you which before you delete.
+- A `sort:` or `kind:` in the saved search is used too, unless you write your own or include several.
 
 Some to start with:
 

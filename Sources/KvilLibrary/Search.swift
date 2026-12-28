@@ -137,16 +137,17 @@ enum Search {
     @concurrent
     static func run(
         _ text: String, usesRegex: Bool = false, in index: SearchIndex, choices: [SearchChoice],
-        measurements: [Int64: TrackMeasurements] = [:], target: Double = -16, now: Date = .now
+        measurements: [Int64: TrackMeasurements] = [:], target: Double = -16, now: Date = .now,
+        saved: [SavedSearch] = []
     ) async throws -> SearchResults {
         guard !text.allSatisfy(\.isWhitespace) else { return SearchResults() }
         var query = SearchQuery()
         if usesRegex {
             query.words = [.init(value: try SearchQuery.regex(text))]
         } else {
-            query = try SearchQuery(text)
+            query = try SearchQuery(text, saved: saved)
         }
-        guard !query.words.isEmpty || !query.terms.isEmpty || query.kind != nil || query.sort != nil else {
+        guard !query.words.isEmpty || query.hasConditions || query.kind != nil || query.sort != nil else {
             return SearchResults()
         }
         return try SearchRun(

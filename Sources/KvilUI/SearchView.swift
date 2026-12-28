@@ -10,9 +10,15 @@ struct SearchView: View {
     var body: some View {
         let browser = session.browser
         VStack(spacing: 0) {
-            field.padding(.horizontal, 28).padding(.vertical, 20)
+            HStack(spacing: 12) {
+                // As wide as the button, so that the field stays in the middle.
+                saveButton.hidden()
+                field
+                saveButton.opacity(browser.searchText.isEmpty ? 0 : 1).disabled(browser.searchText.isEmpty)
+            }
+            .padding(.horizontal, 28).padding(.vertical, 20)
             if browser.searchText.isEmpty {
-                RecentSearches(session: session)
+                SearchTiles(session: session)
             } else {
                 SearchResultsView(session: session)
             }
@@ -27,14 +33,23 @@ struct SearchView: View {
         }
     }
 
+    /// SRCH-014
+    private var saveButton: some View {
+        let saved = session.savedSearch(session.browser.searchText)
+        return Button(saved == nil ? "Save…" : "Edit…") {
+            session.searchEditor = saved.map(SearchEditor.init) ?? SearchEditor(text: session.browser.searchText)
+        }
+        .fixedSize()
+    }
+
     /// SRCH-006
     private var field: some View {
         @Bindable var browser = session.browser
         return HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField("Artists, albums and tracks", text: $browser.searchText)
-            .textFieldStyle(.plain).focused($isFocused)
-            .onSubmit { session.search(browser.searchText) }
+                .textFieldStyle(.plain).focused($isFocused)
+                .onSubmit { session.search(browser.searchText) }
             if !browser.searchText.isEmpty {
                 Button("Clear", systemImage: "xmark.circle.fill") { browser.showSectionPage() }
                     .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).help("Clear")
@@ -48,8 +63,8 @@ struct SearchView: View {
     }
 }
 
-/// SRCH-007
-private struct RecentSearches: View {
+/// The top of Search: saved searches (SRCH-014), then recent ones (SRCH-007).
+private struct SearchTiles: View {
     let session: AppSession
     @ViewState private var albums: [String: [LibraryAlbum]] = [:]
 
@@ -59,32 +74,63 @@ private struct RecentSearches: View {
     }
 
     var body: some View {
-        let history = session.searchHistory
-        if history.searches.isEmpty {
+        let (saved, history) = (session.model.savedSearches, session.searchHistory)
+        let searches = saved.map(\.text) + history.searches
+        if searches.isEmpty {
             Spacer()
         } else {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Recent Searches").font(.title2.bold())
-                        Spacer()
-                        Button("Clear") { history.clear() }.buttonStyle(.link)
+                VStack(alignment: .leading, spacing: 28) {
+                    if !saved.isEmpty {
+                        row("Saved Searches") {
+                            EmptyView()
+                        } tiles: {
+                            ForEach(saved) { search in
+                                SearchTile(title: search.name, albums: albums[search.text] ?? [], session: session) {
+                                    session.open(search)
+                                }
+                                .contextMenu { SavedSearchCommands(search: search, session: session) }
+                            }
+                        }
                     }
-                    .padding(.horizontal, 28)
-                    AlbumShelf(margin: 28, height: RecentSearchTile.height) {
-                        ForEach(history.searches, id: \.self) { search in
-                            RecentSearchTile(search: search, albums: albums[search] ?? [], session: session)
+                    if !history.searches.isEmpty {
+                        row("Recent Searches") {
+                            Button("Clear") { history.clear() }.buttonStyle(.link)
+                        } tiles: {
+                            ForEach(history.searches, id: \.self) { search in
+                                SearchTile(title: search, albums: albums[search] ?? [], session: session) {
+                                    session.search(search)
+                                }
+                                .contextMenu {
+                                    Button("Remove from Recent Searches") { history.remove(search) }
+                                }
+                            }
                         }
                     }
                 }
                 .padding(.bottom, 20)
             }
-            .task(id: Content(searches: history.searches, revision: session.model.revision)) {
-                for search in history.searches {
-                    guard let results = try? await session.model.search(search), !Task.isCancelled else { continue }
-                    albums[search] = results.covers(among: session.model.albums)
+            .task(id: Content(searches: searches, revision: session.model.revision)) {
+                for search in searches {
+                    let results = try? await session.model.search(search)
+                    guard !Task.isCancelled else { return }
+                    albums[search] = results?.covers(among: session.model.albums) ?? []
                 }
             }
+        }
+    }
+
+    private func row(
+        _ title: LocalizedStringKey, @ViewBuilder button: () -> some View, @ViewBuilder tiles: () -> some View
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.title2.bold())
+                Spacer()
+                button()
+            }
+            .padding(.horizontal, 28)
+            AlbumShelf(margin: 28, height: SearchTile.height, tiles: tiles)
         }
     }
 }
@@ -107,14 +153,15 @@ extension SearchResults {
 }
 
 /// As wide as an album, and half as high.
-private struct RecentSearchTile: View {
+private struct SearchTile: View {
     static let height = ShelfScroll.tile / 2
-    let search: String
+    let title: String
     let albums: [LibraryAlbum]
     let session: AppSession
+    let open: () -> Void
 
     var body: some View {
-        Button { session.search(search) } label: {
+        Button(action: open) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 0) {
                     ForEach(albums) { album in
@@ -130,16 +177,13 @@ private struct RecentSearchTile: View {
                 .frame(width: ShelfScroll.tile, height: Self.height)
                 .background(.quaternary)
                 .clipShape(.rect(cornerRadius: 8))
-                Text(search).lineLimit(1)
+                Text(title).lineLimit(1)
             }
             .frame(width: ShelfScroll.tile, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(search)
-        .contextMenu {
-            Button("Remove from Recent Searches") { session.searchHistory.remove(search) }
-        }
+        .accessibilityLabel(title)
     }
 }
 

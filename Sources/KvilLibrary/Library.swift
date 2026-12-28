@@ -255,7 +255,8 @@ public actor Library {
     public func search(
         _ text: String, _ filter: LibraryFilter = LibraryFilter(), target: Double = -16
     ) async throws -> SearchResults {
-        let query = try SearchQuery(text)
+        let saved = text.lowercased().contains("saved:") ? try await store.savedSearches() : []
+        let query = try SearchQuery(text, saved: saved)
         let index: SearchIndex
         if let searchIndex, searchIndex.filter == filter {
             index = searchIndex.index
@@ -267,8 +268,19 @@ public actor Library {
         }
         return try await Search.run(
             text, in: index, choices: try await store.searchChoices(),
-            measurements: query.needsMeasurements ? try await searchMeasurements() : [:], target: target)
+            measurements: query.needsMeasurements ? try await searchMeasurements() : [:], target: target,
+            saved: saved)
     }
+
+    public func savedSearches() async throws -> [SavedSearch] { try await store.savedSearches() }
+
+    /// SRCH-014. Throws `SearchError` if the name is taken or the search does not work. Without an ID,
+    /// it is a new one.
+    public func saveSearch(_ id: Int64?, name: String, text: String) async throws -> SavedSearch {
+        try await store.saveSearch(id, name: name, text: text)
+    }
+
+    public func deleteSavedSearch(_ id: Int64) async { await attempt { try await store.deleteSavedSearch(id) } }
 
     /// Read when a search first needs them, and again when something has been measured.
     private func searchMeasurements() async throws -> [Int64: TrackMeasurements] {
