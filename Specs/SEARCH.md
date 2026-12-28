@@ -1,8 +1,8 @@
 # Search subsystem specification
 
-Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The documentation for users is `../Documentation/User/Search.md`, and MUST be kept in step with this file.
+Refer to SRCH-001 to SRCH-020 of `../SPECIFICATION.md`, D-085, D-086 and D-087. The documentation for users is `../Documentation/User/Search.md`, and MUST be kept in step with this file.
 
-**Status:** the places, operators, sorting and kinds are built. Saved searches are not.
+**Status:** built, except `sort:suggested` (SRCH-021).
 
 ## Places
 - Search is a section, with three levels: the top (field, history, saved searches), the results, and what is opened from them.
@@ -49,6 +49,16 @@ Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The doc
 - Without `kind`: the page with the best match, tracks, albums and artists. With `sort`, each group is sorted by itself, and there is no best match. There is none for a search without words either, because nothing makes one result better than another.
 - With `kind`: one kind only, sorted or not, and at most 1,000. The user can switch between a list and a view with album art. It starts with album art, and the last choice is remembered. The list has small album art. Both show the values that were searched for or sorted by.
 
+## Saved searches
+- They are kept in the library database, in `saved_searches`, and sorted by name. Two names that differ only in case, accents or punctuation are the same name.
+- A search that does not work cannot be saved.
+- `saved:name` joins the search as if it were written there in brackets, so its words, operators and tracks count together with the rest. With a comma or a minus, each saved search is judged by itself, by the same rule of half the tracks.
+- Its `sort` and `kind` are used if it is the only one included, and the search has none of its own.
+- The names in other saved searches are changed when a saved search is renamed. One that includes itself, directly or through others, is refused.
+- A name that is not finished, such as `saved:lat`, is left out while the user types, if a saved search begins with it.
+- The sidebar highlights the saved search whose results are open, until another search is opened with Return.
+- macOS closes the pages of a `NavigationStack` when another row of the sidebar is highlighted, also when Kvil does that itself. `AppSession.openPages` opens them again.
+
 ## The dynamics score
 `true peak − mean loudness of the loudest fifth of the track`, from the true peak and the counts of 0.4-second blocks in `measurements`. No file is read again.
 
@@ -59,4 +69,5 @@ Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The doc
 Measurements are read when a search first needs them, and again when something has been measured (`Library.searchMeasurements`). With 12,000 tracks that takes 0.4 seconds, and later searches 0.03 (2026-12-28, M1).
 
 ## Later
-Saved searches may define moods for the recommendations in Home. That is decided with the user when Home is designed. The search engine SHOULD therefore be able to give the set of matching albums without a view.
+- `sort:suggested` (SRCH-021): an order that is the same all day and slowly changes. Each album gets a new random place once a week, a seventh of them each day at 04:00. Favorites, high ratings and what has not been heard for long come up more often, recently played albums and low ratings less often. Unrated albums are neutral, and nothing is left out. Albums by one artist are spread out. Playing counts from the next day. When a search is saved, a choice adds it, on by default if the search has only operators and no `sort`.
+- The recommendations in Home choose by themselves, and are kept apart from saved searches for now, though they MAY use the same engine with operators that are not shown, such as the time of day (D-087). Exempt artists (REC-014) are left out there, not in searches. The search engine SHOULD be able to give the set of matching albums without a view.

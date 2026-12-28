@@ -21,6 +21,7 @@ public struct RootView: View {
             }
             .sheet(item: Bindable(session).editor) { InfoEditorView(editor: $0, session: session) }
             .sheet(item: Bindable(session).languageTarget) { LanguagePicker(target: $0, session: session) }
+            .savedSearchDialogs(session)
             .task { await model.start() }
     }
 
@@ -54,32 +55,42 @@ private struct BrowserView: View {
     private var albums: [LibraryAlbum] { session.model.albums }
 
     var body: some View {
-        @Bindable var browser = session.browser
+        @Bindable var session = session
         NavigationSplitView {
-            List(selection: $browser.section) {
+            List(selection: $session.sidebarRow) {
                 item(.home)
                 item(.search)
                 Section("Library") { ForEach(BrowserSection.library) { item($0) } }
+                if !session.model.savedSearches.isEmpty {
+                    Section("Saved Searches") {
+                        ForEach(session.model.savedSearches) { search in
+                            Label(search.name, systemImage: "bookmark")
+                                .contextMenu { SavedSearchCommands(search: search, session: session) }
+                                .tag(SidebarRow.saved(search.id))
+                        }
+                    }
+                }
                 Section("Files") { ForEach(BrowserSection.files) { item($0) } }
             }
-            .onChosenRowClick { browser.showSectionPage() }
+            .onChosenRowClick { session.showChosenRow() }
             .albumArtStatus(session.artFinder, session.queueNotice)
             .navigationSplitViewColumnWidth(min: 160, ideal: 190)
         } detail: {
-            NavigationStack(path: $browser.path) {
+            NavigationStack(path: $session.openPages) {
                 root
                     .playbackBar(session)
-                    .navigationTitle(browser.section?.title ?? "")
+                    .navigationTitle(session.browser.section?.title ?? "")
                     .navigationDestination(for: Route.self) { route in
                         destination(route).playbackBar(session)
                     }
             }
         }
         .modifier(ToolbarSearch(session: session))
+        .task(id: session.sidebarRow) { await session.settleRow() }
     }
 
     private func item(_ section: BrowserSection) -> some View {
-        Label(section.title, systemImage: section.symbol).tag(section)
+        Label(section.title, systemImage: section.symbol).tag(SidebarRow.section(section))
     }
 
     @ViewBuilder private var root: some View {
@@ -113,7 +124,8 @@ private struct BrowserView: View {
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
         case .playing: PlayingView(session: session)
-        case .results: SearchView(session: session).navigationTitle("Search")
+        case .results: SearchView(session: session)
+            .navigationTitle(session.openSavedSearch?.name ?? String(localized: "Search"))
         case .album(let id, let track):
             if let album = albums.first(where: { $0.id == id }) {
                 AlbumView(album: album, session: session, highlighted: track).id(route)

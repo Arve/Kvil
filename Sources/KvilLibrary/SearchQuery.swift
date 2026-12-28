@@ -77,10 +77,26 @@ struct SearchQuery {
         var value: Value
     }
 
+    /// Saved searches that are judged by themselves: any of them, or none if excluded.
+    struct Group {
+        var isExcluded = false
+        var queries: [SearchQuery]
+    }
+
     var words: [Words] = []
+    var groups: [Group] = []
     var terms: [Term] = []
     var sort: (field: SearchField, isUpwards: Bool)?
     var kind: SearchKind?
+    /// Folded names after `saved:`, with their places in the text.
+    var savedNames: [(name: String, range: Range<String.Index>)] = []
+    var isOnlyNames = false
+    private var saved: [SavedSearch] = []
+    private var inside: Set<String> = []
+    private var included: [SearchQuery] = []
+
+    /// Whether something decides which albums fit, apart from words.
+    var hasConditions: Bool { !terms.isEmpty || !groups.isEmpty }
 
     /// Plain words together, for ranking.
     var plainText: String {
@@ -88,7 +104,10 @@ struct SearchQuery {
             if case .text(let text) = $0.value, !$0.isExcluded, !$0.isPhrase { text } else { nil }
         }.joined(separator: " ")
     }
-    var needsMeasurements: Bool { terms.contains { $0.field.isMeasured } || sort?.field.isMeasured == true }
+    var needsMeasurements: Bool { 
+        terms.contains { $0.field.isMeasured } || sort?.field.isMeasured == true
+            || groups.contains { $0.queries.contains(where: \.needsMeasurements) }
+    }
     /// Numbers to show beside what is found.
     var shownFields: [SearchField] {
         var fields: [SearchField] = []
@@ -110,17 +129,20 @@ struct SearchQuery {
 
     init() {}
 
-    /// What the user has not finished typing, such as `genre:`, is left out.
-    init(_ text: String) throws {
+    /// What the user has not finished typing, such as `genre:`, is left out. `inside` has the folded
+    /// names of the saved searches that this text comes from.
+    init(_ text: String, saved: [SavedSearch] = [], inside: Set<String> = []) throws {
+        (self.saved, self.inside) = (saved, inside)
         try parse(text)
         // Loose signs, as in "this & that", are no words, unless they are all there is ("!!!").
         let isSign = { (word: Words) in
             if case .text(let text) = word.value { !word.isPhrase && !text.contains { $0.isLetter || $0.isNumber } } else { false }
         }
-        if !terms.isEmpty || sort != nil || kind != nil || !words.allSatisfy(isSign) { words.removeAll(where: isSign) }
+        if hasConditions || !included.isEmpty || sort != nil || kind != nil || !words.allSatisfy(isSign) { words.removeAll(where: isSign) }
+        merge()
     }
 
-    private mutating func parse(_ text: String) throws {
+    mutating func parse(_ text: String) throws {
         var rest = Substring(text)
         while true {
             rest = rest.drop(while: \.isWhitespace)
@@ -132,14 +154,19 @@ struct SearchQuery {
             }
             if let colon = rest.firstIndex(where: { !$0.isASCII || !$0.isLetter }), rest[colon] == ":" {
                 let name = rest[..<colon].lowercased()
-                let isKnown = SearchField(rawValue: name) != nil || name == "sort" || name == "kind"
+                let isKnown = SearchField(rawValue: name) != nil || ["sort", "kind", "saved"].contains(name)
                 if isKnown {
                     rest = rest[rest.index(after: colon)...]
-                    try add(name, Self.values(&rest), isExcluded)
+                    let values = Self.values(&rest)
+                    if name == "saved" {
+                        try include(values, isExcluded)
+                    } else if !isOnlyNames {
+                        try add(name, values.map(\.part), isExcluded)
+                    }
                     continue
                 }
             }
-            if let part = Self.part(&rest, endsAtComma: false) {
+            if let part = Self.part(&rest, endsAtComma: false), !isOnlyNames {
                 switch part {
                 case .plain(let text):
                     let folded = Search.fold(text)
@@ -162,10 +189,11 @@ struct SearchQuery {
         case regex(String)
     }
 
-    private static func values(_ rest: inout Substring) -> [Part] {
-        var parts: [Part] = []
+    private static func values(_ rest: inout Substring) -> [(part: Part, range: Range<String.Index>)] {
+        var parts: [(Part, Range<String.Index>)] = []
         while true {
-            if let part = part(&rest, endsAtComma: true) { parts.append(part) }
+            let start = rest.startIndex
+            if let part = part(&rest, endsAtComma: true) { parts.append((part, start..<rest.startIndex)) }
             guard rest.first == "," else { return parts }
             rest.removeFirst()
         }
@@ -199,6 +227,46 @@ struct SearchQuery {
         let end = rest.firstIndex(where: isEnd) ?? rest.endIndex
         defer { rest = rest[end...] }
         return .plain(String(rest[..<end]))
+    }
+
+    /// SRCH-020. One saved search counts as if it were written here in brackets.
+    private mutating func include(
+        _ parts: [(part: Part, range: Range<String.Index>)], _ isExcluded: Bool
+    ) throws {
+        var queries: [SearchQuery] = []
+        for (part, range) in parts {
+            let name: String
+            switch part {
+            case .plain(let text), .quoted(let text): name = Search.fold(text)
+            case .regex: throw Self.misunderstood
+            }
+            guard !name.isEmpty else { continue }
+            savedNames.append((name, range))
+            if isOnlyNames { continue }
+            guard let search = saved.first(where: { Search.fold($0.name) == name }) else {
+                if saved.contains(where: { Search.fold($0.name).hasPrefix(name) }) { continue }
+                throw Self.unknownName
+            }
+            guard !inside.contains(name) else { throw Self.usesItself }
+            queries.append(try SearchQuery(search.text, saved: saved, inside: inside.union([name])))
+        }
+        if !isExcluded, queries.count == 1 {
+            included.append(queries[0])
+        } else if !queries.isEmpty {
+            groups.append(Group(isExcluded: isExcluded, queries: queries))
+        }
+    }
+
+    private mutating func merge() {
+        let isAlone = included.count == 1 && !groups.contains { !$0.isExcluded }
+        for query in included {
+            words += query.words
+            terms += query.terms
+            groups += query.groups
+            // With several, none of them decides.
+            if isAlone { (sort, kind) = (sort ?? query.sort, kind ?? query.kind) }
+        }
+        included = []
     }
 
     private mutating func add(_ name: String, _ parts: [Part], _ isExcluded: Bool) throws {

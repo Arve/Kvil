@@ -4,6 +4,7 @@ import KvilNetwork
 import KvilPlayback
 import KvilVinyl
 import Observation
+import SwiftUI
 
 /// UI-031
 enum Appearance: String, CaseIterable {
@@ -48,6 +49,9 @@ public final class AppSession {
     private(set) var isFullScreen = false
     /// The open Edit Info sheet.
     var editor: InfoEditor?
+    var searchEditor: SearchEditor?
+    /// Waits for the user to confirm.
+    var searchToDelete: SavedSearch?
     /// What the open sheet with every language is for (META-026).
     var languageTarget: LanguageTarget?
     /// AUD-012. On by default, and kept between launches.
@@ -353,6 +357,70 @@ public final class AppSession {
         browser.showResults(for: browser.searchText)
         choose(hit)
         leaveSearchField()
+    }
+
+    // MARK: Saved searches
+
+    /// The saved search whose results are open, however the user got to it. It stays open while its text
+    /// is being changed, until Return is pressed.
+    var openSavedSearch: SavedSearch? {
+        browser.section == .search ? browser.openSearch.flatMap(savedSearch) : nil
+    }
+
+    func savedSearch(_ text: String) -> SavedSearch? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return model.savedSearches.first { $0.text == text }
+    }
+
+    /// The rows of the sidebar are the sections and the saved searches.
+    var sidebarRow: SidebarRow? {
+        get { openSavedSearch.map { .saved($0.id) } ?? browser.section.map { .section($0) } }
+        set {
+            // The list may also report a row that Kvil chose itself.
+            guard newValue != sidebarRow else { return }
+            switch newValue {
+            case .section(.search) where browser.section == .search: browser.showSectionPage()
+            case .section(let section): browser.section = section
+            case .saved(let id): model.savedSearches.first { $0.id == id }.map(open)
+            case nil: break
+            }
+        }
+    }
+
+    /// The open pages, as the window sees them. macOS closes them all when another row of the sidebar is
+    /// highlighted, also when that is only because the open search was saved or deleted. Kvil opens them
+    /// again then.
+    var openPages: [Route] {
+        get { arePagesClosed ? [] : browser.path }
+        set {
+            guard newValue.isEmpty, !browser.path.isEmpty, settledRow != sidebarRow else {
+                browser.path = newValue
+                return
+            }
+            arePagesClosed = true
+            Task { withTransaction(\.disablesAnimations, true) { arePagesClosed = false } }
+        }
+    }
+    private var arePagesClosed = false
+    /// The highlighted row, a moment after it was highlighted.
+    @ObservationIgnored private var settledRow: SidebarRow?
+
+    /// Called when another row is highlighted.
+    func settleRow() async {
+        guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+        settledRow = sidebarRow
+    }
+
+    /// For a click on the row that is already chosen (UI-047).
+    func showChosenRow() {
+        if let openSavedSearch { open(openSavedSearch) } else { browser.showSectionPage() }
+    }
+
+    func open(_ search: SavedSearch) { browser.showResults(for: search.text) }
+
+    func save(_ editor: SearchEditor) async throws {
+        try await model.save(editor.saved?.id, name: editor.name, text: editor.text)
+        browser.replaceSearch(editor.saved?.text ?? browser.searchText, with: editor.text)
     }
 
     /// So that Space plays and pauses again.

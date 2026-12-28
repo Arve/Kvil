@@ -180,8 +180,8 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Checked:** with clicks in the real window, all seven sections go back to their own page.
 
 ### Task 2 — Search is a view of its own
-- **Status:** steps 1 and 2 are complete (2026-12-28). Step 2 is checked by the user. Step 3 is next.
-- **Requirements:** SRCH-003, SRCH-005 to SRCH-019, D-085, D-086, `Specs/SEARCH.md`. Documentation for users: `Documentation/User/Search.md`.
+- **Status:** steps 1 to 3 are complete (2026-12-28). Steps 1 and 2 are checked by the user. Step 4 is next.
+- **Requirements:** SRCH-003, SRCH-005 to SRCH-021, D-085 to D-087, `Specs/SEARCH.md`. Documentation for users: `Documentation/User/Search.md`.
 - **The problem it solves:** search for an album, open it, and click Home. The results stay on top of everything until the search is cleared with the cross in the field.
 - [x] **Step 1, the Search view:** the sidebar, both fields, suggestions, history, and results with a new presentation (SRCH-005 to SRCH-010, SRCH-015). The test of Home can go ahead after this.
   - **Files:** `SearchView.swift`, `ToolbarSearch.swift` (new), `SearchHistory.swift` (new), `Browser.swift`, `RootView.swift`, `AppSession.swift`, `AlbumShelf.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, and the translations.
@@ -194,8 +194,13 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Tests:** `Scripts/test.sh`, 426 pass (15 new). No existing test was changed.
   - **Checked:** ten searches and every kind of page, in a real window with a copy of the library.
   - **Performance:** a search with words takes as long as before (0.243 seconds with 100,000 tracks in a debug build, against 0.241; 12 runs of each). The first search for a measured value takes 0.4 seconds with 12,000 tracks, later ones 0.03.
-- [ ] **Step 3, saved searches** (SRCH-014), as tiles at the top of Search, with editing and deleting.
-- **Later, with Home:** saved searches as moods for the recommendations. Decided with the user when Home is designed (P7, step 6).
+- [x] **Step 3, saved searches** (SRCH-014, SRCH-020), as tiles at the top of Search and in the sidebar, with editing and deleting, and with `saved:` in other searches. Waits for the user's check.
+  - **Files:** `SavedSearch.swift` and `SavedSearches.swift` (new), `LibraryStore.swift` (schema 15), `Library.swift`, `Search.swift`, `SearchQuery.swift`, `SearchRun.swift`, `LibraryModel.swift`, `AppSession.swift`, `Browser.swift`, `RootView.swift`, `SearchView.swift`, `Translation.swift`, and the translations.
+  - **Tests:** `Scripts/test.sh`, 437 pass (11 new). No existing test was changed.
+  - **Checked:** in a real window with a copy of the library, with clicks on Back after saving and deleting.
+  - **Performance:** a search with words takes as long as before (0.230 seconds with 100,000 tracks in a debug build, against 0.233; 12 runs of each).
+- [ ] **Step 4, `sort:suggested`** (SRCH-021), described under "Later" in `Specs/SEARCH.md`, with "Vary the order" in the window for saving.
+- **Later, with Home:** the suggestions in Home are kept apart from saved searches for now (D-087).
 - Each step has its own branch. Remove what is finished from the note at the top of `Documentation/User/Search.md`.
 - **Later, documentation:** the developer documents could move to `Documentation/Developer`. A way to build the documentation for users comes after remote CI is set up.
 

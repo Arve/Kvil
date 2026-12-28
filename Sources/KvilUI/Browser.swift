@@ -36,6 +36,11 @@ enum BrowserSection: String, Identifiable, Codable {
     }
 }
 
+enum SidebarRow: Hashable {
+    case section(BrowserSection)
+    case saved(Int64)
+}
+
 extension [LibraryAlbum] {
     /// Newest first (UI-032).
     var recentlyAdded: [LibraryAlbum] {
@@ -253,6 +258,18 @@ final class Browser {
         isNowPlaying = false
         section = .search
         path = [.results(text)]
+        searchText = text  // It may have been changed since the same results were opened.
+    }
+
+    /// Follows a change of the search that is open. What was opened from it stays.
+    func replaceSearch(_ old: String, with new: String) {
+        let new = new.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard section == .search else { return }
+        if openSearch == old {
+            path = path.map { $0 == .results(old) ? .results(new) : $0 }
+        } else if searchText == old {
+            showResults(for: new)
+        }
     }
 
     /// Leaves the field at the top of the window, without clearing the search.

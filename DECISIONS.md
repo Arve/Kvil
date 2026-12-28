@@ -459,8 +459,15 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** SRCH-005 to SRCH-010, SRCH-015, UI-047
 
 ## D-086 — Operators and saved searches
-- **Status:** Accepted (2026-12-28). Operators are built, saved searches are not.
+- **Status:** Accepted (2026-12-28). Built.
 - **Decision:** Everything in a search must match, a minus excludes, and there is no plus. Ranges are written `73-113`. Regular expressions are written between slashes. A search can be saved with a name. Loudness has no minus, and `attenuation` tells how much an album is turned down. A dynamics score comes from the stored loudness and peaks.
 - **Rationale:** In a library of one's own, a loose match is noise. Regular expressions as a preference for the whole field could not be combined with operators. Without the minus, a higher loudness number means quieter, so the question "what must be turned down" got an operator of its own.
 - **Consequences:** SRCH-003 changes, and the preference for regular expressions is gone. No file has to be measured again.
 - **Requirements:** SRCH-003, SRCH-011 to SRCH-014, SRCH-016, SRCH-017
+
+## D-087 — Saved searches in searches, and apart from the suggestions in Home
+- **Status:** Accepted (2026-12-28). Decided by the user.
+- **Decision:** `saved:` includes a saved search in another. `sort:suggested` will give a varied but steady order. The suggestions that Kvil makes by itself in Home stay apart from saved searches for now, even if they come to work like searches with operators that are not shown. Merging them can be tested later.
+- **Rationale:** The operator is not called `mood`, because many saved searches are not moods. Home follows the hour and the user's habits by degrees, while a search is yes or no.
+- **Consequences:** Exempt artists (REC-014) are left out of the suggestions, and still found by searches.
+- **Requirements:** SRCH-014, SRCH-020, SRCH-021

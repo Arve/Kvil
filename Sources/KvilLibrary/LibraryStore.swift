@@ -231,6 +231,8 @@ actor LibraryStore {
             artist_id INTEGER PRIMARY KEY REFERENCES artists(id) ON DELETE CASCADE
         );
         """,
+        // Searches with a name (SRCH-014).
+        "CREATE TABLE saved_searches (id INTEGER PRIMARY KEY, name TEXT NOT NULL, text TEXT NOT NULL);",
     ]
 
     private static func migrate(_ db: Database) throws {

@@ -22,6 +22,7 @@
 "%lld LUFS" = "%lld LUFS";
 "%lld dB" = "%lld dB";
 "A device at %@" = "Ei eining på %@";
+"A saved search cannot include itself." = "Eit lagra søk kan ikkje innehalde seg sjølv.";
 "Add" = "Legg til";
 "Add Folders" = "Legg til mapper";
 "Add Music Folders…" = "Legg til musikkmapper …";
@@ -62,11 +63,16 @@
 "Could not be measured" = "Kunne ikkje målast";
 "Current track" = "Blir spelt no";
 "Dark" = "Mørk";
+"Delete" = "Slett";
+"Delete “%@”?" = "Vil du slette «%@»?";
+"Delete…" = "Slett …";
 "Differ from an earlier log" = "Avvik frå ein tidlegare logg";
 "Disc number" = "Platenummer";
 "Dismiss" = "Lukk";
 "Don’t Allow" = "Ikkje tillat";
 "Edit Info…" = "Rediger info …";
+"Edit Search" = "Rediger søk";
+"Edit…" = "Rediger …";
 "Enter Full Screen" = "Opne fullskjerm";
 "Every track has been measured" = "Alle spor er målte";
 "Exit Full Screen" = "Avslutt fullskjerm";
@@ -126,6 +132,7 @@
 "More" = "Meir";
 "Music Folders" = "Musikkmapper";
 "Music plays at its own level." = "Musikken blir spelt med sitt eige nivå.";
+"Name" = "Namn";
 "Never Recommend This Artist" = "Tilrå aldri denne artisten";
 "Next" = "Neste";
 "Next Track" = "Neste spor";
@@ -191,6 +198,9 @@
 "Reveal Track Folder in Browser" = "Vis mappa til sporet i mappevisinga";
 "Same as Album" = "Same som albumet";
 "Save" = "Lagre";
+"Save Search" = "Lagre søk";
+"Saved Searches" = "Lagra søk";
+"Save…" = "Lagre …";
 "Search" = "Søk";
 "Search online for missing album art?" = "Vil du søkje på nettet etter manglande omslagsbilete?";
 "Searching for album art: %@ of %@" = "Søkjer etter omslagsbilete: %@ av %@";
@@ -235,6 +245,9 @@
 "The services could not be reached." = "Tenestene var ikkje tilgjengelege.";
 "The sound of %@ of %@ analysed" = "Lyden til %@ av %@ er analysert";
 "The sound of %@ of %@ analysed. Paused." = "Lyden til %@ av %@ er analysert. Sett på pause.";
+"There is already a saved search with this name." = "Det finst allereie eit lagra søk med dette namnet.";
+"There is no saved search with this name." = "Det finst ikkje noko lagra søk med dette namnet.";
+"These saved searches include it, and will stop working: %@. This cannot be undone." = "Desse lagra søka inneheld det, og sluttar å verke: %@. Dette kan ikkje angrast.";
 "This Mac lost its network connection." = "Denne Macen mista nettverkssambandet.";
 "This album is hidden or no longer in the library" = "Dette albumet er skjult eller ikkje lenger i biblioteket";
 "This artist is hidden or no longer in the library" = "Denne artisten er skjult eller ikkje lenger i biblioteket";
@@ -274,6 +287,7 @@
 "You marked this as one album" = "Du merkte dette som eitt album";
 "You marked this as one album, together with %@" = "Du merkte dette som eitt album, saman med %@";
 "Your files are not changed." = "Filene dine blir ikkje endra.";
+"Your music is not affected. This cannot be undone." = "Musikken din blir ikkje påverka. Dette kan ikkje angrast.";
 "and %@ more" = "og %@ til";
 "macOS does not let Kvil look for devices on your network." = "macOS lèt ikkje Kvil leite etter einingar på nettverket ditt.";
 "“%@” could not be played and was skipped." = "«%@» kunne ikkje spelast og vart hoppa over.";

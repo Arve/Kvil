@@ -57,6 +57,9 @@ enum StoredText {
         "The folder names differ only by disc number, but some tags are missing.",
         // Searching
         "Kvil does not understand a value in this search.",
+        "There is no saved search with this name.",
+        "A saved search cannot include itself.",
+        "There is already a saved search with this name.",
         // Reading and measuring files
         "The file cannot be opened as audio.",
         "The file cannot be opened as audio (%@).",

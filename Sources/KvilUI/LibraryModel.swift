@@ -21,6 +21,8 @@ public final class LibraryModel {
     public private(set) var isLoaded = false
     /// Grows whenever the library may have changed, also when the counts stay the same.
     private(set) var revision = 0
+    /// By name (SRCH-014).
+    private(set) var savedSearches: [SavedSearch] = []
 
     /// LIB-010, LIB-011. Kept between launches.
     var filter: LibraryFilter {
@@ -188,6 +190,7 @@ public final class LibraryModel {
 
     private func reloadAlbums() async {
         guard let library else { return }
+        await reloadSavedSearches()
         let filter = filter
         guard let new = try? await library.albums(filter), let newArtists = try? await library.artists(),
             filter == self.filter, new != albums || newArtists != artists
@@ -268,6 +271,26 @@ public final class LibraryModel {
 
     func search(_ text: String) async throws -> SearchResults {
         try await library?.search(text, filter, target: loudnessTarget()) ?? SearchResults()
+    }
+
+    private func reloadSavedSearches() async {
+        guard let new = try? await library?.savedSearches(), new != savedSearches else { return }
+        savedSearches = new
+        // Open results may include one of them.
+        revision += 1
+    }
+
+    /// Throws `SearchError` for what cannot be saved.
+    func save(_ id: Int64?, name: String, text: String) async throws {
+        _ = try await library?.saveSearch(id, name: name, text: text)
+        await reloadSavedSearches()
+    }
+
+    func deleteSavedSearch(_ search: SavedSearch) {
+        Task {
+            await library?.deleteSavedSearch(search.id)
+            await reloadSavedSearches()
+        }
     }
 
     func rememberChoice(_ hit: SearchHit, for text: String) {
