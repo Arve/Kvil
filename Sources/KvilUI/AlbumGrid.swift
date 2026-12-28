@@ -32,6 +32,8 @@ struct AlbumTile: View {
     let session: AppSession
     /// Set where the album is shown because it is similar to another (REC-005). That is in a list.
     var markNotSimilar: (() -> Void)?
+    /// Runs before the album opens.
+    var willOpen: () -> Void = {}
     @ViewState private var isHovered = false
 
     var body: some View {
@@ -48,7 +50,10 @@ struct AlbumTile: View {
 
     private var tile: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button { session.browser.open(.album(album.id)) } label: {
+            Button {
+                willOpen()
+                session.browser.open(.album(album.id))
+            } label: {
                 CoverView(album, .grid, model: session.model)
             }
             .buttonStyle(.plain)

@@ -180,14 +180,19 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Checked:** with clicks in the real window, all seven sections go back to their own page.
 
 ### Task 2 — Search is a view of its own
-- **Status:** specified (2026-12-28). Waits for the user to choose the presentation from pictures, and to decide TBD-024.
-- **Requirements:** SRCH-003, SRCH-005 to SRCH-017, D-085, D-086, `Specs/SEARCH.md`. Documentation for users: `Docs/Search.md`.
+- **Status:** step 1 is built (2026-12-28) and waits for the user's check.
+- **Requirements:** SRCH-003, SRCH-005 to SRCH-019, D-085, D-086, `Specs/SEARCH.md`. Documentation for users: `Documentation/User/Search.md`.
 - **The problem it solves:** search for an album, open it, and click Home. The results stay on top of everything until the search is cleared with the cross in the field.
 - [ ] **Step 1, the Search view:** the sidebar, both fields, suggestions, history, and results with a new presentation (SRCH-005 to SRCH-010, SRCH-015). The test of Home can go ahead after this.
-- [ ] **Step 2, operators** (SRCH-003, SRCH-011 to SRCH-013, SRCH-016, SRCH-017). The preference for regular expressions goes away here, not before.
-- [ ] **Step 3, saved searches** (SRCH-014).
+  - **Files:** `SearchView.swift`, `ToolbarSearch.swift` (new), `SearchHistory.swift` (new), `Browser.swift`, `RootView.swift`, `AppSession.swift`, `AlbumShelf.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, and the translations.
+  - **Tests:** `Scripts/test.sh`, 408 pass (11 new). No existing test was changed.
+  - **Checked:** typing, arrow keys, Return, going back and the sidebar, in the real window.
+  - **Performance:** opening an album page takes as long as before (168 to 181 ms of processor time, against 165 to 184), and nothing is used at rest.
+- [ ] **Step 2, operators** (SRCH-003, SRCH-011 to SRCH-013, SRCH-016 to SRCH-019), sorting and kinds included. TBD-024 is decided first. The preference for regular expressions goes away here, not before.
+- [ ] **Step 3, saved searches** (SRCH-014), as tiles at the top of Search, with editing and deleting.
 - **Later, with Home:** saved searches as moods for the recommendations. Decided with the user when Home is designed (P7, step 6).
-- Each step has its own branch. Remove what is finished from the note at the top of `Docs/Search.md`, and link to the page from `README.md` when step 1 is merged.
+- Each step has its own branch. Remove what is finished from the note at the top of `Documentation/User/Search.md`.
+- **Later, documentation:** the developer documents could move to `Documentation/Developer`. A way to build the documentation for users comes after remote CI is set up.
 
 ### Later — When to go back to the default view
 - **Status:** deferred. The user tests this in daily use first, and says when it is to be discussed. Do not build anything before that.

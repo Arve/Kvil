@@ -36,6 +36,7 @@ public final class AppSession {
     let sharing: SharingModel?
     let artFinder: AlbumArtFinder
     let queueNotice = QueueNotice()
+    let searchHistory: SearchHistory
 
     @ObservationIgnored private let media: any MediaCenter
     @ObservationIgnored private let sleep: SleepGuard
@@ -43,6 +44,7 @@ public final class AppSession {
         .idleSystemSleepDisabled, reason: "Music is playing on a WiiM")
     @ObservationIgnored private weak var window: NSWindow?
     @ObservationIgnored private var keyMonitor: Any?
+    @ObservationIgnored private var chosenSuggestion: ContinuousClock.Instant?
     private(set) var isFullScreen = false
     /// The open Edit Info sheet.
     var editor: InfoEditor?
@@ -100,6 +102,7 @@ public final class AppSession {
         findArt: AlbumArtFinder.Search? = nil
     ) {
         artFinder = AlbumArtFinder(model: model, search: findArt, defaults: defaults)
+        searchHistory = SearchHistory(defaults: defaults)
         self.defaults = defaults
         self.sharing = sharing
         keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
@@ -311,12 +314,47 @@ public final class AppSession {
 
     /// Opens what was found and remembers the choice (SRCH-002, SRCH-004).
     func choose(_ hit: SearchHit) {
-        model.rememberChoice(hit, for: browser.searchText)
+        remember(hit)
         switch hit {
         case .artist(let id, let name): browser.open(id.map { .artistID($0) } ?? .artist(name))
         case .album(let album): browser.open(.album(album.id))
         case .track(let track):
             if let album = track.albumID { browser.open(.album(album, track: track.id)) }
+        }
+    }
+
+    /// For a result that opens by itself.
+    func remember(_ hit: SearchHit) {
+        model.rememberChoice(hit, for: browser.searchText)
+        searchHistory.add(browser.searchText)
+    }
+
+    /// Return in a search field, or a click on an earlier search.
+    func search(_ text: String) {
+        // macOS also sends this right after a suggestion was chosen.
+        guard !text.allSatisfy(\.isWhitespace), chosenSuggestion.map({ $0.duration(to: .now) > .milliseconds(300) }) ?? true
+        else { return }
+        searchHistory.add(text)
+        browser.showResults(for: text)
+        leaveSearchField()
+    }
+
+    /// Goes to Search, with the results below what is opened (SRCH-008, SRCH-009).
+    func chooseSuggestion(_ hit: SearchHit) {
+        chosenSuggestion = .now
+        browser.showResults(for: browser.searchText)
+        choose(hit)
+        leaveSearchField()
+    }
+
+    /// So that Space plays and pauses again.
+    private func leaveSearchField() {
+        browser.leaveSearchField()
+        window?.makeFirstResponder(nil)
+        // A page that opens gives the focus to the first field on it.
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            if !browser.isSearching, !browser.path.isEmpty { window?.makeFirstResponder(nil) }
         }
     }
 

@@ -1,19 +1,25 @@
 # Search subsystem specification
 
-Refer to SRCH-001 to SRCH-017 of `../SPECIFICATION.md`, D-085 and D-086. The documentation for users is `../Docs/Search.md`, and MUST be kept in step with this file.
+Refer to SRCH-001 to SRCH-019 of `../SPECIFICATION.md`, D-085 and D-086. The documentation for users is `../Documentation/User/Search.md`, and MUST be kept in step with this file.
 
-**Status:** decided, not built, apart from the points in TBD-024. Until it is built, search works as in D-026 and D-043.
+**Status:** the places are built. Operators, sorting and saved searches are not. Open points are in TBD-024.
 
 ## Places
 - Search is a section, with three levels: the top (field, history, saved searches), the results, and what is opened from them.
 - The field in the toolbar is a shortcut. Typing shows suggestions over the page, without leaving it. Choosing one goes to Search, with the results below what is opened. Return goes to the results.
 - Choosing another section clears the search. The history keeps it.
+- The results are a route (`Route.results`), so going back and reopening Kvil (UI-033) work as for other pages. The text in the field follows the open page.
+- The field in Search shows results while the user types. They become a level of their own when Return is pressed or something is opened.
+- The history holds ten searches, saved at Return or when something found is opened, not for every letter. It is kept in the preferences of the app (`SearchHistory`).
+- macOS sends an ordinary search right after a suggestion is chosen, and empties the field when it loses the focus. Kvil ignores both (`AppSession.search`, `Browser.leaveSearchField`).
 
 ## Syntax
 - A search is a list of terms, separated by spaces. Every term MUST match.
 - A term is a word, a phrase in quotation marks, a regular expression between slashes, or `operator:value`. A minus in front excludes it. There is no plus.
 - A value is text, several texts separated by commas (any of them), a phrase, a regular expression, a number, a range `a-b` with both ends included, `>a` or `<a`.
 - No number is negative, so a range never needs another form.
+- `sort:value.asc` or `sort:value.desc` orders the results. `kind:` limits them to artists, albums, tracks or genres.
+- An operator that Kvil does not know is ordinary text. Operators have English names in every language.
 
 ## Operators
 | Operator | Source | An album matches when |
@@ -27,6 +33,10 @@ Refer to SRCH-001 to SRCH-017 of `../SPECIFICATION.md`, D-085 and D-086. The doc
 
 - `il` is Integrated Loudness without its minus, so a higher number is quieter.
 - `attenuation` is the difference between the album and the user's target (NORM-012), never below 0. It follows the target, but not the mode of normalization or the protection against overs.
+- `bass`, `brightness`, `hardness` and `busyness` go from 0 to 100: the share of the library with a lower value.
+- `played` and `added` are ages: `30d`, `6w`, `3m`, `1y`, or `never` for `played`.
+- `bpm` is 0 without a clear beat, so `bpm:0` finds that music, and `bpm:<73` leaves it out. What counts as clear is chosen when operators are built.
+- What lacks a value never matches it, and a minus does not leave it out. The results say when matches were left out for this reason.
 - Tracks that match are listed under Tracks. Choosing one opens its album (SRCH-004).
 
 ## The dynamics score

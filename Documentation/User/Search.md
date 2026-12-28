@@ -1,16 +1,16 @@
 # Searching in Kvil
 
-> **Not finished yet.** This page describes how search will work in the next versions of Kvil. Search as a view of its own, operators and saved searches are being built, in that order.
+> **Not finished yet.** Everything down to and including "Words" works now. Quotation marks, operators, sorting and saved searches are being built, in that order. Until then, regular expressions are turned on in Settings and apply to everything in the field.
 
 Search finds artists, albums and tracks in your own library. Nothing you search for leaves your Mac.
 
 ## Two ways to search
 - **The field at the top of the window** is the quick way. Start typing on any page, and a short list shows the best matches. Choose one to open it, or press Return to see all results.
-- **Search in the sidebar** opens the Search page. It has its own field, your recent searches and your saved searches.
+- **Search in the sidebar** opens the Search page. It has its own field, which shows the results while you type, and your recent searches. Your saved searches will be here too.
 
-The back button takes you from an album to the results, and then to the top of Search. A click on Search in the sidebar takes you straight to the top.
+The back button takes you from an album to the results, and then to the top of Search. A click on Search in the sidebar always gives you a fresh Search page.
 
-When you choose something else in the sidebar, the search is cleared. You find it again under your recent searches.
+When you choose something else in the sidebar, the search is cleared. You find it again under your recent searches, if you pressed Return or opened something you found. To remove a recent search, right-click it. **Clear** removes all of them.
 
 ## Words
 Type any part of a name. Upper and lower case do not matter.
@@ -40,6 +40,16 @@ An operator searches in one kind of information. Write its name, a colon and wha
 | `bpm:>113` | More than 113 |
 | `bpm:<73` | Less than 73 |
 
+### Sorting
+`sort:` lists the results by a value, instead of the best match first. Add `.asc` for the lowest first, or `.desc` for the highest first.
+
+| Search | Lists |
+|---|---|
+| `bass:>80 dynamics:<7 sort:dynamics.asc` | Bass-heavy, hard-mastered music, from the least to the most dynamic |
+| `genre:jazz sort:year.desc` | Jazz, newest first |
+
+`kind:` shows only one kind of result: `kind:artist`, `kind:album`, `kind:track` or `kind:genre`.
+
 ### From the tags in your files
 | Operator | Searches in | Example |
 |---|---|---|
@@ -66,7 +76,7 @@ Kvil measures your music in the background. New music can be found this way once
 
 | Operator | Tells you | Example |
 |---|---|---|
-| `bpm:` | Tempo, in beats per minute | `bpm:73-113` |
+| `bpm:` | Tempo, in beats per minute. `bpm:0` finds music without a clear beat | `bpm:73-113` |
 | `length:` | Length of the track, in minutes | `length:>10` |
 | `dynamics:` | How much punch the mastering has left. Most music is between 7 and 14 | `dynamics:>12` |
 | `range:` | The difference between quiet and loud passages, in LU | `range:>10` |
@@ -88,12 +98,12 @@ For `il:` and `attenuation:`, the loudest track counts for the whole album. For 
 Kvil never guesses. An album without a genre is not found with `genre:rock`, even if it is rock. It is not left out by `-genre:rock` either. The results tell you when matches are missing for this reason.
 
 ## What the measurements can and cannot tell
-- **Tempo** can be measured as half or double what you would tap along to. A ballad at 70 can be found at 140. Music without a clear beat is not found with `bpm:`.
+- **Tempo** can be measured as half or double what you would tap along to. A ballad at 70 can be found at 140. Music without a clear beat has the value 0, so `bpm:0` finds it.
 - **Dynamics** resembles the score of the Dynamic Range Database, but it is not the same, and the numbers can differ by a point or two. It tells how hard the music was compressed when it was mastered, not how varied it is. Recordings from vinyl, and files such as MP3, can get too high a score.
 - **Tempo is not mood.** Slow music can be intense. For calm music, try `hardness:<30 busyness:<30`.
 
 ## Saved searches
-Give a search a name to keep it. Saved searches are at the top of Search and in the sidebar. The results follow your library: new albums that match appear by themselves.
+Give a search a name to keep it. Saved searches are at the top of Search and in the sidebar. You can change or delete them. The results follow your library: new albums that match appear by themselves.
 
 Some to start with:
 

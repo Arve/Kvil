@@ -43,6 +43,7 @@
 "Applies the next time Kvil opens." = "Gjelder neste gang Kvil åpnes.";
 "Artist" = "Artist";
 "Artists" = "Artister";
+"Artists, albums and tracks" = "Artister, album og spor";
 "Ask Again" = "Spør på nytt";
 "Automatic Grouping" = "Automatisk gruppering";
 "Back to browsing" = "Tilbake til biblioteket";
@@ -168,6 +169,7 @@
 "Previous Track" = "Forrige spor";
 "Rating" = "Vurdering";
 "Reading %lld of %lld files" = "Leser %lld av %lld filer";
+"Recent Searches" = "Nylige søk";
 "Recently Added" = "Nylig lagt til";
 "Recently Played" = "Nylig spilt";
 "Regular expression" = "Regulært uttrykk";
@@ -177,6 +179,7 @@
 "Remove Found Album Art" = "Fjern funnet omslagsbilde";
 "Remove Rating" = "Fjern vurderingen";
 "Remove from Favorites" = "Fjern fra Favoritter";
+"Remove from Recent Searches" = "Fjern fra Nylige søk";
 "Removed from the queue" = "Fjernet fra køen";
 "Rescan" = "Skann på nytt";
 "Results could not be saved beside the music" = "Resultatene kunne ikke lagres ved siden av musikken";
@@ -198,6 +201,7 @@
 "Show a vinyl record in the Full Window Player" = "Vis en vinylplate i fullvindusspilleren";
 "Show again as similar" = "Vis igjen som lignende";
 "Show all" = "Vis alle";
+"Show all results for “%@”" = "Vis alle treff for «%@»";
 "Show in Finder" = "Vis i Finder";
 "Show subfolders" = "Vis undermapper";
 "Show the album" = "Vis albumet";
@@ -234,6 +238,7 @@
 "This includes the folders below your selection:" = "Dette omfatter mappene under de du har valgt:";
 "Title" = "Tittel";
 "Top Result" = "Beste treff";
+"Track" = "Spor";
 "Track number" = "Spornummer";
 "Tracks" = "Spor";
 "Trust the tag in the file" = "Stol på taggen i filen";

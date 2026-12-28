@@ -44,7 +44,7 @@ The specification is a draft. Items marked `TBD` must not be guessed by an imple
 - `DECISIONS.md`: settled decisions and rationale.
 - `TASKS.md`: current implementation status.
 - `Specs/`: subsystem details.
-- `Docs/`: documentation for users.
+- `Documentation/User/`: documentation for users, such as [how to search](Documentation/User/Search.md).
 - `Schemas/`: machine-readable data contracts.
 - `Sources/`, `Resources/`: application code and bundle metadata. `Resources/turn-record.svg` is the picture on the button that turns the record over; the app uses the file as it is, in one colour.
 - `Scripts/`: build, signing and test scripts, and toolchain setup.
