@@ -87,6 +87,14 @@ struct SavedSearchPlaceTests {
         }
     }
 
+    @Test("SRCH-014: before deleting, the searches that stop working have a line each")
+    func warning() {
+        let all = [("Late night", "bpm:0"), ("Calm rock", "saved:\"late night\""), ("Calm jazz", "-saved:\"late night\"")]
+            .enumerated().map { SavedSearch(id: Int64($0), name: $1.0, text: $1.1) }
+        #expect(SavedSearchDialogs.warning(all[0], among: all).contains(":\n\n• Calm rock\n• Calm jazz\n\n"))
+        #expect(!SavedSearchDialogs.warning(all[1], among: all).contains("•"))
+    }
+
     @Test("macOS closes the pages when another row is highlighted, and Kvil opens them again")
     func pages() async throws {
         try await withSession { session, browser in
