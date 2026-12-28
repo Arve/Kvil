@@ -3,6 +3,8 @@ import Testing
 
 @testable import KvilNetwork
 
+/// One at a time, or the test with 200 requests delays the one that measures time.
+@Suite(.serialized)
 struct HTTPTests {
     @Test("WIIM-009: byte ranges", arguments: [
         (nil, ByteRange.whole), ("bytes=0-", .part(0..<100)), ("bytes=10-19", .part(10..<20)),

@@ -121,7 +121,7 @@ final class FakeWiiM: WiiMDirectory, Sendable {
     func open(_ id: String) async throws -> WiiMDevice {
         let base = URL(string: "http://127.0.0.1:\(port)")!
         return try await WiiMDevice(
-            descriptions: [base.appending(path: "description.xml")], apis: [base], timeout: 0.5)
+            descriptions: [base.appending(path: "description.xml")], apis: [base], timeout: 1)
     }
 
     // MARK: - Answers

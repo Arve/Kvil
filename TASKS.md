@@ -42,6 +42,7 @@
 - [ ] **Step 5, test of Home:** before it is built, the user judges suggestions from their own library for a morning, an afternoon, an evening and after midnight.
 - [ ] **Step 6, Home**, with "Suggest less often" (REC-006, REC-007, REC-010 to REC-012). Leaves out artists that are never recommended (REC-014).
   - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
+- [x] **Tests that failed on a busy computer.** Complete (2026-12-28). Only test helpers changed, nothing in Kvil. The pretend speaker asked for audio before the audio engine had taken it in, the pretend WiiM was given too little time to answer, and one HTTP test was held up by another. Five faults put into Kvil on purpose, such as 2 ms of silence between tracks, are still caught.
 - [x] **The artist as a whole, and genre** (REC-002, D-084). Asked for by the user, after artists with many albums were suggested too often. Built (2026-12-28), from a third test with the user. Checked by the user: the suggestions look much better.
   - **Files:** `Similarity.swift`, `GenreFamily.swift` (new), `LibraryStore.swift` and `Library.swift`.
   - **Tests:** `Scripts/test.sh`, 395 pass (5 new). No existing test was changed.
