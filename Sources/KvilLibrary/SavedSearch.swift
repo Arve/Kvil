@@ -10,7 +10,7 @@ public struct SavedSearch: Identifiable, Equatable, Sendable {
 
     /// Whether the search includes the other one, with `saved:`.
     public func uses(_ other: SavedSearch) -> Bool {
-        SearchQuery.savedNames(in: text).contains { $0.name == Search.fold(other.name) }
+        SearchOutline(text).names.contains { $0.name == Search.fold(other.name) }
     }
 }
 
@@ -19,18 +19,10 @@ extension SearchQuery {
     static let usesItself = SearchError(message: "A saved search cannot include itself.")
     static let takenName = SearchError(message: "There is already a saved search with this name.")
 
-    /// The names after `saved:`, and where they are. Nothing else is checked.
-    static func savedNames(in text: String) -> [(name: String, range: Range<String.Index>)] {
-        var query = SearchQuery()
-        query.isOnlyNames = true
-        try? query.parse(text)
-        return query.savedNames
-    }
-
     static func renaming(in text: String, _ old: String, to new: String) -> String {
         var result = text
         // From the end, so that the places before stay right.
-        for (name, range) in savedNames(in: text).reversed() where name == Search.fold(old) {
+        for (name, range) in SearchOutline(text).names.reversed() where name == Search.fold(old) {
             result.replaceSubrange(range, with: "\"" + new.filter { !"\"“”".contains($0) } + "\"")
         }
         return result
@@ -59,7 +51,7 @@ extension LibraryStore {
         _ = try SearchQuery(text, saved: all + [SavedSearch(id: id ?? 0, name: name, text: text)], inside: [Search.fold(name)])
         // The search field ignores a name that is still being typed.
         let names = Set(all.map { Search.fold($0.name) })
-        guard SearchQuery.savedNames(in: text).allSatisfy({ names.contains($0.name) }) else { throw SearchQuery.unknownName }
+        guard SearchOutline(text).names.allSatisfy({ names.contains($0.name) }) else { throw SearchQuery.unknownName }
         return try db.transaction {
             guard let old else {
                 try db.run("INSERT INTO saved_searches (name, text) VALUES (?, ?)", name, text)

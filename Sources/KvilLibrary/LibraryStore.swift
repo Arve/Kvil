@@ -971,6 +971,17 @@ actor LibraryStore {
 
     // MARK: - Search
 
+    /// When a track of each album last played to its end, before a moment (SRCH-021).
+    func lastHeard(before date: Date) throws -> [Int64: Date] {
+        Dictionary(
+            uniqueKeysWithValues: try db.query(
+                """
+                SELECT t.album_id, max(p.finished_at) FROM plays p JOIN tracks t ON t.id = p.track_id
+                WHERE t.album_id IS NOT NULL AND p.finished_at < ? GROUP BY t.album_id
+                """, date.timeIntervalSince1970
+            ) { ($0.int64(0), Date(timeIntervalSince1970: $0.double(1))) })
+    }
+
     func addSearchChoice(_ query: String, _ item: String) throws {
         try db.run(
             """

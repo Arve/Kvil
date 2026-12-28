@@ -241,6 +241,7 @@
 "The library cannot be opened" = "Biblioteket kan ikke åpnes";
 "The loudness of %@ could not be measured" = "Lydstyrken til %@ kunne ikke måles";
 "The loudness of “%@” is not known yet, so it plays at its normal level." = "Lydstyrken til «%@» er ikke kjent ennå, så albumet spilles med sitt vanlige nivå.";
+"The order stays the same all day, and slowly changes from day to day." = "Rekkefølgen er den samme hele dagen, og endrer seg sakte fra dag til dag.";
 "The output" = "Lydutgangen";
 "The services could not be reached." = "Tjenestene kunne ikke nås.";
 "The sound of %@ of %@ analysed" = "Lyden til %@ av %@ er analysert";
@@ -271,6 +272,7 @@
 "Use a whole number above zero" = "Bruk et heltall over null";
 "Use a year with four digits" = "Bruk et årstall med fire sifre";
 "Various Artists" = "Diverse artister";
+"Vary the order" = "Varier rekkefølgen";
 "View" = "Visning";
 "Volume" = "Volum";
 "Volume Down" = "Volum ned";

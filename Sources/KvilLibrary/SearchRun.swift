@@ -37,6 +37,8 @@ final class SearchRun {
     private let measurements: [Int64: TrackMeasurements]
     private let target: Double
     private let now: Date
+    /// Only when the search asks for it, because the calendar takes time.
+    private let suggested: SuggestedOrder?
 
     /// What was picked for this search, or for a shorter or longer form of it.
     private var remembered: [String: Int] = [:]
@@ -50,10 +52,11 @@ final class SearchRun {
 
     init(
         query: SearchQuery, text: String, index: SearchIndex, choices: [SearchChoice],
-        measurements: [Int64: TrackMeasurements], target: Double, now: Date
+        measurements: [Int64: TrackMeasurements], target: Double, now: Date,
+        suggested: SuggestedOrder?
     ) {
         (self.query, self.index, self.measurements) = (query, index, measurements)
-        (self.target, self.now) = (target, now)
+        (self.target, self.now, self.suggested) = (target, now, suggested)
         filter = Filter(query)
         for choice in choices where choice.query.hasPrefix(text) || text.hasPrefix(choice.query) {
             remembered[choice.item, default: 0] += choice.count * (choice.query == text ? 1_000 : 1)
@@ -95,7 +98,11 @@ final class SearchRun {
             let sorted = query.sort == nil ? found.sorted() : inOrder(found, fitting)
             if let first = sorted.first { best.append(first) }
             results.counts[kind] = found.count
-            let hits = sorted.prefix(query.kind == nil ? Search.limit : Search.kindLimit).map(\.hit)
+            let limit = query.kind == nil ? Search.limit : Search.kindLimit
+            let hits =
+                query.sort?.field == .suggested
+                ? SuggestedOrder.spread(sorted.map(\.hit), limit: limit, artist: artist)
+                : sorted.prefix(limit).map(\.hit)
             switch kind {
             case .artist: results.artists = hits
             case .album: results.albums = hits
@@ -151,6 +158,15 @@ final class SearchRun {
             }
         }
         return results
+    }
+
+    /// For spreading. Artists and genres are there once.
+    private func artist(_ hit: SearchHit) -> String? {
+        switch hit {
+        case .album(let album): album.isCompilation ? nil : album.artistID.map(String.init) ?? album.artist
+        case .track(let track): track.artist ?? track.albumID.flatMap { albums[$0]?.artist }
+        case .artist, .genre: nil
+        }
     }
 
     // MARK: - Names
@@ -401,6 +417,7 @@ final class SearchRun {
         case .favorite: return album.isFavorite ? 1 : 0
         case .played: return age(album.lastPlayed)
         case .added: return age(album.addedAt)
+        case .suggested: return suggested?.place(of: album)
         case .artist, .album, .title, .genre, .format, .language: return nil
         case .bpm, .length, .dynamics, .range, .il, .attenuation, .bass, .brightness, .hardness, .busyness: break
         }
@@ -422,6 +439,7 @@ final class SearchRun {
         switch field {
         case .year, .rating, .favorite, .played, .added:
             return track.albumID.flatMap { albums[$0] }.flatMap { number(field, of: $0) }
+        case .suggested: return suggested?.place(of: track, on: track.albumID.flatMap { albums[$0] })
         case .length: return track.duration.map { $0 / 60 }
         case .bpm: return measured?.bpm
         case .dynamics: return measured?.dynamics

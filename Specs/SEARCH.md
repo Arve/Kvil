@@ -2,7 +2,7 @@
 
 Refer to SRCH-001 to SRCH-020 of `../SPECIFICATION.md`, D-085, D-086 and D-087. The documentation for users is `../Documentation/User/Search.md`, and MUST be kept in step with this file.
 
-**Status:** built, except `sort:suggested` (SRCH-021).
+**Status:** built.
 
 ## Places
 - Search is a section, with three levels: the top (field, history, saved searches), the results, and what is opened from them.
@@ -59,6 +59,19 @@ Refer to SRCH-001 to SRCH-020 of `../SPECIFICATION.md`, D-085, D-086 and D-087. 
 - The sidebar highlights the saved search whose results are open, until another search is opened with Return.
 - macOS closes the pages of a `NavigationStack` when another row of the sidebar is highlighted, also when Kvil does that itself. `AppSession.openPages` opens them again.
 
+## The suggested order
+`sort:suggested` (SRCH-021) is in `SuggestedOrder.swift`. Nothing is stored: the order follows from the day, the albums, and what the library knows about them.
+
+- Each album has a random number, made from its ID and the week. The week of an album begins on its own day, so a seventh of them get a new number each day. The day begins at 04:00.
+- The place is `−ln(random) / weight`, lowest first. An album with twice the weight comes near the top about twice as often.
+- `weight = stars · favorite · freshness`. Stars: 0.25, 0.5, 1, 1.5 and 2, and 1 without a rating. Favorite: 1.5. Freshness: 0.25 just after listening, 1 after 30 days, 1.5 after a year, and 1 if never played in Kvil.
+- Only listening before the day began counts. Ratings and favorites count at once.
+- An artist does not come again within four places, unless too few others are near.
+- Tracks have numbers of their own, with the weight of their album. Artists and genres have the place of the first of their albums.
+- It has no direction, and no number is shown for it.
+- Tried with a search that finds 158 albums, over four weeks: on average 8 of the first ten were there the day before, and 54 albums were among the first ten at some time.
+- When a search is saved, "Vary the order" writes it in the text, so that nothing is hidden. It is on from the start if the search has only operators, no `sort`, and no `saved`.
+
 ## The dynamics score
 `true peak − mean loudness of the loudest fifth of the track`, from the true peak and the counts of 0.4-second blocks in `measurements`. No file is read again.
 
@@ -69,5 +82,4 @@ Refer to SRCH-001 to SRCH-020 of `../SPECIFICATION.md`, D-085, D-086 and D-087. 
 Measurements are read when a search first needs them, and again when something has been measured (`Library.searchMeasurements`). With 12,000 tracks that takes 0.4 seconds, and later searches 0.03 (2026-12-28, M1).
 
 ## Later
-- `sort:suggested` (SRCH-021): an order that is the same all day and slowly changes. Each album gets a new random place once a week, a seventh of them each day at 04:00. Favorites, high ratings and what has not been heard for long come up more often, recently played albums and low ratings less often. Unrated albums are neutral, and nothing is left out. Albums by one artist are spread out. Playing counts from the next day. When a search is saved, a choice adds it, on by default if the search has only operators and no `sort`.
 - The recommendations in Home choose by themselves, and are kept apart from saved searches for now, though they MAY use the same engine with operators that are not shown, such as the time of day (D-087). Exempt artists (REC-014) are left out there, not in searches. The search engine SHOULD be able to give the set of matching albums without a view.

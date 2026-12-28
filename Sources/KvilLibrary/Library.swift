@@ -266,10 +266,16 @@ public actor Library {
                 try await store.albums(filter), try await store.tracks(filter), try await store.artists())
             if revision == self.revision { searchIndex = (filter, index) }
         }
+        var suggested: SuggestedOrder?
+        if query.sort?.field == .suggested {
+            var order = SuggestedOrder(now: .now)
+            order.heard = try await store.lastHeard(before: order.start)
+            suggested = order
+        }
         return try await Search.run(
             text, in: index, choices: try await store.searchChoices(),
             measurements: query.needsMeasurements ? try await searchMeasurements() : [:], target: target,
-            saved: saved)
+            saved: saved, suggested: suggested)
     }
 
     public func savedSearches() async throws -> [SavedSearch] { try await store.savedSearches() }

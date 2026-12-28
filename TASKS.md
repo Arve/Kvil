@@ -180,7 +180,7 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Checked:** with clicks in the real window, all seven sections go back to their own page.
 
 ### Task 2 — Search is a view of its own
-- **Status:** steps 1 to 3 are complete (2026-12-28). They are checked by the user. Step 4 is next.
+- **Status:** all four steps are built (2026-12-28). Steps 1 to 3 are checked by the user. Step 4 waits for the user's check.
 - **Requirements:** SRCH-003, SRCH-005 to SRCH-021, D-085 to D-087, `Specs/SEARCH.md`. Documentation for users: `Documentation/User/Search.md`.
 - **The problem it solves:** search for an album, open it, and click Home. The results stay on top of everything until the search is cleared with the cross in the field.
 - [x] **Step 1, the Search view:** the sidebar, both fields, suggestions, history, and results with a new presentation (SRCH-005 to SRCH-010, SRCH-015). The test of Home can go ahead after this.
@@ -199,7 +199,11 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Tests:** `Scripts/test.sh`, 438 pass (12 new). No existing test was changed.
   - **Checked:** in a real window with a copy of the library, with clicks on Back after saving and deleting.
   - **Performance:** a search with words takes as long as before (0.230 seconds with 100,000 tracks in a debug build, against 0.233; 12 runs of each).
-- [ ] **Step 4, `sort:suggested`** (SRCH-021), described under "Later" in `Specs/SEARCH.md`, with "Vary the order" in the window for saving.
+- [x] **Step 4, `sort:suggested`** (SRCH-021), with "Vary the order" in the window for saving. Waits for the user's check.
+  - **Files:** `SuggestedOrder.swift` (new), `SearchQuery.swift`, `SearchRun.swift`, `Search.swift`, `SavedSearch.swift`, `Library.swift`, `LibraryStore.swift`, `SavedSearches.swift`, `SearchView.swift`, and the translations.
+  - **Tests:** `Scripts/test.sh`, 447 pass (9 new). No existing test was changed.
+  - **Checked:** four weeks of one search with a copy of the library, and the window for saving.
+  - **Performance:** with 100,000 tracks, a search with words takes as long as before in an optimised build (17.5 ms, against 17.6; 6 rounds of 60 searches). The debug build is 3 % slower, without any change in what such a search does.
 - **Later, with Home:** the suggestions in Home are kept apart from saved searches for now (D-087).
 - Each step has its own branch. Remove what is finished from the note at the top of `Documentation/User/Search.md`.
 - **Later, documentation:** the developer documents could move to `Documentation/Developer`. A way to build the documentation for users comes after remote CI is set up.
