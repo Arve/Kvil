@@ -214,7 +214,11 @@ final class AlbumArtSaver {
         if entry.artist == nil { return String(localized: "Needs an artist and an album tag") }
         if entry.wasRemoved { return String(localized: "You removed what was found online.") }
         guard let answer = log.answer(for: entry) else { return String(localized: "Not searched for yet.") }
-        return answer.isUnmatched
+        return reason(answer)
+    }
+
+    static func reason(_ answer: AlbumArtLog.Answer) -> String {
+        answer.isUnmatched
             ? String(localized: "No clear match at MusicBrainz.")
             : String(localized: "Found at MusicBrainz, but the Cover Art Archive has no image.")
     }
