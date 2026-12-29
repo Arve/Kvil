@@ -43,6 +43,7 @@ The specification is a draft. Items marked `TBD` must not be guessed by an imple
 - `ARCHITECTURE.md`: modules, their boundaries and how they work.
 - `DECISIONS.md`: settled decisions and rationale.
 - `TASKS.md`: current implementation status.
+- `PORTING.md`: ideas for Linux and Windows, and the rules on copyright for such work. Nothing is planned yet.
 - `Specs/`: subsystem details.
 - `Documentation/User/`: documentation for users, such as [how to search](Documentation/User/Search.md).
 - `Schemas/`: machine-readable data contracts.
