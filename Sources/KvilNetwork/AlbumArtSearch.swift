@@ -95,7 +95,7 @@ public struct AlbumArtError: Error, Equatable {
         (isRefusal && limit != nil && !isForEveryone)
             || (service == .musicBrainz && network?.code == .secureConnectionFailed)
     }
-    /// Worth another try after a good while.
+    /// Worth another try after a while.
     public var isPassing: Bool { !isPersonal && (isRefusal || network != nil) }
 
     /// The blog of MusicBrainz names the first header (2026-12-29).

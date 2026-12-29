@@ -13,22 +13,19 @@ struct AlbumArtQueue: Codable, Equatable {
     /// A service that refused or could not be reached is left alone until then.
     struct Wait: Codable, Equatable {
         var until: Date
-        /// How many times in a row.
-        var count: Int
         var reason: String
     }
 
     var items: [Item] = []
     var waits: [AlbumArtError.Service: Wait] = [:]
 
-    /// MusicBrainz does not say how long to wait, so this is on the careful side. A little is added
-    /// at random, so that not every copy of Kvil comes back at the same time.
-    private static let minutes: [Double] = [15, 30, 60]
+    /// MusicBrainz lets a fixed number of requests from all its users through, and refuses the rest,
+    /// so a longer wait gives no better chance. In seconds, and random, so that not every copy of
+    /// Kvil comes back at the same time.
+    static let pause: ClosedRange<TimeInterval> = 60...90
 
     mutating func wait(for service: AlbumArtError.Service, _ reason: String, from now: Date) {
-        let count = waits[service]?.count ?? 0
-        let minutes = Self.minutes[min(count, Self.minutes.count - 1)] * .random(in: 1...1.2)
-        waits[service] = Wait(until: now + minutes * 60, count: count + 1, reason: reason)
+        waits[service] = Wait(until: now + .random(in: Self.pause), reason: reason)
     }
 
     /// The first album in the earliest round that needs nothing that has to wait.
