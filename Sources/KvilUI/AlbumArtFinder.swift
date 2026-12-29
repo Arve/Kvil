@@ -202,6 +202,8 @@ final class AlbumArtFinder {
         alert.informativeText = explanation
         alert.addButton(withTitle: String(localized: "Allow"))
         alert.addButton(withTitle: String(localized: "Don’t Allow")).keyEquivalent = "\u{1b}"
+        // Quitting counts as no. Otherwise macOS refuses to quit, without saying why.
+        alert.window.preventsApplicationTerminationWhenModal = false
         return alert
     }
 }

@@ -219,6 +219,8 @@ final class AlbumArtSaver {
         alert.informativeText = explanation
         alert.addButton(withTitle: String(localized: "Save"))
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+        // Quitting counts as no. Otherwise macOS refuses to quit, without saying why.
+        alert.window.preventsApplicationTerminationWhenModal = false
         return alert
     }
 

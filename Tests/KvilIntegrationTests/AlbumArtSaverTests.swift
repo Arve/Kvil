@@ -158,6 +158,12 @@ struct AlbumArtSaverTests {
         #expect(AlbumArtSaver.reason(entry, saver.log) == "Needs an artist and an album tag")
     }
 
+    @Test("META-009, SEC-003: an open question does not keep Kvil from quitting")
+    func quitting() {
+        #expect(!AlbumArtSaver.question(1).window.preventsApplicationTerminationWhenModal)
+        #expect(!AlbumArtFinder.question().window.preventsApplicationTerminationWhenModal)
+    }
+
     @Test("META-009: the question and the reasons in words")
     func wording() {
         let alert = AlbumArtSaver.question(25)
