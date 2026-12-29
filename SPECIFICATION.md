@@ -76,7 +76,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-006 | Compilation albums MUST be supported when album artist is missing. |
 | META-007 | External metadata lookup MUST require explicit user consent. |
 | META-008 | Artwork lookup MUST occur only following an explicit user request. |
-| META-009 | The scan confirmation interface MAY offer to write `cover.jpg` into an album folder. |
+| META-009 | The user MUST be able to save the album art that the application keeps as `cover.jpg` in the album folders, for the whole library or for one or more folders at once. It MUST only happen when the user starts it and has confirmed the number of albums. An existing image MUST NOT be replaced or deleted. Albums that could not be saved, with the reason, and albums without album art MUST be listed in Music Folders until the user clears the list or runs the command again. |
 | META-010 | Artwork operations MUST NOT modify original audio files. |
 | META-011 | A track is a compilation track if it carries the compilation flag, or its album artist is "Various Artists", "Various" or "VA" (ignoring case). Either is enough. Compilation tracks with the same album title form one "Various Artists" album across discs, as defined in 5.2.1. |
 | META-012 | Discs that are reasonably suspected to be one album MUST be merged or offered for merging, as defined in 5.2.1. |
@@ -92,7 +92,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-022 | An album MUST NOT be identified by its title and artist. Versions of one album, such as other masters or collections, stay separate (META-014). |
 | META-023 | An image in an album's folder MUST be accepted in any format that macOS can read. If an image is damaged, the next candidate MUST be tried. |
 | META-024 | The user MUST be able to search online for missing album art, for one album from its menu, or for one or more folders, with the folders below them, from the folder view. The search MUST run in the background without getting in the way, and only when the user starts it (META-008). |
-| META-025 | An image found online MUST be used only when the match is clear. It is stored by the application, never in music folders, and only for albums without album art of their own. |
+| META-025 | An image found online MUST be used only when the match is clear. It is stored by the application, in music folders only when the user asks for it (META-009), and only for albums without album art of their own. |
 | META-026 | The user MUST be able to tag albums with one or more languages, or as instrumental, from the context menu of an album, an artist (all of the artist's albums) and one or more folders (all albums in them). Tagging an artist or a folder MUST NOT replace what the user has set for an album by itself. The first language chosen for an album by itself MUST replace those from its artist or folder. The tag can be cleared, is a user correction (META-002), and is never taken from the language field in audio files, which is unreliable. |
 | META-027 | Language belongs to albums and tracks. An artist has none, so the menus for artists and folders MUST say that they tag all albums. The user MUST be able to give one or more tracks languages of their own from their context menu. A track follows its album until then. An album also counts the languages of its tracks. |
 
@@ -543,7 +543,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | META-014 | Editions in different folders (for example, a box set copy) MUST NOT be merged just because tags match. A future duplicate search MAY relate them. |
 | UI-020 | Windows MUST NOT use tabs. |
 | UI-021 | The cover shown MUST be, in order: one the user chose, an image in the album's folder, the embedded one, one found online (META-024). Otherwise a plain cover with title and artist is shown. |
-| UI-022 | The user MUST be able to choose a cover image for an album. It is stored by the app, never in music folders. |
+| UI-022 | The user MUST be able to choose a cover image for an album. It is stored by the app, in music folders only when the user asks for it (META-009). |
 | UI-023 | An album counts as recently played once one of its tracks has played to its end. |
 | UI-024 | Albums without a genre MUST be shown under "No genre". Genres MUST NOT be guessed. |
 | UI-025 | The application has one browsing window. |

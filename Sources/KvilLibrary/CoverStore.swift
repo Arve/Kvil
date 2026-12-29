@@ -3,7 +3,7 @@ import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Finds, scales and caches album covers. Only reads from music folders (META-010).
+/// Finds, scales and caches album covers. Music folders are only written to by `saveInFolder` (META-009).
 ///
 /// Order (UI-021): the user's choice, an image in the folder, the embedded one, then one that was
 /// found online. This only stores the last kind; `AlbumArtSearch` finds it (META-008).
@@ -122,6 +122,42 @@ public actor CoverStore {
     public func wasFoundRemoved(_ album: Int64) async -> Bool {
         guard let row = try? await store.foundArt(album) else { return false }
         return row == nil
+    }
+
+    // MARK: - Beside the music
+
+    /// Albums with art that the user chose or that was found online.
+    public func kept() async -> Set<Int64> { (try? await store.keptArt()) ?? [] }
+
+    /// Saves the art that Kvil keeps as `cover.jpg`, only when the user asks for it (META-009).
+    /// Kvil keeps its own copy.
+    public func saveInFolder(_ album: Int64) async -> FolderArtResult {
+        let choice = (try? await store.chosenCover(album)) ?? nil
+        let file: URL
+        if let choice {
+            file = chosen.appending(path: choice)
+        } else if let online = await foundFile(album) {
+            file = found.appending(path: online)
+        } else {
+            return .failed(.unreadable)
+        }
+        guard let image = try? Data(contentsOf: file), !image.isEmpty else { return .failed(.unreadable) }
+        guard let tracks = try? await store.coverFiles(album), !tracks.isEmpty
+        else { return .failed(.unavailable) }
+        let folders = Set(tracks.map { parentFolder($0.path) })
+        guard let targets = FolderArt.targets(folders) else { return .failed(.unclearFolder) }
+        let isAbove = targets.isDisjoint(with: folders)
+        let roots = ((try? await store.roots()) ?? []).map(\.path)
+        for folder in targets {
+            // The folder above the discs may be outside what the user has added.
+            guard roots.contains(where: { folder == $0 || folder.hasPrefix($0 + "/") })
+            else { return .failed(.unclearFolder) }
+            guard (try? await store.hasOtherAlbums(than: album, in: folder, orBelow: isAbove)) == false
+            else { return .failed(.sharedFolder) }
+        }
+        return await withCheckedContinuation { continuation in
+            Self.files.async { continuation.resume(returning: FolderArt.save(image, in: targets.sorted())) }
+        }
     }
 
     private func foundFile(_ album: Int64) async -> String? {

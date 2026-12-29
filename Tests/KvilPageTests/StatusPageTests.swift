@@ -31,6 +31,25 @@ struct StatusPageTests {
         #expect(FileManager.default.fileExists(atPath: shop.rig.folder.appending(path: "music/Alpha/1.aiff").path))
     }
 
+    @Test("META-009: album art is saved from the overview, which lists what is left")
+    func albumArt() async throws {
+        let shop = try await Shop()
+        let (saver, model) = (shop.session.artSaver, shop.rig.model)
+        var shown: [[String]] = []
+        let screen = Screen(
+            LibraryStatusView(
+                model: model, removedFromQueue: [], addFolders: {}, saver: saver, showInFinder: { shown.append($0) }),
+            height: 2_400)
+        await screen.waitFor("Album Art")
+        try await screen.press("Save Album Art in Folders…")
+        await screen.waitFor("No new album art to save. Without album art: 3 albums.")
+        await screen.waitFor("Without album art (3)")
+        #expect(shown.isEmpty)
+        try await screen.press("Clear")
+        await screen.waitUntilGone("Without album art (3)")
+        #expect(saver.log.run == nil)
+    }
+
     @Test("META-012: an unclear grouping is answered with Yes or No", arguments: [true, false])
     func suggestions(accept: Bool) async throws {
         let shop = try await Shop { rig in

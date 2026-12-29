@@ -271,7 +271,13 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - [x] **Album art cannot be searched for from a single.** Reported by the user (2026-12-29). Fixed (2026-12-29). Waits for the user's check.
   - **Cause:** singles were left out on purpose, because a single often has the name of an album. The command was hidden, and nothing said why.
   - **Now** (META-024, META-025): the command is there for singles too, and a search of a folder includes them. Only a single with one track at MusicBrainz matches, and only when no album has the same artist and title. Without an artist or an album tag the command is disabled, and says why.
+  - **The user's check so far (2026-12-29):** the search runs for a single, and found no image. A search that finds one has not been seen yet, because no single in the library fits.
   - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `LibraryModel.swift`, `AlbumView.swift`, `AlbumGrid.swift`, and the translations. **Tests:** 3 new. The end of the test that singles are not looked up was changed, because it required the old behaviour.
+- [x] **Save all album art in the music folders** (META-009, META-025, UI-022, D-089). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check.
+  - **Now:** one command for the whole library or for folders, with one question, and a log in Music Folders with what was not saved and what has no album art, and why.
+  - A search now tells "no clear match" apart from "a match without an image". One line in the test of a search without an image was changed for it.
+  - **Files:** `FolderArt.swift`, `AlbumArtSaver.swift` (new), `CoverStore.swift`, `LibraryStore.swift`, `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `LibraryModel.swift`, `AppSession.swift`, `LibraryStatusView.swift`, `FolderBrowserView.swift`, `RootView.swift`, and the translations. The database is unchanged.
+  - **Tests:** 14 new, only in temporary folders.
 
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.

@@ -138,7 +138,7 @@ struct AlbumArtSearchTests {
         let none = FakeService(["musicbrainz": [(json([release("a")]), 200)]])
         #expect(try await none.search().find(query) == .nothing)
         let unclear = FakeService(["musicbrainz": [(json([]), 200)]])
-        #expect(try await unclear.search().find(query) == .nothing)
+        #expect(try await unclear.search().find(query) == .noMatch)
         #expect(unclear.requests.count == 1)
     }
 

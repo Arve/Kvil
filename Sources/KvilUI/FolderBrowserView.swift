@@ -87,7 +87,8 @@ struct FolderBrowserView: View {
     @ViewBuilder private var detail: some View {
         if browser.selectedFolders.isEmpty {
             LibraryStatusView(
-                model: session.model, removedFromQueue: session.queueNotice.titles, addFolders: addFolders)
+                model: session.model, removedFromQueue: session.queueNotice.titles, addFolders: addFolders,
+                saver: session.artSaver, showInFinder: session.showInFinder)
         } else {
             FolderDetailView(folders: browser.selectedFolders, session: session)
         }
@@ -137,6 +138,8 @@ private struct FolderCommands: View {
         GroupingCommands(folders: folders, session: session)
         Divider()
         Button("Find Missing Album Art") { session.findAlbumArt(in: folders) }
+        Button("Save Album Art in Folders…") { session.saveAlbumArt(in: folders) }
+            .disabled(session.artSaver.isRunning)
         LanguageMenu(target: .folders(session.browser.tree.musicFolders(in: folders)), session: session)
         Divider()
         Button("Show in Finder") { session.showInFinder(folders.sorted()) }

@@ -25,6 +25,9 @@ Key invariants:
 - Scaled covers are cached in `~/Library/Caches/Kvil/Covers`; chosen covers are in `~/Library/Application Support/Kvil/Covers`. "No cover" is remembered too, until the files change or the album is opened.
 - Images in a folder count in any format that macOS can read. The usual names come first (`cover`, `folder`, `front`, `album`, `artwork`), or else the only image there is. A damaged image counts as none (META-023).
 - Album art found online is in `~/Library/Application Support/Kvil/FoundArt`, with a row in `found_art` (schema 8). A row without a file means that the user removed it, so a search of folders leaves that album alone.
+- Album art is saved in music folders by `FolderArt` (META-009), as an exact copy of what Kvil keeps, which is always JPEG and at most 1400 pixels. Kvil keeps its own copy. The file is opened with `O_EXCL`, so macOS refuses to replace one. If the same image is there already, nothing is reported.
+- `Album/CD1` and `Album/CD2` get one image in `Album`. `Album - CD1` and `Album - CD2` get one each, because the folder above them holds other albums. Other albums in several folders are skipped, and so are folders that hold more than one album, or that are above what the user has added.
+- `AlbumArt.json`, beside the database, holds the log of the last run and what each online search answered. An answer counts only while the album has the same artist and title.
 - Opening an album on a network folder checks that folder for changes, at most every five minutes (LIB-008).
 - Schema 3 records which version of the tag reader last read each file. Raise `AudioFileReader.version` when more tags are read, and the next scan rereads older files once.
 - A correction equal to the tag is not stored. A batch of corrections is applied completely or not at all, with one regrouping.

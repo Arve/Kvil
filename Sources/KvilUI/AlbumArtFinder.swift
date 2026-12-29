@@ -35,6 +35,8 @@ final class AlbumArtFinder {
         guard let window = self?.window else { return false }
         return await Self.question().beginSheetModal(for: window) == .alertFirstButtonReturn
     }
+    /// Told what each search answered. Nil when art was found.
+    @ObservationIgnored var note: (LibraryAlbum, AlbumArtLog.Answer?) -> Void = { _, _ in }
     private let model: LibraryModel
     private let search: Search?
     private let defaults: UserDefaults?
@@ -107,9 +109,16 @@ final class AlbumArtFinder {
             state = .searching(done: done, total: albums.count)
             let album = albums[done]
             do {
-                if let query = Self.query(album), case .found(let image) = try await search(query),
-                    await model.keepFoundArt(image, for: album.id)
-                { found += 1 }
+                if let query = Self.query(album) {
+                    let answer = try await search(query)
+                    if case .found(let image) = answer, await model.keepFoundArt(image, for: album.id) {
+                        found += 1
+                        note(album, nil)
+                    } else {
+                        note(album, .init(
+                            artist: query.artist, title: query.title, isUnmatched: answer == .noMatch))
+                    }
+                }
                 inRow = 0
             } catch {
                 if Task.isCancelled { break }
@@ -215,7 +224,9 @@ struct FindAlbumArtButton: View {
 extension View {
     /// An overlay, because it must not take part in the size of the page. As a safe area it once
     /// pushed all of the content out of the window: macOS asked for its height at almost no width.
-    func albumArtStatus(_ finder: AlbumArtFinder, _ queue: QueueNotice? = nil) -> some View {
+    func albumArtStatus(
+        _ finder: AlbumArtFinder, _ queue: QueueNotice? = nil, _ saver: AlbumArtSaver? = nil
+    ) -> some View {
         overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 if let queue, let text = queue.text {
@@ -223,6 +234,7 @@ extension View {
                         Button("Close", systemImage: "xmark.circle.fill") { queue.dismiss() }.help("Close")
                     }
                 }
+                if let saver { SavingStatus(saver: saver) }
                 AlbumArtStatus(finder: finder)
             }
         }
@@ -250,22 +262,54 @@ private struct AlbumArtStatus: View {
         switch finder.state {
         case .idle: EmptyView()
         case .checking(let done, let total):
-            working(String(localized: "Checking for missing album art"), done, total)
+            WorkingRow(
+                text: String(localized: "Checking for missing album art"), done: done, total: total,
+                stop: finder.stop)
         case .searching(let done, let total):
-            working(
-                String(localized: "Searching for album art: \((done + 1).formatted()) of \(total.formatted())"),
-                done, total)
+            WorkingRow(
+                text: String(localized: "Searching for album art: \((done + 1).formatted()) of \(total.formatted())"),
+                done: done, total: total, stop: finder.stop)
         case .finished(let text):
             StatusRow(text: text) {
                 Button("Close", systemImage: "xmark.circle.fill") { finder.dismiss() }.help("Close")
             }
         }
     }
+}
 
-    private func working(_ text: String, _ done: Int, _ total: Int) -> some View {
+/// META-009
+private struct SavingStatus: View {
+    let saver: AlbumArtSaver
+
+    var body: some View {
+        switch saver.state {
+        case .idle: EmptyView()
+        case .saving(let done, let total):
+            WorkingRow(
+                text: String(localized: "Saving album art: \((done + 1).formatted()) of \(total.formatted())"),
+                done: done, total: total, stop: saver.stop)
+        case .checking(let done, let total):
+            WorkingRow(
+                text: String(localized: "Checking for missing album art"), done: done, total: total,
+                stop: saver.stop)
+        case .finished(let text):
+            StatusRow(text: text + " " + String(localized: "See Music Folders.")) {
+                Button("Close", systemImage: "xmark.circle.fill") { saver.dismiss() }.help("Close")
+            }
+        }
+    }
+}
+
+private struct WorkingRow: View {
+    let text: String
+    let done: Int
+    let total: Int
+    let stop: () -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             StatusRow(text: text) {
-                Button("Stop", systemImage: "stop.circle.fill") { finder.stop() }.help("Stop")
+                Button("Stop", systemImage: "stop.circle.fill", action: stop).help("Stop")
             }
             ProgressView(value: Double(done), total: Double(max(1, total)))
                 .controlSize(.small).padding([.horizontal, .bottom], 12)
