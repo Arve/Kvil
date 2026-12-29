@@ -139,8 +139,21 @@ struct AlbumArtFinderTests {
         service.answer = { _ in .nothing }
         finder.stop()
         finder.find(try #require(rig.albums("Two").first))
-        #expect(await eventually { result == "Found album art for 0 of 1 album." })
+        #expect(await eventually {
+            result == "Found album art for 0 of 1 album. Found at MusicBrainz, but the Cover Art Archive has no image."
+        })
         #expect(service.queries.count == 2)
+    }
+
+    @Test("META-024: the message for one album says why nothing was found, and for more it does not")
+    func reasonInMessage() async throws {
+        try await scan(["One", "Two"])
+        service.answer = { _ in .noMatch }
+        finder.find(try #require(rig.albums("One").first))
+        #expect(await eventually { result == "Found album art for 0 of 1 album. No clear match at MusicBrainz." })
+        finder.dismiss()
+        finder.find(in: folders(["One", "Two"]))
+        #expect(await eventually { result == "Found album art for 0 of 2 albums." })
     }
 
     @Test("META-024: it gives up when the services cannot be reached, and says so")

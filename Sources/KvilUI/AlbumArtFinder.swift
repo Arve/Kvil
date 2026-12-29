@@ -99,6 +99,7 @@ final class AlbumArtFinder {
         var (done, found, inRow) = (0, 0, 0)
         var failures: [String] = []
         var (failed, isRefused) = (0, false)
+        var unanswered: AlbumArtLog.Answer?  // The last album that nothing was found for.
         while !Task.isCancelled, inRow < 3 {
             while !requests.isEmpty, !Task.isCancelled {
                 state = .checking(done: 0, total: 0)
@@ -115,8 +116,9 @@ final class AlbumArtFinder {
                         found += 1
                         note(album, nil)
                     } else {
-                        note(album, .init(
-                            artist: query.artist, title: query.title, isUnmatched: answer == .noMatch))
+                        unanswered = .init(
+                            artist: query.artist, title: query.title, isUnmatched: answer == .noMatch)
+                        note(album, unanswered)
                     }
                 }
                 inRow = 0
@@ -139,7 +141,8 @@ final class AlbumArtFinder {
         } else {
             state = .finished(
                 Self.summary(
-                    found: found, of: albums.count, failures: failures,
+                    found: found, of: albums.count, reason: unanswered.map { AlbumArtSaver.reason($0) },
+                    failures: failures,
                     notSearched: wasStopped ? 0 : albums.count - done + failed))
         }
         if !wasStopped { requests = [] }  // Out of reach, so the rest would fail too.
@@ -156,12 +159,15 @@ final class AlbumArtFinder {
         return AlbumArtQuery(artist: artist, title: title, trackCount: album.trackCount, isSingle: album.isSingle)
     }
 
-    /// Each reason why an album could not be looked up is given once.
-    static func summary(found: Int, of total: Int, failures: [String], notSearched: Int) -> String {
+    /// Each reason why an album could not be looked up is given once. Why nothing was found is only
+    /// told for a single album. For more, the list in Music Folders has it.
+    static func summary(
+        found: Int, of total: Int, reason: String? = nil, failures: [String], notSearched: Int
+    ) -> String {
         guard total > 0 else { return String(localized: "No album art is missing.") }
         let albums = LibraryText.count(total, "album", "albums")
         let text = String(localized: "Found album art for \(found.formatted()) of \(albums).")
-        guard !failures.isEmpty else { return text }
+        guard !failures.isEmpty else { return total == 1 ? [text, reason].compactMap { $0 }.joined(separator: " ") : text }
         var parts = [text] + failures
         if notSearched > 0, total > 1 {
             let albums = LibraryText.count(notSearched, "album", "albums")
