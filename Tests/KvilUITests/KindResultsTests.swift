@@ -12,6 +12,7 @@ struct KindResultsTests {
         let text = HitValues.text([.bass, .bpm, .dynamics, .year], [81.6, nil, 9.25, 1997])
         #expect(text == "bass \(MeasuredValue.text(82, decimals: 0...0)) · dynamics \(MeasuredValue.text(9.25)) · year 1997")
         #expect(HitValues.text([], []).isEmpty)
+        #expect(HitValues.text([.length], [270]) == "length 4:30")
     }
 
     @Test("SRCH-019: a genre opens a page that can be reopened, until no album has it")

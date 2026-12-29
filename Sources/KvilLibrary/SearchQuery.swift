@@ -48,7 +48,7 @@ struct SearchQuery {
     enum Value {
         case text(String)
         case regex(Regex<AnyRegexOutput>)
-        /// Numbers, and ages in days.
+        /// Numbers, ages in days, and lengths in seconds.
         case number(Limits)
         /// The value is known to be missing, such as `played:never`.
         case none
@@ -58,11 +58,11 @@ struct SearchQuery {
         var from = -Double.infinity
         var to = Double.infinity
         var includesEnds = true
-        /// Asks for one number, so decimals do not matter.
-        var isExact = false
+        /// Asks for one number, so what is finer than this does not matter.
+        var step: Double?
 
         func contains(_ value: Double) -> Bool {
-            let value = isExact ? value.rounded() : value
+            let value = step.map { (value / $0).rounded() * $0 } ?? value
             return includesEnds ? value >= from && value <= to : value > from && value < to
         }
     }
@@ -363,20 +363,59 @@ struct SearchQuery {
         if let sign = text.first, sign == ">" || sign == "<" {
             let rest = text.dropFirst()
             guard !rest.isEmpty else { return nil }
-            let value = try number(rest)
+            let value = try field == .length ? length(rest).seconds : number(rest)
             return sign == ">"
                 ? Limits(from: value, includesEnds: false) : Limits(to: value, includesEnds: false)
         }
         if let dash = text.dropFirst().firstIndex(of: "-") {
             let (low, high) = (text[..<dash], text[text.index(after: dash)...])
-            let from = try number(low)
+            // In `3-5m`, the unit is for both.
+            let from = try field == .length ? length(low, unit(high) ?? "m").seconds : number(low)
             guard !high.isEmpty else { return Limits(from: from) }
-            let to = try number(high)
+            let to = try field == .length ? length(high, unit(low) ?? "m").seconds : number(high)
             return Limits(from: min(from, to), to: max(from, to))
+        }
+        if field == .length {
+            let (seconds, step) = try length(text[...])
+            return Limits(from: seconds, to: seconds, step: step)
         }
         let value = try number(text[...])
         // An age such as `added:30d` means within that time.
         if field.content == .age { return Limits(to: value) }
-        return Limits(from: value, to: value, isExact: value == value.rounded())
+        return Limits(from: value, to: value, step: value == value.rounded() ? 1 : nil)
+    }
+
+    private static func unit(_ text: Substring) -> Character? { text.first { "hms".contains($0) } }
+
+    /// `45s`, `4m`, `1h`, `4m30s`, `4:30` or `1:02:03`. `usual` is the unit of a number without one.
+    /// The step is a second or a minute, whichever the text is written in.
+    private static func length(_ text: Substring, _ usual: Character = "m") throws -> (seconds: Double, step: Double) {
+        func number(_ text: Substring) throws -> Double {
+            guard text.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }), let value = Double(text) else {
+                throw misunderstood
+            }
+            return value
+        }
+        if text.contains(":") {
+            var parts = text.split(separator: ":", omittingEmptySubsequences: false)
+            if parts.last?.isEmpty == true { parts[parts.count - 1] = "0" }  // Still being typed.
+            guard (2...3).contains(parts.count), !text.contains(".") else { throw misunderstood }
+            let values = try parts.map(number)
+            guard values.dropFirst().allSatisfy({ $0 < 60 }) else { throw misunderstood }
+            return (values.reduce(0) { $0 * 60 + $1 }, 1)
+        }
+        let units: [Character] = ["h", "m", "s"], sizes = [3_600.0, 60, 1]
+        var (rest, seconds, last) = (text, 0.0, nil as Int?)
+        repeat {
+            let digits = rest.prefix { !units.contains($0) }
+            let value = try number(digits)
+            rest = rest.dropFirst(digits.count)
+            // In `4m30`, the seconds are still being typed.
+            let unit = rest.popFirst().flatMap(units.firstIndex) ?? last.map { $0 + 1 } ?? units.firstIndex(of: usual)!
+            guard unit < units.count, unit > last ?? -1 else { throw misunderstood }
+            seconds += value * sizes[unit]
+            last = unit
+        } while !rest.isEmpty
+        return (seconds, last == 2 || text.contains(".") ? 1 : 60)
     }
 }

@@ -110,7 +110,7 @@ Kvil measures your music in the background. New music can be found this way once
 | Operator | Tells you | Example |
 |---|---|---|
 | `bpm:` | Tempo, in beats per minute. `bpm:0` finds music without a clear beat | `bpm:73-113` |
-| `length:` | Length of the track, in minutes | `length:>10` |
+| `length:` | Length of the track | `length:>4m30s` |
 | `dynamics:` | How much punch the mastering has left. Most music is between 7 and 14 | `dynamics:>12` |
 | `range:` | The difference between quiet and loud passages, in LU | `range:>10` |
 | `il:` | Loudness in LUFS, written without the minus. **A higher number is quieter** | `il:>15` |
@@ -121,6 +121,8 @@ Kvil measures your music in the background. New music can be found this way once
 | `busyness:` | From few (0) to many (100) notes and hits | `busyness:>70` |
 
 The last four compare a track with the rest of your library: `bass:>80` finds tracks with more bass than 80 % of your music.
+
+Write lengths as seconds (`45s`), minutes (`4m`), hours (`1h`) or as in the track list (`4:30`). `length:>1m` means longer than a minute, and `length:3m-5m` means from three to five minutes. `length:4m` means about four minutes, and `length:4:30` means exactly that. A number without a unit is in minutes. In `played:` and `added:`, `m` means months instead.
 
 ## When a whole album matches
 Some information, such as tempo, belongs to a single track. An album is found when at least half of its tracks match. Other tracks that match are listed under Tracks. A minus leaves out exactly the albums that would be found without it.

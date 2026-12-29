@@ -34,6 +34,7 @@ Refer to SRCH-001 to SRCH-020 of `../SPECIFICATION.md`, D-085, D-086 and D-087. 
 | `dynamics` | Full pass | The average of its tracks matches |
 | `il`, `attenuation` | Full pass | Its loudest track matches (as NORM-011) |
 
+- `length` is in whole seconds, as it is shown. It is written `45s`, `4m`, `1h`, `4m30s`, `4:30` or `1:02:03`. A number without a unit is in minutes, but in a range it takes the unit of the other number (`3-5m`). One length without seconds is matched to the nearest minute, and others to the second.
 - `il` is Integrated Loudness without its minus, so a higher number is quieter.
 - `attenuation` is the difference between the album and the user's target (NORM-012), never below 0. It follows the target, but not the mode of normalization or the protection against overs.
 - `bass`, `brightness`, `hardness` and `busyness` go from 0 to 100: the share of the library with a lower value.
