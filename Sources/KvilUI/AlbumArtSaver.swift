@@ -47,6 +47,8 @@ final class AlbumArtSaver {
     enum State: Equatable {
         case idle
         case saving(done: Int, total: Int)
+        /// Looking for what is not saved yet.
+        case preparing(done: Int, total: Int)
         /// Looking for albums without album art.
         case checking(done: Int, total: Int)
         case finished(String)
@@ -55,6 +57,8 @@ final class AlbumArtSaver {
     private(set) var state = State.idle
     private(set) var log: AlbumArtLog
     var isRunning: Bool { worker != nil }
+    /// The log lacks the albums without album art until this is done.
+    var isChecking: Bool { if case .checking = state { true } else { false } }
     private var worker: Task<Void, Never>?
 
     @ObservationIgnored weak var window: NSWindow?
@@ -101,29 +105,45 @@ final class AlbumArtSaver {
     }
 
     private func run(_ folders: Set<String>?) async {
-        state = .checking(done: 0, total: 0)
+        state = .preparing(done: 0, total: 0)
         let albums = await model.everyAlbum(in: folders)
         let kept = await model.albumsWithKeptArt()
         let own = albums.filter { kept.contains($0.id) }
-        if !own.isEmpty {
-            guard await ask(own.count), !Task.isCancelled else {
+        var run = AlbumArtLog.Run()
+        func note(_ problem: FolderArtProblem, _ album: LibraryAlbum) async {
+            var entry = await entry(album)
+            entry.problem = problem
+            run.problems.append(entry)
+        }
+        // First without writing, so that the question is only about what is left to save.
+        var waiting: [LibraryAlbum] = []
+        for (index, album) in own.enumerated() {
+            if Task.isCancelled { break }
+            state = .preparing(done: index, total: own.count)
+            switch await model.saveArtInFolder(album.id, isTrial: true) {
+            case .saved: waiting.append(album)
+            case .alreadySaved: break
+            case .failed(let problem): await note(problem, album)
+            }
+        }
+        if !waiting.isEmpty {
+            guard !Task.isCancelled, await ask(waiting.count), !Task.isCancelled else {
                 state = .idle
                 return
             }
         }
-        var run = AlbumArtLog.Run()
-        for (index, album) in own.enumerated() {
+        for (index, album) in waiting.enumerated() {
             if Task.isCancelled { break }
-            state = .saving(done: index, total: own.count)
+            state = .saving(done: index, total: waiting.count)
             switch await model.saveArtInFolder(album.id) {
             case .saved: run.saved += 1
             case .alreadySaved: break
-            case .failed(let problem):
-                var entry = await entry(album)
-                entry.problem = problem
-                run.problems.append(entry)
+            case .failed(let problem): await note(problem, album)
             }
         }
+        // Shown at once, because the rest takes minutes on a network drive.
+        run.date = Date()
+        log.run = run
         let others = albums.filter { !kept.contains($0.id) }
         for (index, album) in others.enumerated() {
             if Task.isCancelled { break }

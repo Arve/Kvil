@@ -137,6 +137,9 @@ private struct AlbumArtSection: View {
                         Text(AlbumArtSaver.summary(run))
                         Text(run.date.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption).foregroundStyle(.secondary)
+                        if saver.isChecking {
+                            Text("Checking for missing album art").font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                     Spacer()
                     Button("Clear") { saver.dismissLog() }.disabled(saver.isRunning)

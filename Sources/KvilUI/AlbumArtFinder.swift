@@ -284,6 +284,10 @@ private struct SavingStatus: View {
     var body: some View {
         switch saver.state {
         case .idle: EmptyView()
+        case .preparing(let done, let total):
+            WorkingRow(
+                text: String(localized: "Checking which album art is already saved"), done: done, total: total,
+                stop: saver.stop)
         case .saving(let done, let total):
             WorkingRow(
                 text: String(localized: "Saving album art: \((done + 1).formatted()) of \(total.formatted())"),

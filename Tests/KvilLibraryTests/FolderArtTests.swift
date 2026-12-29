@@ -36,6 +36,8 @@ struct FolderArtTests {
         let (covers, album) = try await scan()
         #expect(await covers.kept() == [album])
         let before = try folder.contents("music")
+        #expect(await covers.saveInFolder(album, isTrial: true) == .saved)
+        #expect(try folder.contents("music") == before)
         #expect(await covers.saveInFolder(album) == .saved)
         #expect(try Data(contentsOf: folder.file("music/Rites/cover.jpg")) == kept())
         var after = try folder.contents("music")
