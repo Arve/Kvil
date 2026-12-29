@@ -509,7 +509,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-017 | How does the user say that an album belongs to several artists, so that it appears under each of them? Example: "Pete Namlook & Klaus Schulze & Bill Laswell". Tags cannot express this reliably, so Kvil must not split names by itself. Needs an addition to the database, which today has one artist for each album. |
 | TBD-018 | (P10) What does a menu bar icon show about what is playing, and what can be controlled from it? Discussed with the user when P10 starts. |
 | TBD-019 | (P11) What do widgets for the sidebar (Notification Center) and the desktop show, and what can be controlled from them? Discussed with the user when P11 starts. |
-| TBD-020 | (P12) How do Philips Hue lights follow the album artwork? Settled by the user: the design MUST allow other kinds of light later. Everything else is discussed when P12 starts. |
+| TBD-020 | (P12) How do lights follow the album artwork? **Partly resolved (2026-12-29): see section 19.** Still open: covers that are black and white or very dark, whether lights that are off may be turned on, what happens when the user changes the lights while music plays, what happens on pause and if Kvil quits unexpectedly, and whether returning to how the lights were is the default. HomeKit is not planned: Apple does not offer it to native Mac apps, only through Mac Catalyst. The rest is discussed when P12 starts. |
 | TBD-021 | (P7) Recommendations. **Partly resolved (D-079): similar albums on the album page, and a row in Home that follows the time of day (REC-001 to REC-013).** **Similarity is resolved (2026-12-27): a test chose the measurements and weights, and all files are analysed (`Specs/RECOMMENDATIONS.md`).** **Home learns from the user's own listening, without defaults for the time of day (D-088, REC-015, REC-016).** Still open: the numbers for Home, which automatic tests with made-up listeners decide. Language as a part of similarity is left for a future version. |
 | TBD-022 | (P14) Languages. **Resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Measured values look the same in every language (UI-042). |
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. |
@@ -637,3 +637,17 @@ A requirement change MUST be reflected here before the corresponding implementat
 | NORM-037 | Each folder that holds tracks MUST get one sidecar (section 9.3), named after the folder. It is written when every track of the folder and of its albums is measured or has failed, and again only when its contents change. It replaces the old file in one step. |
 | NORM-038 | A file with the sidecar's name that is not understood, is a link, or was made by a newer version MUST be left alone and reported. |
 | NORM-039 | A sidecar that cannot be written MUST be reported with its full path and the reason, and tried again later. Playback is not affected. |
+
+## 19. Lights
+
+Asked for by the user (2026-12-25 and 2026-12-29). Planned as P12, and not started. Open questions are in TBD-020.
+
+| ID | Requirement |
+|---|---|
+| LIGHT-001 | Lights in the home MUST be able to follow the colours of the album cover. |
+| LIGHT-002 | The design MUST allow other kinds of light later. The Philips Hue Bridge comes first, and Home Assistant next. |
+| LIGHT-003 | When the music stops, the lights MUST return to a scene that the user has chosen from the lighting system, or to how they were when playback started. |
+| LIGHT-004 | There MUST be two modes. In the static mode, the lights keep the colours of the cover. In the dynamic mode, they fade gently between its colours over minutes. |
+| LIGHT-005 | The dynamic mode MUST NOT be a light show. A control SHOULD let the user change its speed. |
+| LIGHT-006 | The user MUST be able to pick rooms or groups that are already set up in the lighting system. |
+| LIGHT-007 | Only interfaces that the maker or project documents may be used. |
