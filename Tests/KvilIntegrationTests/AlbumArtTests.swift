@@ -258,7 +258,10 @@ struct AlbumArtFinderTests {
             if minutes.count == 5 { try? await Task.sleep(for: .seconds(60)) } else { now += seconds }
         })
         service.answer = { query in
-            if query.release != nil { return .found(Self.picture) }
+            if query.release != nil {
+                #expect(minutes.count == 5, "Without waiting for MusicBrainz")
+                return .found(Self.picture)
+            }
             throw AlbumArtError(status: 503, service: .musicBrainz, limit: "global")
         }
         finder.find(in: folders(["A", "B"]))
