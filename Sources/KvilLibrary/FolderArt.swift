@@ -36,8 +36,8 @@ enum FolderArt {
         return markers.contains("") ? nil : folders
     }
 
-    /// All folders are looked at before anything is written.
-    static func save(_ image: Data, in folders: [String]) -> FolderArtResult {
+    /// All folders are looked at before anything is written. A trial only tells what would come of it.
+    static func save(_ image: Data, in folders: [String], isTrial: Bool = false) -> FolderArtResult {
         var missing: [String] = []
         for folder in folders {
             guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder)
@@ -48,7 +48,7 @@ enum FolderArt {
             guard CoverStore.images(names).isEmpty else { return .failed(.hasImage) }
             missing.append(folder)
         }
-        for folder in missing {
+        for folder in missing where !isTrial {
             let code = write(image, to: folder + "/" + name)
             if code != 0 { return .failed(code == EEXIST ? .hasImage : .notWritten(code)) }
         }

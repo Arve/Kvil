@@ -278,6 +278,10 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - A search now tells "no clear match" apart from "a match without an image". One line in the test of a search without an image was changed for it.
   - **Files:** `FolderArt.swift`, `AlbumArtSaver.swift` (new), `CoverStore.swift`, `LibraryStore.swift`, `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `LibraryModel.swift`, `AppSession.swift`, `LibraryStatusView.swift`, `FolderBrowserView.swift`, `RootView.swift`, and the translations. The database is unchanged.
   - **Tests:** 14 new, only in temporary folders.
+  - **The user's check (2026-12-29):** saving works, for a folder and for the whole library, and the log makes sense. Two faults, fixed the same day, wait for a new check:
+    - The question counted albums that were saved already. It now counts what is left, and is not asked when nothing is.
+    - The log did not seem to change until the page was opened again. This could not be reproduced. The old log stayed until every other album had been checked, which is a likely cause, so the result is now shown as soon as the saving is done.
+    - Found on the way: Kvil could not be quit while the question was open, and nothing said why. Quitting now counts as Cancel, also for the question about searching online.
 
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.

@@ -202,6 +202,8 @@ final class AlbumArtFinder {
         alert.informativeText = explanation
         alert.addButton(withTitle: String(localized: "Allow"))
         alert.addButton(withTitle: String(localized: "Don’t Allow")).keyEquivalent = "\u{1b}"
+        // Quitting counts as no. Otherwise macOS refuses to quit, without saying why.
+        alert.window.preventsApplicationTerminationWhenModal = false
         return alert
     }
 }
@@ -284,6 +286,10 @@ private struct SavingStatus: View {
     var body: some View {
         switch saver.state {
         case .idle: EmptyView()
+        case .preparing(let done, let total):
+            WorkingRow(
+                text: String(localized: "Checking which album art is already saved"), done: done, total: total,
+                stop: saver.stop)
         case .saving(let done, let total):
             WorkingRow(
                 text: String(localized: "Saving album art: \((done + 1).formatted()) of \(total.formatted())"),

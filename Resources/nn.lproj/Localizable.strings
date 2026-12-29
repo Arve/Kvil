@@ -52,6 +52,7 @@
 "Browsing" = "Blaing";
 "Cancel" = "Avbryt";
 "Checking for missing album art" = "Ser etter manglande omslagsbilete";
+"Checking which album art is already saved" = "Kontrollerer kva for omslagsbilete som alt er lagra";
 "Choose Album Art…" = "Vel omslagsbilete …";
 "Choose a section" = "Vel ein del av biblioteket";
 "Choose the folders that hold your music. Your files are never changed." = "Vel mappene der musikken din ligg. Filene dine blir aldri endra.";

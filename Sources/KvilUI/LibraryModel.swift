@@ -410,8 +410,8 @@ public final class LibraryModel {
 
     func albumsWithKeptArt() async -> Set<Int64> { await library?.covers.kept() ?? [] }
 
-    func saveArtInFolder(_ album: Int64) async -> FolderArtResult {
-        await library?.covers.saveInFolder(album) ?? .failed(.unavailable)
+    func saveArtInFolder(_ album: Int64, isTrial: Bool = false) async -> FolderArtResult {
+        await library?.covers.saveInFolder(album, isTrial: isTrial) ?? .failed(.unavailable)
     }
 
     func wasFoundArtRemoved(_ album: Int64) async -> Bool {

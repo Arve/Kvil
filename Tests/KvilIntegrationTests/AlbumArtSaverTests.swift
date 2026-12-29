@@ -50,7 +50,7 @@ struct AlbumArtSaverTests {
         saver.save()
         #expect(await eventually { result != nil })
         #expect(result == "Saved album art for 2 albums. Not saved: 1 album. Without album art: 2 albums.")
-        #expect(asked == [3] && hasCover("One") && hasCover("Two") && !hasCover("Taken"))
+        #expect(asked == [2] && hasCover("One") && hasCover("Two") && !hasCover("Taken"))
         let run = try #require(saver.log.run)
         #expect(run.problems.map(\.name) == ["Jan – Taken"] && run.problems.first?.problem == .hasImage)
         #expect(run.problems.first?.folder == rig.folder.appending(path: "music/Taken").path)
@@ -61,6 +61,36 @@ struct AlbumArtSaverTests {
         saver.dismissLog()
         #expect(saver.state == .idle && saver.log.run == nil)
         #expect(AlbumArtSaver(model: rig.model, file: logFile).log.run == nil)
+    }
+
+    @Test("META-009: what is saved already is not asked about again")
+    func again() async throws {
+        try await scan(["One", "Two", "None"])
+        #expect(await rig.model.keepFoundArt(Self.picture, for: try album("One").id))
+        var asked: [Int] = []
+        saver.ask = { asked.append($0); return true }
+        saver.save()
+        #expect(await eventually { result == "Saved album art for 1 album. Without album art: 2 albums." })
+        saver.save()
+        #expect(await eventually { result == "No new album art to save. Without album art: 2 albums." })
+        #expect(asked == [1])
+        #expect(await rig.model.keepFoundArt(Self.picture, for: try album("Two").id))
+        saver.save()
+        #expect(await eventually { result == "Saved album art for 1 album. Without album art: 1 album." })
+        #expect(asked == [1, 1])
+    }
+
+    @Test("META-009: the log shows what was saved before the rest has been checked")
+    func early() async throws {
+        try await scan(["One", "A", "B", "C", "D"])
+        #expect(await rig.model.keepFoundArt(Self.picture, for: try album("One").id))
+        var saved: Set<Int?> = []
+        saver.save()
+        while saver.isRunning {
+            if saver.isChecking { saved.insert(saver.log.run?.saved) }
+            await Task.yield()
+        }
+        #expect(saved == [1])
     }
 
     @Test("META-009: only the chosen folders, and nothing without a yes")
@@ -126,6 +156,12 @@ struct AlbumArtSaverTests {
         #expect(AlbumArtSaver.reason(entry, saver.log) == "Not searched for yet.")
         entry.artist = nil
         #expect(AlbumArtSaver.reason(entry, saver.log) == "Needs an artist and an album tag")
+    }
+
+    @Test("META-009, SEC-003: an open question does not keep Kvil from quitting")
+    func quitting() {
+        #expect(!AlbumArtSaver.question(1).window.preventsApplicationTerminationWhenModal)
+        #expect(!AlbumArtFinder.question().window.preventsApplicationTerminationWhenModal)
     }
 
     @Test("META-009: the question and the reasons in words")

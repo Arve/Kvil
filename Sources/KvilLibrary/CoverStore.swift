@@ -130,8 +130,8 @@ public actor CoverStore {
     public func kept() async -> Set<Int64> { (try? await store.keptArt()) ?? [] }
 
     /// Saves the art that Kvil keeps as `cover.jpg`, only when the user asks for it (META-009).
-    /// Kvil keeps its own copy.
-    public func saveInFolder(_ album: Int64) async -> FolderArtResult {
+    /// Kvil keeps its own copy. A trial writes nothing, and tells what would come of it.
+    public func saveInFolder(_ album: Int64, isTrial: Bool = false) async -> FolderArtResult {
         let choice = (try? await store.chosenCover(album)) ?? nil
         let file: URL
         if let choice {
@@ -156,7 +156,7 @@ public actor CoverStore {
             else { return .failed(.sharedFolder) }
         }
         return await withCheckedContinuation { continuation in
-            Self.files.async { continuation.resume(returning: FolderArt.save(image, in: targets.sorted())) }
+            Self.files.async { continuation.resume(returning: FolderArt.save(image, in: targets.sorted(), isTrial: isTrial)) }
         }
     }
 
