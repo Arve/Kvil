@@ -124,6 +124,21 @@ struct BrowsingPageTests {
 
     // MARK: - Menus
 
+    @Test("META-024: album art can be searched for from a single, unless it has no album tag")
+    func singleMenu() async throws {
+        let shop = try await Shop { try $0.level("Loose/1.aiff", 0.4, ["TIT2": "Loose", "TPE1": "Jan"]) }
+        let find = "Find Missing Album Art"
+        func item(_ album: LibraryAlbum) throws -> (isEnabled: Bool, reason: String?) {
+            let menu = MenuReader { AlbumCommands(album: album, session: shop.session) }
+            let isEnabled = menu.isEnabled(find)
+            return (isEnabled, try #require(menu.menu.items.first { $0.title == find }).subtitle)
+        }
+        let tagged = try item(shop.album("Gamma"))
+        #expect(tagged.isEnabled && (tagged.reason ?? "").isEmpty)
+        let loose = try item(try #require(shop.rig.model.albums.first { $0.title == nil }))
+        #expect(!loose.isEnabled && loose.reason == "Needs an artist and an album tag")
+    }
+
     @Test("UI-019, UI-044, REC-014: the menu of an album")
     func albumMenu() async throws {
         let shop = try await Shop()

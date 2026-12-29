@@ -166,12 +166,10 @@ struct AlbumView: View {
     @ViewBuilder private var coverCommands: some View {
         Button("Choose Album Art…") { isChoosingCover = true }
         Button("Remove Chosen Album Art") { Task { await setCover(nil) } }.disabled(!hasChosenCover)
-        if !album.isSingle {
-            Divider()
-            Button("Find Missing Album Art") { session.artFinder.find(album) }
-            Button("Remove Found Album Art") { Task { await model.removeFoundArt(album.id) } }
-                .disabled(!hasFoundArt)
-        }
+        Divider()
+        FindAlbumArtButton(album: album, finder: session.artFinder)
+        Button("Remove Found Album Art") { Task { await model.removeFoundArt(album.id) } }
+            .disabled(!hasFoundArt)
     }
 
     private func setCover(_ image: URL?) async {

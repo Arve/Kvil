@@ -379,13 +379,13 @@ public final class LibraryModel {
         await library?.covers.isMissing(album) ?? false
     }
 
-    /// Leaves out singles, and albums where the user removed what was found (META-025).
+    /// Leaves out singles that cannot be searched for, and albums where the user removed what was found (META-025).
     func albumsWithoutArt(
         in folders: Set<String>, progress: (_ done: Int, _ total: Int) -> Void
     ) async -> [LibraryAlbum] {
         guard let library else { return [] }
         var missing: [LibraryAlbum] = []
-        let albums = await contents(folders).compactMap(\.album).filter { !$0.isSingle }
+        let albums = await contents(folders).compactMap(\.album).filter { !$0.isSingle || AlbumArtFinder.query($0) != nil }
         for (index, album) in albums.enumerated() {
             if Task.isCancelled { break }
             progress(index, albums.count)
