@@ -102,7 +102,8 @@ enum AudioFileReader {
             sampleRate: format.mSampleRate,
             bitDepth: depth == 0 ? nil : depth,
             channels: Int(format.mChannelsPerFrame),
-            duration: property(kAudioFilePropertyEstimatedDuration, Double(0)))
+            duration: property(kAudioFilePropertyEstimatedDuration, Double(0))
+                .flatMap { LibraryTrack.lengths.contains($0) ? $0 : nil })
 
         // Section 9.2: format, length and samples from the start, middle and end.
         var hash = SHA256()

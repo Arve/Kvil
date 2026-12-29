@@ -106,6 +106,22 @@ struct OddFilesTests {
         #expect(try await AudioFileReader.read(folder.file("a.m4a").path).tags.genre == expected)
     }
 
+    @Test("META-004: a length that makes no sense is unknown", arguments: [
+        (44_100, true), (1, true), (0.06, true), (0.05, false), (1e-15, false), (1e-300, false),
+        (.leastNonzeroMagnitude, false),
+    ] as [(Double, Bool)])
+    func length(_ rate: Double, _ isKnown: Bool) async throws {
+        let count = 20_000
+        var data = Data("caff".utf8) + Data([0, 1, 0, 0]) + Data("desc".utf8) + be32(0) + be32(32)
+        data += withUnsafeBytes(of: rate.bitPattern.bigEndian) { Data($0) }
+        data += Data("lpcm".utf8) + be32(0) + be32(2) + be32(1) + be32(1) + be32(16)
+        data += Data("data".utf8) + be32(0) + be32(4 + count * 2) + be32(0) + Data(count: count * 2)
+        let folder = try TestFolder()
+        try folder.writeData("a.caf", data)
+        let length = try await AudioFileReader.read(folder.file("a.caf").path).properties.duration
+        #expect(length.map { abs($0 / (Double(count) / rate) - 1) < 0.001 } == (isKnown ? true : nil))
+    }
+
     // MARK: - Pictures
 
     @Test("UI-021: the front cover is taken from a FLAC file, or else its first picture")

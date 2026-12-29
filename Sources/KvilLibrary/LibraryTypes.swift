@@ -129,6 +129,10 @@ public struct LibraryTrack: Identifiable, Equatable, Sendable {
     /// Set for this track by the user. Empty when it follows its album (META-027).
     public var languages = AlbumLanguages()
 
+    /// The lengths that make sense, up to 100 hours. A damaged file can claim anything, also
+    /// infinity. Other lengths are unknown (META-004).
+    public static let lengths = 0.0...360_000
+
     /// LIB-013: lossless first, then the higher bitrate.
     public static func preferred(_ tracks: [LibraryTrack]) -> LibraryTrack? {
         tracks.max {

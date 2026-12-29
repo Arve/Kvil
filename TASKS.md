@@ -249,6 +249,14 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Known:** test files are made in the temporary folder of macOS and not in the project, and one older integration test mounts a small disk image.
 - **Files:** `Package.swift` (the target `KvilPageTests`), `Tests/KvilPageTests/`, `OddFilesTests.swift`, `SurroundAndSoundTests.swift`, `OddAnswersTests.swift`, `WordingTests.swift`, `VinylDisplayTests.swift`, and additions to `DecodePipelineTests.swift`, `WiiMTests.swift`, `FakeWiiM.swift` and `PositionSliderTests.swift`.
 
+## Bug — Values that make no sense could crash Kvil
+- **Status:** complete (2026-12-29). Found by a review of the code, not in use.
+- **Requirements:** META-004
+- **Port:** a device could send an address with a port above 65535. It is now refused like any other malformed address.
+- **Genre:** a damaged genre number in an M4A file could stop a scan. It now counts as unknown.
+- **Length:** a damaged file could claim to last forever. Lengths below zero, above 100 hours (chosen by the user) or not finite are now unknown. The pages and the vinyl record also pass over such lengths, in case the database or a device holds one.
+- **Tests:** in `OddAnswersTests.swift`, `OddFilesTests.swift`, `WordingTests.swift` and `VinylTests.swift`. All of them failed before the change.
+
 ## Bugs to fix later
 - [x] **The message about a folder that cannot be opened disappears.** Found by a test (2026-12-29). Fixed (2026-12-29), approved by the user. The user relies on the automatic test, because it is hard to provoke (2026-12-29).
   - **Seen:** when a folder that can be read and one that cannot were added together, the message "The folder … cannot be opened." was still there after the scan in 1 of 40 tries.

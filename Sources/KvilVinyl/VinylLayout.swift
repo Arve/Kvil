@@ -21,7 +21,13 @@ public struct VinylLayout: Equatable, Sendable {
     /// Track numbers, counted from 0. A disc has two sides, one after the other.
     public let sides: [Range<Int>]
 
+    /// A length that makes no sense counts as none. 100 hours is the longest.
+    static func sensible(_ duration: Double) -> Double {
+        (0...360_000).contains(duration) ? duration : 0
+    }
+
     public init(durations: [Double]) {
+        let durations = durations.map(Self.sensible)
         let total = durations.reduce(0, +)
         speed = total <= Self.singleLimit ? 45 : 100.0 / 3
         let discs = max(1, Int((total / Self.discLimit).rounded(.up)))
