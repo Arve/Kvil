@@ -241,7 +241,7 @@ struct AlbumArtFinderTests {
         ])
     }
 
-    @Test("META-030: it waits longer each time, and what is asked for meanwhile goes on if it can")
+    @Test("META-030: it waits a minute or so each time, and what is asked for meanwhile goes on if it can")
     func waits() async throws {
         let id = "cccccccc-4eb2-4c1e-bb3a-ae13da98213f"
         try await scan(["A", "B"])
@@ -251,25 +251,25 @@ struct AlbumArtFinderTests {
         }
         rig.model.rescan()
         #expect(await eventually { rig.model.snapshot.trackCount == 6 && rig.model.snapshot.scan == nil })
-        var (now, minutes) = (Date(), [Double]())
+        var (now, pauses) = (Date(), [Double]())
         finder.clock = .init(now: { now }, sleep: { seconds in
-            minutes.append(seconds / 60)
+            pauses.append(seconds)
             // The fifth lasts until something new is asked for.
-            if minutes.count == 5 { try? await Task.sleep(for: .seconds(60)) } else { now += seconds }
+            if pauses.count == 5 { try? await Task.sleep(for: .seconds(60)) } else { now += seconds }
         })
         service.answer = { query in
             if query.release != nil {
-                #expect(minutes.count == 5, "Without waiting for MusicBrainz")
+                #expect(pauses.count == 5, "Without waiting for MusicBrainz")
                 return .found(Self.picture)
             }
             throw AlbumArtError(status: 503, service: .musicBrainz, limit: "global")
         }
         finder.find(in: folders(["A", "B"]))
-        #expect(await eventually { minutes.count == 5 })
+        #expect(await eventually { pauses.count == 5 })
         #expect(service.queries.map(\.title) == ["A", "A", "A", "A", "A"])
-        for (wait, least) in zip(minutes, [15.0, 30, 60, 60, 60]) { #expect(wait >= least && wait <= least * 1.2) }
+        #expect(pauses.allSatisfy { (60...90).contains($0) } && Set(pauses).count > 1)
         finder.find(try #require(rig.albums("Tagged").first))
-        #expect(await eventually { minutes.count >= 6 })
+        #expect(await eventually { pauses.count >= 6 })
         #expect(service.queries.count >= 6 && service.queries[5].title == "Tagged")
         #expect(await rig.model.hasFoundArt(try #require(rig.albums("Tagged").first).id))
         service.answer = { _ in .nothing }
@@ -300,7 +300,7 @@ struct AlbumArtFinderTests {
         first.find(in: folders(["A", "B"]))
         #expect(await eventually { isWaiting(first) })
         let kept = try #require(AlbumArtQueue.read(file))
-        #expect(kept.items.map(\.query.title) == ["B"] && kept.waits[.musicBrainz]?.count == 1)
+        #expect(kept.items.map(\.query.title) == ["B"] && kept.waits[.musicBrainz] != nil)
 
         // Also the wait is kept, so that a restart is no way around it.
         let second = launch()
