@@ -298,6 +298,25 @@ struct AlbumArtSearchTests {
         #expect(passedOn?.limit == "ip" && passedOn?.service == .musicBrainz)
     }
 
+    @Test("META-030: the limit is read as MusicBrainz names it, and tells who is refused")
+    func limitHeader() {
+        func refusal(_ who: String) -> AlbumArtError? {
+            var error = AlbumArtError(refusal: HTTPURLResponse(
+                url: URL(string: "https://musicbrainz.org")!, statusCode: 503, httpVersion: nil,
+                headerFields: ["X-RateLimit-Who": who, "X-RateLimit-Zone": "other"])!)
+            error?.service = .musicBrainz
+            return error
+        }
+        #expect(refusal("global")?.isForEveryone == true && refusal("global")?.isForSearches == false)
+        #expect(refusal("search-shed")?.isForSearches == true && refusal("search-shed")?.isPassing == true)
+        #expect(refusal("someone")?.isPersonal == true && refusal("someone")?.isPassing == false)
+        #expect(AlbumArtError(status: 503, service: .coverArtArchive).isPassing)
+        #expect(!AlbumArtError(status: 500, service: .musicBrainz).isPassing)
+        let cut = URLError(.secureConnectionFailed)
+        #expect(AlbumArtError(status: 0, service: .musicBrainz, network: cut).isPersonal)
+        #expect(!AlbumArtError(status: 0, service: .coverArtArchive, network: cut).isPersonal)
+    }
+
     @Test("META-024: other errors say which service failed")
     func services() async {
         let unreadable = await failure(FakeService(["musicbrainz": [(Data("<html>".utf8), 200)]]).search())
