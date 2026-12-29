@@ -165,6 +165,7 @@ struct AlbumView: View {
 
     @ViewBuilder private var coverCommands: some View {
         Button("Choose Album Art…") { isChoosingCover = true }
+        WebArtMenu(album: album, search: session.webArt)
         Button("Remove Chosen Album Art") { Task { await setCover(nil) } }.disabled(!hasChosenCover)
         Divider()
         FindAlbumArtButton(album: album, finder: session.artFinder)
