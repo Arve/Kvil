@@ -36,7 +36,7 @@
   - **Files:** `RatingStars.swift`, `AlbumView.swift`, `AlbumGrid.swift`, `ArtistViews.swift`, `Browser.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryTypes.swift`, `LibraryStore.swift` (schema 9), and the translations.
   - **Tests:** `Scripts/test.sh`, 339 pass (5 new). No existing test was changed.
   - **Performance:** the same as before, measured one after the other.
-- [x] **Step 4, similar albums** on the album page, with "Not similar" (REC-001 to REC-005, REC-008, REC-009, REC-013). Built (2026-12-27). Waits for the user's check, when the library has been analysed.
+- [x] **Step 4, similar albums** on the album page, with "Not similar" (REC-001 to REC-005, REC-008, REC-009, REC-013). Built (2026-12-27). Checked by the user (2026-12-29).
   - **Files:** `Similarity.swift`, `SimilarAlbumsView.swift`, `AlbumView.swift`, `AlbumGrid.swift`, `Library.swift`, `LibraryStore.swift`, `LibraryModel.swift`, and the translations.
   - **Tests:** `Scripts/test.sh`, 364 pass (8 new). No existing test was changed.
   - **Checked:** the same first album as the tested method for 190 of 197 albums. The differences come from the steps for tempo.
@@ -59,7 +59,7 @@
 - [x] **Bug: the menu of a similar album was that of the first album in the row** (REC-005). Found by the user. Fixed (2026-12-28). A list opens one context menu for each of its rows, so "Not Similar" and all other commands acted on the first album. Each album now has its own (`OwnMenu.swift`). Checked by the user: the right album disappears and can be brought back, and a click still opens an album.
   - **Tests:** `Scripts/test.sh`, 390 pass (2 new). No existing test was changed. Also checked with a click on every album in a row, at two window sizes, and with the row scrolled.
   - **Performance:** opening an album page takes as long as before.
-- [x] **Fill short rows of similar albums** up to six (REC-004). Asked for by the user. Built (2026-12-27). Waits for the user's check.
+- [x] **Fill short rows of similar albums** up to six (REC-004). Asked for by the user. Built (2026-12-27). Checked by the user (2026-12-29).
   - **Tests:** `Scripts/test.sh`, 388 pass (2 new). No existing test was changed.
 - [x] **Never recommend an artist** (REC-014, D-083). Asked for by the user. Complete (2026-12-27), before the test of Home. Checked by the user: an exempt artist is gone from a page where the artist would have come first.
   - **Files:** `ArtistIdentity.swift`, `Similarity.swift`, `Library.swift`, `LibraryStore.swift` (schema 14), `LibraryModel.swift`, `ArtistViews.swift`, `AlbumGrid.swift`, `SimilarAlbumsView.swift`, and the translations.
@@ -218,7 +218,7 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Later, documentation:** the developer documents could move to `Documentation/Developer`. A way to build the documentation for users comes after remote CI is set up.
 
 ### Bug — The album in the playback bar was in the middle
-- **Status:** fixed (2026-12-28), and the position slider is there before playback starts. Waits for the user's check.
+- **Status:** fixed (2026-12-28), and the position slider is there before playback starts. Checked by the user (2026-12-29).
 - **Requirements:** UI-037, PLAY-008.
 - **Cause:** the line for the position made the text fill the bar. There is no line while playback is stopped, and since the queue is restored (D-082), the bar shows an album then.
 - **Test:** `PlaybackBarTests.swift`. It fails without the fix.
@@ -250,7 +250,7 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Files:** `Package.swift` (the target `KvilPageTests`), `Tests/KvilPageTests/`, `OddFilesTests.swift`, `SurroundAndSoundTests.swift`, `OddAnswersTests.swift`, `WordingTests.swift`, `VinylDisplayTests.swift`, and additions to `DecodePipelineTests.swift`, `WiiMTests.swift`, `FakeWiiM.swift` and `PositionSliderTests.swift`.
 
 ## Bugs to fix later
-- [x] **The message about a folder that cannot be opened disappears.** Found by a test (2026-12-29). Fixed (2026-12-29), approved by the user. Waits for the user's check.
+- [x] **The message about a folder that cannot be opened disappears.** Found by a test (2026-12-29). Fixed (2026-12-29), approved by the user. The user relies on the automatic test, because it is hard to provoke (2026-12-29).
   - **Seen:** when a folder that can be read and one that cannot were added together, the message "The folder … cannot be opened." was still there after the scan in 1 of 40 tries.
   - **Cause:** the scan cleared the last message when it got going, often after the new message was set.
   - **Now:** the last message is cleared when a scan is asked for, and folders that cannot be opened are told after all the chosen ones are handled.
