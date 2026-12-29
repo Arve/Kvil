@@ -127,9 +127,8 @@ private struct AlbumArtSection: View {
 
     var body: some View {
         Section("Album Art") {
-            HStack {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(AlbumArtSaver.explanation).font(.callout).foregroundStyle(.secondary)
-                Spacer()
                 Button("Save Album Art in Folders…") { saver.save() }.disabled(saver.isRunning)
             }
             if let run = saver.log.run {
