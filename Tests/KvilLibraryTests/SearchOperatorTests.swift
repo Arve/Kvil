@@ -265,6 +265,23 @@ struct SearchOperatorTests {
         #expect(try await found("album:kind sort:bpm.asc", .track) == [2, 1, 5])
     }
 
+    @Test("SRCH-019: genres that differ only in punctuation are separate results, each with its own place")
+    func similarGenres() async throws {
+        let albums = [
+            album(1, "Low", "A", ["Hip Hop/Rap"]), album(2, "High", "B", ["Hip-Hop/Rap"]), album(3, "Middle", "C", ["Jazz"]),
+            album(4, "Lowest", "D", ["jazz"]),
+        ]
+        let index = await SearchIndex.build(albums, (1...4).map { track($0, "Song", on: $0) })
+        let genres = try await Search.run(
+            "kind:genre sort:bass.desc", in: index, choices: [],
+            measurements: [1: .init(bass: 10), 2: .init(bass: 90), 3: .init(bass: 50), 4: .init(bass: 5)], now: now
+        ).genres
+        // Capital letters make no difference, as in Genres in the sidebar.
+        #expect(genres == [.genre("Hip-Hop/Rap"), .genre("Jazz"), .genre("Hip Hop/Rap")])
+        #expect(Set(genres.map(\.id)).count == 3)
+        #expect(SearchHit.genre("Jazz").id == SearchHit.genre("jazz").id)
+    }
+
     @Test("SRCH-019: one kind of result, with the values that were asked for")
     func kinds() async throws {
         let genres = try await search("kind:genre")

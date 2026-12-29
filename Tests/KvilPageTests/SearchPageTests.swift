@@ -126,6 +126,17 @@ struct SearchPageTests {
         }
     }
 
+    @Test("SRCH-019: every genre is drawn, also when two differ only in punctuation", arguments: [false, true])
+    func similarGenres(isList: Bool) async throws {
+        let shop = try await Shop()
+        shop.session.listsSearchResults = isList
+        var results = SearchResults()
+        let names = ["Hip Hop/Rap", "Hip-Hop/Rap", "Rock/Pop", "Rock / Pop"]
+        results.genres = names.map { .genre($0) }
+        let screen = Screen(KindResults(kind: .genre, results: results, session: shop.session), width: 900, height: 700)
+        for name in names { await screen.waitFor(name) }
+    }
+
     @Test("SRCH-002: what each kind of result opens, and its menu")
     func choosing() async throws {
         let shop = try await Shop()

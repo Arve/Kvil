@@ -308,6 +308,11 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Files:** `SearchQuery.swift`, `SearchRun.swift`, `KindResults.swift`, `Documentation/User/Search.md`, `Specs/SEARCH.md`.
   - **Tests:** 3 new in `SearchOperatorTests`, and one line more in `KindResultsTests`. No existing test was changed.
 
+- [ ] **An empty place among genres in a search** (SRCH-019). Reported by the user, who approved the plan (2026-12-29). Fixed (2026-12-29). Waits for the user's check.
+  - **Cause:** genres that differ only in punctuation, such as "Hip Hop" and "Hip-Hop", were two results with the same ID. Only one of them was drawn, and both were sorted by the highest value of the two.
+  - **Now:** only upper and lower case is ignored, as in Genres in the sidebar. What is remembered from earlier searches is unchanged.
+  - **Files:** `Search.swift`. **Tests:** 2 new, in `SearchOperatorTests` and `SearchPageTests`, which fail without the fix. No existing test was changed.
+
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.
 - [x] **Step 1, restore the queue** (QUE-003, UI-033). Complete (2026-12-27). Checked by the user: after quitting and after a forced quit, on this Mac and on the WiiM.
