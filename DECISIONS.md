@@ -491,4 +491,5 @@ Record settled product and technical decisions here. Each decision should have a
 - **Decision:** Every text tag is stored in the database. A search for album art uses the release ID in the tags, then the disc ID that some programs write in their log when they copy a CD, and then the artist and title.
 - **Rationale:** With a release ID, the Cover Art Archive can be asked directly, without MusicBrainz, which is often too busy. IDs leave nothing to guess. AccurateRip IDs cannot be looked up at MusicBrainz.
 - **Consequences:** SEC-001 allows disc IDs, and everyone is asked for consent once more. Schema 18 reads all files again once. Several albums are never joined in one search, because MusicBrainz does not document it.
-- **Requirements:** META-024, META-025, META-028, META-029, SEC-001, SEC-003
+- **Addition (2026-12-29), suggested by the user:** A search for several albums goes through them in rounds (META-030), so that a busy MusicBrainz does not stop Kvil from trying the albums that do not need it. The logs of all the albums are read before the first round.
+- **Requirements:** META-024, META-025, META-028, META-029, META-030, SEC-001, SEC-003

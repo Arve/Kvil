@@ -5,7 +5,8 @@ import Observation
 import SwiftUI
 
 /// Searches online for missing album art, when the user asks for it (META-008, META-024). Works
-/// through the albums one by one in the background.
+/// through the albums one by one in the background, in rounds (META-030): first what only needs the
+/// Cover Art Archive, then the disc IDs, and the names last.
 @MainActor
 @Observable
 final class AlbumArtFinder {
@@ -94,36 +95,65 @@ final class AlbumArtFinder {
         if worker == nil, !requests.isEmpty { worker = Task { await run() } }
     }
 
+    private struct Item {
+        var album: LibraryAlbum
+        var query: AlbumArtQuery
+        /// What is left to try. Never empty.
+        var steps: [AlbumArtQuery.Step]
+    }
+
     private func run() async {
         guard let search else { return }
-        var albums: [LibraryAlbum] = []
-        var (done, found, inRow) = (0, 0, 0)
+        var items: [Item] = []
+        var (total, done, found, inRow) = (0, 0, 0, 0)
         var failures: [String] = []
         var (failed, isRefused) = (0, false)
         var unanswered: AlbumArtLog.Answer?  // The last album that nothing was found for.
         while !Task.isCancelled, inRow < 3 {
             while !requests.isEmpty, !Task.isCancelled {
                 state = .checking(done: 0, total: 0)
-                for album in await requests.removeFirst()()
-                where !albums[done...].contains(where: { $0.id == album.id }) { albums.append(album) }
-            }
-            guard done < albums.count, !isRefused, !Task.isCancelled else { break }
-            state = .searching(done: done, total: albums.count)
-            let album = albums[done]
-            do {
-                if var query = Self.query(album) {
-                    add(await model.identifiers(album.id), to: &query)
-                    let answer = try await search(query)
-                    if case .found(let image) = answer, await model.keepFoundArt(image, for: album.id) {
-                        found += 1
-                        note(album, nil)
-                    } else {
-                        unanswered = .init(
-                            artist: query.artist, title: query.title, isUnmatched: answer == .noMatch)
-                        note(album, unanswered)
+                let albums = await requests.removeFirst()()
+                for (index, album) in albums.enumerated()
+                where !Task.isCancelled && !items.contains(where: { $0.album.id == album.id }) {
+                    state = .checking(done: index, total: albums.count)
+                    total += 1
+                    guard var query = Self.query(album) else {
+                        done += 1
+                        continue
                     }
+                    // Reads logs in the music folders. Not needed after a refusal.
+                    if !isRefused { add(await model.identifiers(album.id), to: &query) }
+                    items.append(Item(album: album, query: query, steps: query.steps))
                 }
+            }
+            // The first album in the earliest round.
+            guard !isRefused, !Task.isCancelled,
+                let index = items.indices.min(by: {
+                    (items[$0].steps[0].rawValue, $0) < (items[$1].steps[0].rawValue, $1)
+                })
+            else { break }
+            state = .searching(done: done, total: total)
+            var item = items[index]
+            let album = item.album
+            // Without IDs, the names are the whole search.
+            if item.steps.count > 1 || item.query.step != nil { item.query.step = item.steps[0] }
+            do {
+                let answer = try await search(item.query)
                 inRow = 0
+                if case .unfinished(let tried) = answer, item.steps.count > 1 {
+                    item.query.tried = tried
+                    item.steps.removeFirst()
+                    items[index] = item
+                    continue
+                }
+                if case .found(let image) = answer, await model.keepFoundArt(image, for: album.id) {
+                    found += 1
+                    note(album, nil)
+                } else {
+                    unanswered = .init(
+                        artist: item.query.artist, title: item.query.title, isUnmatched: answer == .noMatch)
+                    note(album, unanswered)
+                }
             } catch {
                 if Task.isCancelled { break }
                 let reason = Self.reason(error)
@@ -135,17 +165,18 @@ final class AlbumArtFinder {
                 failed += 1
                 inRow += 1
             }
+            items.remove(at: index)
             done += 1
         }
         let wasStopped = Task.isCancelled
-        if wasStopped, albums.isEmpty {
+        if wasStopped, total == 0 {
             state = .idle
         } else {
             state = .finished(
                 Self.summary(
-                    found: found, of: albums.count, reason: unanswered.map { AlbumArtSaver.reason($0) },
+                    found: found, of: total, reason: unanswered.map { AlbumArtSaver.reason($0) },
                     failures: failures,
-                    notSearched: wasStopped ? 0 : albums.count - done + failed))
+                    notSearched: wasStopped ? 0 : total - done + failed))
         }
         if !wasStopped { requests = [] }  // Out of reach, so the rest would fail too.
         worker = nil
