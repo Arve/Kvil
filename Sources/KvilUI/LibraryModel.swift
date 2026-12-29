@@ -402,7 +402,7 @@ public final class LibraryModel {
     }
 
     func addFolders(_ urls: [URL]) {
-        perform { library in for url in urls { await library.addRoot(url) } }
+        perform { await $0.addRoots(urls) }
     }
 
     func removeFolder(_ root: LibraryRoot) { perform { await $0.removeRoot(root.id) } }

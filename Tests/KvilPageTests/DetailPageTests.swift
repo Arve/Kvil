@@ -156,7 +156,7 @@ struct DetailPageTests {
             databaseURL: rig.folder.appending(path: "db/Measured.sqlite"),
             defaults: try #require(UserDefaults(suiteName: suite)), measuresLoudness: true)
         await model.start()
-        model.addFolders([rig.folder.appending(path: "music")])
+        model.addFolders([rig.folder.appending(path: "music"), rig.folder.appending(path: "missing")])
         let screen = Screen(LibraryStatusView(model: model, removedFromQueue: []) {}, height: 2_400)
         for (title, file) in [
             ("Could not be measured", "A/1.aiff"), ("Differ from an earlier log", "Log: -40.0 LUFS"),
@@ -173,8 +173,6 @@ struct DetailPageTests {
             }
             #expect(isShown, "\(title): \(screen.texts)")
         }
-        // Last, because the start of a scan clears the message.
-        model.addFolders([rig.folder.appending(path: "missing")])
         await screen.waitFor("The folder missing cannot be opened.")
     }
 }
