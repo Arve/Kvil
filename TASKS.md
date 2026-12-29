@@ -316,6 +316,11 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Now:** only upper and lower case is ignored, as in Genres in the sidebar. What is remembered from earlier searches is unchanged.
   - **Files:** `Search.swift`. **Tests:** 2 new, in `SearchOperatorTests` and `SearchPageTests`, which fail without the fix. No existing test was changed.
 
+- [ ] **Search the web for album art** (META-031, SEC-001, SEC-003). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check. The address of the search at Discogs could not be read automatically, so the user checks it in the browser.
+  - For the few albums that Kvil cannot match: a menu opens MusicBrainz or Discogs in the browser, and the user saves an image and chooses it.
+  - **Files:** `WebArtSearch.swift` (new), `AlbumView.swift`, `AppSession.swift`, and the translations.
+  - **Tests:** `WebArtSearchTests.swift` (new). The browser is never opened. No existing test was changed.
+
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.
 - [x] **Step 1, restore the queue** (QUE-003, UI-033). Complete (2026-12-27). Checked by the user: after quitting and after a forced quit, on this Mac and on the WiiM.

@@ -91,12 +91,16 @@
 "No new album art to save." = "Ingen nye omslagsbilete å lagre.";
 "Not saved: %@." = "Ikkje lagra: %@.";
 "Not searched for yet." = "Ikkje søkt etter enno.";
+"Open" = "Opne";
+"Open %@ in your browser?" = "Vil du opne %@ i nettlesaren?";
 "Save Album Art in Folders…" = "Lagre omslagsbilete i mappene …";
 "Save album art for %@ in your music folders?" = "Vil du lagre omslagsbilete for %@ i musikkmappene dine?";
 "Saved album art for %@." = "Lagra omslagsbilete for %@.";
 "Saving album art: %@ of %@" = "Lagrar omslagsbilete: %@ av %@";
+"Search the Web for Album Art" = "Søk etter omslagsbilete på nettet";
 "See Music Folders." = "Sjå Musikkmapper.";
 "Stopped before the end." = "Stoppa før slutten.";
+"The address holds the artist and title of the album, so %@ sees what you search for. Kvil asks only the first time for each site." = "Adressa inneheld artisten og tittelen på albumet, så %@ ser kva du søkjer etter. Kvil spør berre den første gongen for kvar nettstad.";
 "The album is in several folders, and it is not clear which one to use." = "Albumet ligg i fleire mapper, og det er ikkje klart kva for ei som skal brukast.";
 "The folder is not available." = "Mappa er ikkje tilgjengeleg.";
 "The image could not be written: %@ (error %@)." = "Biletet kunne ikkje skrivast: %@ (feil %@).";

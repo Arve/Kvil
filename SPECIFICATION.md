@@ -98,6 +98,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-028 | All text tags in the files MUST be stored in the database, each distinct name and value once, also those that the application has no use for yet. Pictures and other binary data are left out. Corrections still take precedence (META-002). |
 | META-029 | A search for album art (META-024) MUST first use what identifies the album with certainty: the MusicBrainz release ID in the tags, and then the MusicBrainz disc ID in a rip log or the tags. IDs that disagree MUST NOT be used. When a disc is in several albums at MusicBrainz, such as an album and a box set, the artist and title MUST choose between these, and the disc MUST NOT be used unless exactly one fits. What MusicBrainz answers about a disc is remembered. Outside services MUST only be used in ways that they document. |
 | META-030 | A search for several albums MUST go through all of them in rounds: first everything that only needs the Cover Art Archive, then the disc IDs that MusicBrainz must be asked about, and artist and title last. When a service is busy (HTTP 503 or 429) or cannot be reached, what needs it MUST wait 25 to 40 seconds before a single new try. The rest goes on. The user MUST be able to see when the next try is, and to stop the search. What is left MUST survive a restart. When the refusal is about the application or the address of the user, the search MUST end without another try. |
+| META-031 | The user MUST be able to look for album art themselves: a menu beside the choice of album art opens a search for the artist and title at MusicBrainz or Discogs in the browser. The application MUST NOT contact the site itself. It MUST ask before it opens a site for the first time, and MUST remember a yes for that site. |
 
 #### 5.2.1 Multi-disc grouping
 
@@ -463,7 +464,7 @@ How the similarity is computed is in `Specs/RECOMMENDATIONS.md`. It is not settl
 
 | ID | Requirement |
 |---|---|
-| SEC-001 | Listening history and library data MUST NOT be uploaded. One exception: a search for album art that the user starts (META-024) MAY send an album's artist and title, or the MusicBrainz ID of its release or its CDs, to MusicBrainz and the Cover Art Archive, after the user has consented once (SEC-003). Nothing else about the library or the user is sent. The application identifies itself with its name, version and repository address. |
+| SEC-001 | Listening history and library data MUST NOT be uploaded. One exception: a search for album art that the user starts (META-024) MAY send an album's artist and title, or the MusicBrainz ID of its release or its CDs, to MusicBrainz and the Cover Art Archive, after the user has consented once (SEC-003). Nothing else about the library or the user is sent. The application identifies itself with its name, version and repository address. Opening a web page in the user's browser at their request (META-031) is not an upload by the application. |
 | SEC-002 | Telemetry and analytics MUST NOT be used. |
 | SEC-003 | External lookups MUST require explicit user consent. |
 | SEC-004 | An optional application lock MAY be provided. |

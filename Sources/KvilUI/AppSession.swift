@@ -36,6 +36,7 @@ public final class AppSession {
     /// Nil in tests that do not need it.
     let sharing: SharingModel?
     let artFinder: AlbumArtFinder
+    let webArt: WebArtSearch
     let artSaver: AlbumArtSaver
     let queueNotice = QueueNotice()
     let searchHistory: SearchHistory
@@ -112,18 +113,20 @@ public final class AppSession {
                 try await art.find(query) { disc, releases in
                     await model.remember(disc, releases.map { DiscRelease(id: $0.id, group: $0.group) })
                 }
-            })
+            },
+            openPage: { NSWorkspace.shared.open($0) })
         AppDelegate.beforeQuitting = { [player] in
             if player.isOnNetwork { await player.shutDown() }
         }
     }
 
-    /// Without `defaults`, nothing is kept between launches.
+    /// Without `defaults`, nothing is kept between launches. Without `openPage`, the browser is left alone.
     init(
         model: LibraryModel, player: Player, media: any MediaCenter, sleep: SleepGuard,
         defaults: UserDefaults? = nil, sharing: SharingModel? = nil,
-        findArt: AlbumArtFinder.Search? = nil
+        findArt: AlbumArtFinder.Search? = nil, openPage: @escaping @MainActor (URL) -> Void = { _ in }
     ) {
+        webArt = WebArtSearch(defaults: defaults, open: openPage)
         let folder = model.databaseURL.deletingLastPathComponent()
         artFinder = AlbumArtFinder(
             model: model, search: findArt, defaults: defaults, file: folder.appending(path: "AlbumArtQueue.json"))
@@ -530,6 +533,7 @@ public final class AppSession {
         isFullScreen = window.styleMask.contains(.fullScreen)
         sharing?.attach(window)
         artFinder.window = window
+        webArt.window = window
         artSaver.window = window
         for (name, isOpen) in [
             (NSWindow.didBecomeKeyNotification, true), (NSWindow.willCloseNotification, false),
