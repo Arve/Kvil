@@ -273,12 +273,12 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Now** (META-024, META-025): the command is there for singles too, and a search of a folder includes them. Only a single with one track at MusicBrainz matches, and only when no album has the same artist and title. Without an artist or an album tag the command is disabled, and says why.
   - **The user's check so far (2026-12-29):** the search runs for a single, and found no image. A search that finds one has not been seen yet, because no single in the library fits.
   - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `LibraryModel.swift`, `AlbumView.swift`, `AlbumGrid.swift`, and the translations. **Tests:** 3 new. The end of the test that singles are not looked up was changed, because it required the old behaviour.
-- [x] **Save all album art in the music folders** (META-009, META-025, UI-022, D-089). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check.
+- [x] **Save all album art in the music folders** (META-009, META-025, UI-022, D-089). Asked for by the user, who approved the plan (2026-12-29). Complete (2026-12-29). Checked by the user.
   - **Now:** one command for the whole library or for folders, with one question, and a log in Music Folders with what was not saved and what has no album art, and why.
   - A search now tells "no clear match" apart from "a match without an image". One line in the test of a search without an image was changed for it.
   - **Files:** `FolderArt.swift`, `AlbumArtSaver.swift` (new), `CoverStore.swift`, `LibraryStore.swift`, `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `LibraryModel.swift`, `AppSession.swift`, `LibraryStatusView.swift`, `FolderBrowserView.swift`, `RootView.swift`, and the translations. The database is unchanged.
   - **Tests:** 14 new, only in temporary folders.
-  - **The user's check (2026-12-29):** saving works, for a folder and for the whole library, and the log makes sense. Two faults, fixed the same day, wait for a new check:
+  - **The user's check (2026-12-29):** saving works, for a folder and for the whole library, and the log makes sense. Two faults, fixed the same day. Checked again by the user: both are gone, and Kvil quits while the question is open.
     - The question counted albums that were saved already. It now counts what is left, and is not asked when nothing is.
     - The log did not seem to change until the page was opened again. This could not be reproduced. The old log stayed until every other album had been checked, which is a likely cause, so the result is now shown as soon as the saving is done.
     - Found on the way: Kvil could not be quit while the question was open, and nothing said why. Quitting now counts as Cancel, also for the question about searching online.
