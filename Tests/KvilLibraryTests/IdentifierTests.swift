@@ -77,6 +77,9 @@ struct IdentifierTests {
                 """)
         }
         let library = try folder.library()
+        // Network folders are only read again when they are waiting for a scan.
+        let isWaiting = try Database(path: folder.databaseURL.path).query("SELECT scan_pending FROM roots") { $0.bool(0) }
+        #expect(isWaiting == [true])
         await library.start()
         await library.waitUntilIdle()
         #expect(try await library.tracks()[0].title == "Mine")
