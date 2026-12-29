@@ -59,6 +59,15 @@ The recommendations in Home are important to the user (2026-12-27).
 - **Liking** comes from the rating, favorites and listening. Without a rating it is estimated, `(Σ similarity · rating + k · the user's average) / (Σ similarity + k)`, and counts only a little. Similar sound does not mean equally good, and people mostly rate what they like.
 - Freshness rises with the time since the album was last played. Some places are kept for albums the user knows (REC-007), and some for albums that are unrated or never played (REC-010), and albums that are nearly alike are spread out. These places are outside the scores, so that Home does not only repeat the user's habits.
 
+**In Kvil:** `Suggestions.swift` chooses the row. The numbers are starting points.
+- `score = 0.45 · fit + 0.25 · liking + 0.2 · freshness + 0.1 · chance`. Chance is drawn from a seed, so the same history, moment and seed give the same row.
+- A listen counts fully at the same time of day, half at an hour and a half away, and almost nothing after four hours. It counts half as much after 90 days, and half if Home suggested the album.
+- `fit` is the rank of an album among all, by the sum of its closeness to each album played around the hour.
+- Of 20 albums, 12 are chosen by score, 4 are known but not heard for 30 days, and 4 have never been heard. An album close to one already chosen waits. There is at most one album by each artist.
+- An early stop has `firstIndex` 0, ends during the first or second song of at least four, and was not interrupted. It counts `m / (m + 10)`, where m is the number of albums heard since.
+- Plays from before listens were recorded count too. Songs of the same album within an hour of each other are one listen.
+- "Suggest less often" multiplies the score by 0.3, and keeps the album out of the 8 other places.
+
 ### Signals
 | Signal | Meaning |
 |---|---|
