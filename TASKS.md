@@ -16,7 +16,7 @@
 - [ ] P10 — Menu bar icon with what is playing. Discuss with the user first (TBD-018).
 - [ ] P11 — Widget for the sidebar (Notification Center) and the desktop. Discuss with the user first (TBD-019).
 - [ ] P12 — Lights that follow the album cover (LIGHT-001 to LIGHT-007): the Philips Hue Bridge first, then Home Assistant. Discuss what is still open with the user first (TBD-020).
-  - **Only the user can do:** make a free Hue developer account, because the documentation of the Hue Bridge needs a login, and set up Home Assistant before that part is tested. Tests with real lights are done by the user (TEST-001, TEST-002).
+  - **Only the user can do:** give access to the documentation of the Hue Bridge, which needs a login (the user has a Hue developer account), and set up Home Assistant before that part is tested. Tests with real lights are done by the user (TEST-001, TEST-002).
   - **To check in the documentation of Hue:** rooms, scenes, slow fades, how to read and restore the state of the lights, and how often changes may be sent.
 - [x] P13 — Album art (META-023 to META-025, UI-021, UI-043, D-078): any image format in folders, and a search for missing album art that the user starts, for an album or for folders.
 - [x] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). In Bokmål and Nynorsk.
