@@ -124,6 +124,52 @@ public actor CoverStore {
         return row == nil
     }
 
+    // MARK: - Identifiers
+
+    /// What the files say about which release an album is (META-029).
+    public func identifiers(_ album: Int64) async -> AlbumIdentifiers {
+        var result = AlbumIdentifiers()
+        let releases = (try? await store.tagValues(Self.names("MusicBrainz Album Id"), album: album)) ?? []
+        let valid = Set(releases.compactMap { UUID(uuidString: $0)?.uuidString.lowercased() })
+        if valid.count == 1 { result.release = valid.first }
+
+        var folders: [String] = []
+        for track in (try? await store.coverFiles(album)) ?? [] {
+            let folder = parentFolder(track.path)
+            if !folders.contains(folder) { folders.append(folder) }
+        }
+        var discs: [String] = []
+        for folder in folders {
+            // A log in a folder with other albums can be about any of them.
+            guard (try? await store.hasOtherAlbums(than: album, in: folder, orBelow: false)) == false
+            else { continue }
+            discs += await withCheckedContinuation { continuation in
+                Self.files.async { continuation.resume(returning: RipLog.discIDs(in: folder)) }
+            }
+        }
+        if discs.isEmpty {
+            let tags = (try? await store.tagValues(Self.names("MusicBrainz Disc Id"), album: album)) ?? []
+            discs = tags.filter(RipLog.isDiscID).sorted()
+        }
+        for disc in discs where !result.discs.contains(disc) {
+            result.discs.append(disc)
+            let known = (try? await store.discReleases(disc)) ?? []
+            if !known.isEmpty { result.known[disc] = known }
+        }
+        return result
+    }
+
+    public func remember(_ disc: String, _ releases: [DiscRelease]) async {
+        try? await store.setDiscReleases(disc, releases)
+    }
+
+    /// As Picard writes it in MP3 and AIFF, M4A, and FLAC.
+    private static func names(_ name: String) -> [String] {
+        let name = name.uppercased()
+        let vorbis = name.replacing("MUSICBRAINZ ", with: "MUSICBRAINZ_").replacing(" ", with: "")
+        return ["TXXX:" + name, "COM.APPLE.ITUNES." + name, vorbis, "TXXX:" + vorbis]
+    }
+
     // MARK: - Beside the music
 
     /// Albums with art that the user chose or that was found online.

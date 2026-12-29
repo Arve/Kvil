@@ -485,3 +485,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** Other players find the image too. Doing it one by one is too tedious, and the list shows which albums need an image by hand.
 - **Consequences:** Kvil writes images beside the music, but never replaces or deletes one, and never changes audio files. The list is a small file beside the database, so the database stays the same.
 - **Requirements:** META-009, META-010, META-025, UI-022
+
+## D-090 — All tags are stored, and IDs are used before names
+- **Status:** Accepted (2026-12-29). Asked for by the user, who approved the plan.
+- **Decision:** Every text tag is stored in the database. A search for album art uses the release ID in the tags, then the disc ID that some programs write in their log when they copy a CD, and then the artist and title.
+- **Rationale:** With a release ID, the Cover Art Archive can be asked directly, without MusicBrainz, which is often too busy. IDs leave nothing to guess. AccurateRip IDs cannot be looked up at MusicBrainz.
+- **Consequences:** SEC-001 allows disc IDs, and everyone is asked for consent once more. Schema 18 reads all files again once. Several albums are never joined in one search, because MusicBrainz does not document it.
+- **Requirements:** META-024, META-025, META-028, META-029, SEC-001, SEC-003

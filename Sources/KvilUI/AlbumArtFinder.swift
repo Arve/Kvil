@@ -28,7 +28,8 @@ final class AlbumArtFinder {
         }
     }
 
-    private static let key = "searchesForAlbumArt"
+    /// Named anew when IDs were added to what is sent, so that everyone is asked again.
+    private static let key = "searchesForAlbumArtWithIDs"
     @ObservationIgnored weak var window: NSWindow?
     /// Replaced in tests.
     @ObservationIgnored lazy var ask: @MainActor () async -> Bool = { [weak self] in
@@ -110,7 +111,8 @@ final class AlbumArtFinder {
             state = .searching(done: done, total: albums.count)
             let album = albums[done]
             do {
-                if let query = Self.query(album) {
+                if var query = Self.query(album) {
+                    add(await model.identifiers(album.id), to: &query)
                     let answer = try await search(query)
                     if case .found(let image) = answer, await model.keepFoundArt(image, for: album.id) {
                         found += 1
@@ -148,6 +150,13 @@ final class AlbumArtFinder {
         if !wasStopped { requests = [] }  // Out of reach, so the rest would fail too.
         worker = nil
         startIfNeeded()  // Something may have been asked for right after stopping.
+    }
+
+    /// META-029
+    private func add(_ ids: AlbumIdentifiers, to query: inout AlbumArtQuery) {
+        query.release = ids.release
+        query.discs = ids.discs
+        query.known = ids.known.mapValues { $0.map { AlbumArtRelease(id: $0.id, group: $0.group) } }
     }
 
     /// Nil for what cannot be recognised with certainty: without an artist or a title, or a single
@@ -199,7 +208,7 @@ final class AlbumArtFinder {
     }
 
     static var explanation: String {
-        String(localized: "Kvil sends the artist and title of albums without album art to MusicBrainz, and fetches images from the Cover Art Archive, which is hosted by the Internet Archive. They also see your IP address, and that you use Kvil. Nothing else about you or your library is sent. Kvil only searches when you ask it to.")
+        String(localized: "For albums without album art, Kvil sends the artist and title, or the MusicBrainz ID of the release or the CD, to MusicBrainz, and fetches images from the Cover Art Archive, which is hosted by the Internet Archive. They also see your IP address, and that you use Kvil. Nothing else about you or your library is sent. Kvil only searches when you ask it to.")
     }
 
     static func question() -> NSAlert {

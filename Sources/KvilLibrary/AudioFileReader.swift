@@ -28,10 +28,18 @@ struct AudioProperties: Equatable, Sendable {
     var duration: Double?
 }
 
+/// One text tag as it is in the file, with the name in capitals (META-028).
+struct FileTag: Hashable, Sendable {
+    var name: String
+    var value: String
+}
+
 struct AudioFileInfo: Equatable, Sendable {
     var tags: AudioTags
     var properties: AudioProperties
     var quickFingerprint: String
+    /// Everything that is text, also what Kvil has no use for yet.
+    var allTags: Set<FileTag> = []
 }
 
 struct AudioFileError: Error, CustomStringConvertible {
@@ -41,7 +49,7 @@ struct AudioFileError: Error, CustomStringConvertible {
 /// Reads tags, audio properties and the quick fingerprint. Opens files read-only (LIB-004).
 enum AudioFileReader {
     /// Raise this when more tags are read, so that the next scan reads known files again.
-    static let version = 2
+    static let version = 3
 
     /// WiiM devices play no higher rates, so Kvil does not take them in for now (AUD-017).
     static let maximumSampleRate = 384_000.0
@@ -52,8 +60,9 @@ enum AudioFileReader {
 
     static func read(_ path: String) async throws -> AudioFileInfo {
         let (properties, fingerprint) = try readAudio(path)
+        let (tags, all) = try await readTags(path)
         return AudioFileInfo(
-            tags: try await readTags(path), properties: properties, quickFingerprint: fingerprint)
+            tags: tags, properties: properties, quickFingerprint: fingerprint, allTags: all)
     }
 
     // MARK: - Audio data
@@ -134,10 +143,11 @@ enum AudioFileReader {
 
     // MARK: - Tags
 
-    private static func readTags(_ path: String) async throws -> AudioTags {
+    private static func readTags(_ path: String) async throws -> (AudioTags, Set<FileTag>) {
         let items = try await AVURLAsset(url: URL(fileURLWithPath: path)).load(.metadata)
         var tags = AudioTags()
-        for item in items {
+        var all: Set<FileTag> = []
+        for item in items where item.commonKey != .commonKeyArtwork {
             guard let identifier = item.identifier?.rawValue,
                 let slash = identifier.firstIndex(of: "/")
             else { continue }
@@ -145,17 +155,20 @@ enum AudioFileReader {
             var key = String(identifier[identifier.index(after: slash)...])
             key = (key.removingPercentEncoding ?? key).uppercased()
             if space == "itsk", key.hasPrefix("%A9") { key = "©" + key.dropFirst(3) }
-            if space == "id3", key == "TXXX" {
+            if pictures.contains(key) { continue }
+            if space == "id3", ["TXXX", "COMM"].contains(key) {
                 let extra = try? await item.load(.extraAttributes)
-                key = "TXXX:" + ((extra?[.info] as? String)?.uppercased() ?? "")
+                let info = (extra?[.info] as? String)?.uppercased() ?? ""
+                if key == "TXXX" || !info.isEmpty { key += ":" + info }
             }
-            guard let field = fields[key], let value = try? await item.load(.value) else {
-                continue
-            }
-            tags.set(field, value)
+            guard let value = try? await item.load(.value) else { continue }
+            if let text = tags.text(value) { all.insert(FileTag(name: key, value: text)) }
+            if let field = fields[key] { tags.set(field, value) }
         }
-        return tags
+        return (tags, all)
     }
+
+    private static let pictures: Set = ["APIC", "PIC", "COVR", "METADATA_BLOCK_PICTURE", "COVERART"]
 
     fileprivate enum Field {
         case title, artist, album, albumArtist, genre, date, originalDate, originalYear
@@ -221,7 +234,7 @@ extension AudioTags {
     }
 
     /// Empty tags are unknown (META-004).
-    private func text(_ value: Any) -> String? {
+    fileprivate func text(_ value: Any) -> String? {
         let string = (value as? String) ?? (value as? NSNumber)?.stringValue
         let trimmed = string?.trimmingCharacters(
             in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\0")))

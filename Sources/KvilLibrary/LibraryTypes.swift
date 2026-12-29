@@ -48,6 +48,26 @@ public struct LibraryAlbum: Identifiable, Equatable, Sendable {
     public var originalYear: String? { originalDate.flatMap(yearPart) }
 }
 
+/// What the files say about which release an album is, in the IDs of MusicBrainz (META-029).
+public struct AlbumIdentifiers: Equatable, Sendable {
+    /// Nil also if the files disagree.
+    public var release: String?
+    /// One for each CD.
+    public var discs: [String] = []
+    /// What MusicBrainz has already said about a disc.
+    public var known: [String: [DiscRelease]] = [:]
+
+    public init() {}
+}
+
+public struct DiscRelease: Equatable, Sendable {
+    public var id: String
+    /// What the editions of an album have in common.
+    public var group: String?
+
+    public init(id: String, group: String?) { (self.id, self.group) = (id, group) }
+}
+
 /// The languages of an album or a track, or that it is instrumental (META-026, META-027).
 public struct AlbumLanguages: Equatable, Sendable {
     /// The ISO 639 code for "no linguistic content".

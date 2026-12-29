@@ -156,6 +156,33 @@ struct AlbumArtFinderTests {
         #expect(await eventually { result == "Found album art for 0 of 2 albums." })
     }
 
+    @Test("META-029: the IDs of an album go with the question")
+    func identifiers() async throws {
+        let id = "03886cd4-4eb2-3c1e-bb3a-ae13da98213f", disc = "I5l9cCSFccLKFEKS.7wqSZAorPU-"
+        for track in 1...2 {
+            try rig.level("One/\(track).aiff", 0.1, frames: 4_000,
+                tags("One", track).merging(["TXXX": "MusicBrainz Album Id\0" + id]) { $1 })
+        }
+        try Data("MusicBrainz ID: \(disc)\n".utf8).write(to: rig.file("One/One.log"))
+        await rig.scan(2)
+        let album = try #require(rig.albums("One").first)
+        await rig.model.remember(disc, [DiscRelease(id: id, group: "g")])
+        finder.find(album)
+        #expect(await eventually { result != nil })
+        #expect(service.queries.first?.release == id && service.queries.first?.discs == [disc])
+        #expect(service.queries.first?.known == [disc: [AlbumArtRelease(id: id, group: "g")]])
+    }
+
+    @Test("SEC-003: a yes from before IDs were sent does not count")
+    func askedAgain() throws {
+        let suite = "kvil-test-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "searchesForAlbumArt")
+        #expect(!AlbumArtFinder(model: rig.model, search: nil, defaults: defaults).isAllowed)
+        #expect(AlbumArtFinder.explanation.contains("MusicBrainz ID"))
+    }
+
     @Test("META-024: it gives up when the services cannot be reached, and says so")
     func unreachable() async throws {
         let titles = ["A", "B", "C", "D", "E"]

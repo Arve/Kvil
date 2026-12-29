@@ -285,6 +285,8 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
     - The question counted albums that were saved already. It now counts what is left, and is not asked when nothing is.
     - The log did not seem to change until the page was opened again. This could not be reproduced. The old log stayed until every other album had been checked, which is a likely cause, so the result is now shown as soon as the saving is done.
     - Found on the way: Kvil could not be quit while the question was open, and nothing said why. Quitting now counts as Cancel, also for the question about searching online.
+- [ ] **Store all tags, and use IDs to find album art** (META-028, META-029, SEC-001, D-090). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check, because the services are only simulated in the tests.
+  - Later, if wanted: calculate the disc ID from the track positions in logs that do not have it, and search operators for the stored tags.
 
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.
