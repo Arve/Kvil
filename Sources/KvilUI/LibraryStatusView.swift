@@ -6,6 +6,8 @@ struct LibraryStatusView: View {
     let model: LibraryModel
     let removedFromQueue: [String]
     let addFolders: () -> Void
+    var saver: AlbumArtSaver? = nil
+    var showInFinder: ([String]) -> Void = { _ in }
 
     private var snapshot: LibrarySnapshot { model.snapshot }
 
@@ -45,6 +47,7 @@ struct LibraryStatusView: View {
                     }
                 }
             }
+            if let saver { AlbumArtSection(saver: saver, showInFinder: showInFinder) }
             LoudnessSection(model: model)
             if snapshot.issueCount > 0 {
                 Section(LibraryText.issues(snapshot)) {
@@ -108,11 +111,59 @@ private struct LoudnessSection: View {
             }
         }
     }
+}
 
-    @ViewBuilder private func list(
-        _ title: LocalizedStringResource, _ count: Int, @ViewBuilder rows: @escaping () -> some View
-    ) -> some View {
-        if count > 0 { DisclosureGroup("\(String(localized: title)) (\(count.formatted()))", content: rows) }
+/// A list with its length in the title, or nothing if it is empty.
+@MainActor @ViewBuilder private func list(
+    _ title: LocalizedStringResource, _ count: Int, @ViewBuilder rows: @escaping () -> some View
+) -> some View {
+    if count > 0 { DisclosureGroup("\(String(localized: title)) (\(count.formatted()))", content: rows) }
+}
+
+/// The command to save album art beside the music, and what came of it (META-009).
+private struct AlbumArtSection: View {
+    let saver: AlbumArtSaver
+    let showInFinder: ([String]) -> Void
+
+    var body: some View {
+        Section("Album Art") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(AlbumArtSaver.explanation).font(.callout).foregroundStyle(.secondary)
+                Button("Save Album Art in Folders…") { saver.save() }.disabled(saver.isRunning)
+            }
+            if let run = saver.log.run {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(AlbumArtSaver.summary(run))
+                        Text(run.date.formatted(date: .abbreviated, time: .shortened))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Clear") { saver.dismissLog() }.disabled(saver.isRunning)
+                }
+                list("Album art that was not saved", run.problems.count) {
+                    ForEach(run.problems) { entry in
+                        row(entry, entry.problem.map { AlbumArtSaver.reason($0) } ?? "")
+                    }
+                }
+                list("Without album art", run.withoutArt.count) {
+                    ForEach(run.withoutArt) { row($0, AlbumArtSaver.reason($0, saver.log)) }
+                }
+            }
+        }
+    }
+
+    private func row(_ entry: AlbumArtLog.Entry, _ reason: String) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(entry.name)
+                Text(entry.folder).font(.caption).foregroundStyle(.secondary)
+                Text(reason).font(.caption).foregroundStyle(.secondary)
+            }
+            .textSelection(.enabled)
+            Spacer()
+            Button("Show in Finder") { showInFinder([entry.folder]) }
+        }
     }
 }
 

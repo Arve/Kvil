@@ -9,7 +9,7 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-002 — Original audio files are immutable
 - **Status:** Accepted
-- **Decision:** Do not modify original audio files. Store corrections and scan results separately. `cover.jpg` may be written only when the user explicitly enables it during scan confirmation.
+- **Decision:** Do not modify original audio files. Store corrections and scan results separately. `cover.jpg` may be written only when the user explicitly asks for it (changed by D-089).
 - **Requirements:** PROD-006, LIB-004–LIB-005, META-009–META-010
 
 ## D-003 — R128 is authoritative for player normalization
@@ -478,3 +478,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** What suits a morning depends on culture, habits and working hours. A test with one listener would have made that person's taste the default. A network alone would need more listening than a new user has.
 - **Consequences:** Home does not follow the time of day in the first weeks. Early stops are recorded from now on. Learning across users is not possible, because listening is never uploaded (PROD-005, SEC-001).
 - **Requirements:** REC-006, REC-010, REC-015, REC-016
+
+## D-089 — Album art is saved in music folders on request
+- **Status:** Accepted (2026-12-29). Asked for by the user, who approved the plan.
+- **Decision:** One command saves all album art that Kvil keeps as `cover.jpg`, for the whole library or chosen folders. There is no command for one album. What could not be saved, and what has no album art, is listed in Music Folders.
+- **Rationale:** Other players find the image too. Doing it one by one is too tedious, and the list shows which albums need an image by hand.
+- **Consequences:** Kvil writes images beside the music, but never replaces or deletes one, and never changes audio files. The list is a small file beside the database, so the database stays the same.
+- **Requirements:** META-009, META-010, META-025, UI-022

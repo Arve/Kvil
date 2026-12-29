@@ -36,6 +36,7 @@ public final class AppSession {
     /// Nil in tests that do not need it.
     let sharing: SharingModel?
     let artFinder: AlbumArtFinder
+    let artSaver: AlbumArtSaver
     let queueNotice = QueueNotice()
     let searchHistory: SearchHistory
     /// The row of suggestions in Home (REC-006).
@@ -119,6 +120,10 @@ public final class AppSession {
         findArt: AlbumArtFinder.Search? = nil
     ) {
         artFinder = AlbumArtFinder(model: model, search: findArt, defaults: defaults)
+        let saver = AlbumArtSaver(
+            model: model, file: model.databaseURL.deletingLastPathComponent().appending(path: "AlbumArt.json"))
+        artSaver = saver
+        artFinder.note = { saver.note($0, $1) }
         searchHistory = SearchHistory(defaults: defaults)
         suggestions = HomeSuggestions(model: model)
         self.defaults = defaults
@@ -350,6 +355,11 @@ public final class AppSession {
         artFinder.find(in: browser.tree.musicFolders(in: folders))
     }
 
+    /// META-009
+    func saveAlbumArt(in folders: Set<String>) {
+        artSaver.save(in: browser.tree.musicFolders(in: folders))
+    }
+
     /// UI-015
     func showInFinder(_ paths: [String]) {
         NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0, isDirectory: false) })
@@ -513,6 +523,7 @@ public final class AppSession {
         isFullScreen = window.styleMask.contains(.fullScreen)
         sharing?.attach(window)
         artFinder.window = window
+        artSaver.window = window
         for (name, isOpen) in [
             (NSWindow.didBecomeKeyNotification, true), (NSWindow.willCloseNotification, false),
         ] {

@@ -55,7 +55,7 @@ public final class LibraryModel {
     private let defaults: UserDefaults
     @ObservationIgnored private let images = NSCache<NSString, NSImage>()
     @ObservationIgnored private var checked: [String: Date] = [:]
-    private let databaseURL: URL
+    let databaseURL: URL
     private let measuresLoudness: Bool
     private let writesSidecars: Bool
     private var library: Library?
@@ -400,6 +400,22 @@ public final class LibraryModel {
         guard await library?.covers.keepFound(image, for: album) == true else { return false }
         coverChanged(album)
         return true
+    }
+
+    /// Also what the filters hide. Everywhere if `folders` is nil.
+    func everyAlbum(in folders: Set<String>?) async -> [LibraryAlbum] {
+        if let folders { return await contents(folders).compactMap(\.album) }
+        return (try? await library?.albums()) ?? []
+    }
+
+    func albumsWithKeptArt() async -> Set<Int64> { await library?.covers.kept() ?? [] }
+
+    func saveArtInFolder(_ album: Int64) async -> FolderArtResult {
+        await library?.covers.saveInFolder(album) ?? .failed(.unavailable)
+    }
+
+    func wasFoundArtRemoved(_ album: Int64) async -> Bool {
+        await library?.covers.wasFoundRemoved(album) ?? false
     }
 
     func removeFoundArt(_ album: Int64) async {

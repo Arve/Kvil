@@ -18,8 +18,10 @@ public struct AlbumArtQuery: Equatable, Sendable {
 public enum AlbumArtResult: Equatable, Sendable {
     /// The image as it was received, so not checked.
     case found(Data)
-    /// No match, more than one, or a match without an image.
+    /// A clear match without an image.
     case nothing
+    /// Nothing at MusicBrainz, or more than one possibility.
+    case noMatch
 }
 
 public struct AlbumArtError: Error, Equatable {
@@ -78,12 +80,14 @@ public actor AlbumArtSearch {
     }
 
     public func find(_ query: AlbumArtQuery) async throws -> AlbumArtResult {
-        guard let url = Self.searchURL(query) else { return .nothing }
+        guard let url = Self.searchURL(query) else { return .noMatch }
         let (data, status) = try await ask(.musicBrainz, url)
         guard status == 200 else { throw AlbumArtError(status: status, service: .musicBrainz) }
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data)
         else { throw AlbumArtError(status: 200, service: .musicBrainz) }
-        for place in Self.places(in: answer.releases, for: query) {
+        let places = Self.places(in: answer.releases, for: query)
+        if places.isEmpty { return .noMatch }
+        for place in places {
             try Task.checkCancellation()
             let url = URL(string: "https://coverartarchive.org/\(place)/front-1200")!
             let (data, status) = try await ask(.coverArtArchive, url)

@@ -1085,6 +1085,20 @@ actor LibraryStore {
         return old
     }
 
+    func keptArt() throws -> Set<Int64> {
+        Set(try db.query(
+            "SELECT album_id FROM chosen_covers UNION SELECT album_id FROM found_art WHERE file IS NOT NULL"
+        ) { $0.int64(0) })
+    }
+
+    func hasOtherAlbums(than album: Int64, in folder: String, orBelow: Bool) throws -> Bool {
+        try db.query(
+            """
+            SELECT 1 FROM tracks t WHERE \(Self.visible) AND t.album_id IS NOT ?1
+                AND (t.folder = ?2 OR (?3 AND substr(t.folder, 1, length(?2) + 1) = ?2 || '/')) LIMIT 1
+            """, album, folder, orBelow) { $0.int(0) }.first != nil
+    }
+
     /// Where a cover may be found, with a stamp that changes when the files do.
     func coverFiles(_ album: Int64) throws -> [(path: String, modified: Double)] {
         try db.query(

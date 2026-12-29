@@ -73,7 +73,7 @@ private struct BrowserView: View {
                 Section("Files") { ForEach(BrowserSection.files) { item($0) } }
             }
             .onChosenRowClick { session.showChosenRow() }
-            .albumArtStatus(session.artFinder, session.queueNotice)
+            .albumArtStatus(session.artFinder, session.queueNotice, session.artSaver)
             .navigationSplitViewColumnWidth(min: 160, ideal: 190)
         } detail: {
             NavigationStack(path: $session.openPages) {
