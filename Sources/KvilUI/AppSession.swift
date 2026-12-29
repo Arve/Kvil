@@ -100,14 +100,19 @@ public final class AppSession {
         let player = Player()
         let art = AlbumArtSearch(
             version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
+        let model = LibraryModel(measuresLoudness: true, writesSidecars: true)
         self.init(
-            model: LibraryModel(measuresLoudness: true, writesSidecars: true), player: player,
+            model: model, player: player,
             media: SystemMediaCenter(), sleep: SleepGuard(), defaults: .standard,
             sharing: SharingModel(
                 server: LibraryServer { [weak player] in
                     Set(await player?.rendererAddresses().keys.map { $0 } ?? [])
                 }),
-            findArt: { try await art.find($0) })
+            findArt: { query in
+                try await art.find(query) { disc, releases in
+                    await model.remember(disc, releases.map { DiscRelease(id: $0.id, group: $0.group) })
+                }
+            })
         AppDelegate.beforeQuitting = { [player] in
             if player.isOnNetwork { await player.shutDown() }
         }

@@ -260,6 +260,23 @@ actor LibraryStore {
             seen_at REAL NOT NULL, PRIMARY KEY (album_id, seen_at)
         ) WITHOUT ROWID;
         """,
+        // Every text tag, each distinct one once (META-028). One scan reads the files again. And what
+        // MusicBrainz has said about a CD, so that it is asked only once (META-029).
+        """
+        CREATE TABLE tags (
+            id INTEGER PRIMARY KEY, name TEXT NOT NULL, value TEXT NOT NULL, UNIQUE (name, value)
+        );
+        CREATE TABLE track_tags (
+            track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+            tag_id INTEGER NOT NULL REFERENCES tags(id), PRIMARY KEY (track_id, tag_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX track_tags_tag ON track_tags(tag_id);
+        CREATE TABLE disc_releases (
+            disc_id TEXT NOT NULL, release_id TEXT NOT NULL, group_id TEXT,
+            PRIMARY KEY (disc_id, release_id)
+        ) WITHOUT ROWID;
+        UPDATE roots SET scan_pending = 1;
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -436,6 +453,61 @@ actor LibraryStore {
                 tags.artist, tags.album, tags.albumArtist, tags.genre, tags.date,
                 tags.trackNumber, tags.trackTotal, tags.discNumber, tags.discTotal,
                 tags.isCompilation, tags.originalDate, id)
+            try saveTags(id, info.allTags)
+        }
+    }
+
+    private func saveTags(_ track: Int64, _ tags: Set<FileTag>) throws {
+        let old = Dictionary(
+            uniqueKeysWithValues: try db.query(
+                "SELECT name, value, id FROM tags JOIN track_tags ON tag_id = id WHERE track_id = ?", track
+            ) { (FileTag(name: $0.string(0), value: $0.string(1)), $0.int64(2)) })
+        for (tag, id) in old where !tags.contains(tag) {
+            try db.run("DELETE FROM track_tags WHERE track_id = ? AND tag_id = ?", track, id)
+            try db.run(
+                "DELETE FROM tags WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM track_tags WHERE tag_id = ?1)", id)
+        }
+        for tag in tags where old[tag] == nil {
+            try db.run("INSERT OR IGNORE INTO tags (name, value) VALUES (?, ?)", tag.name, tag.value)
+            try db.run(
+                "INSERT INTO track_tags SELECT ?, id FROM tags WHERE name = ? AND value = ?",
+                track, tag.name, tag.value)
+        }
+    }
+
+    func fileTags(_ track: Int64) throws -> Set<FileTag> {
+        Set(try db.query(
+            "SELECT name, value FROM tags JOIN track_tags ON tag_id = id WHERE track_id = ?", track
+        ) { FileTag(name: $0.string(0), value: $0.string(1)) })
+    }
+
+    /// The distinct values of a tag in an album's files. It has other names in other formats.
+    func tagValues(_ names: [String], album: Int64) throws -> Set<String> {
+        var values: Set<String> = []
+        for name in names {
+            values.formUnion(try db.query(
+                """
+                SELECT DISTINCT g.value FROM tracks t JOIN track_tags l ON l.track_id = t.id
+                    JOIN tags g ON g.id = l.tag_id
+                WHERE t.album_id = ? AND \(Self.visible) AND g.name = ?
+                """, album, name) { $0.string(0) })
+        }
+        return values
+    }
+
+    func discReleases(_ disc: String) throws -> [DiscRelease] {
+        try db.query("SELECT release_id, group_id FROM disc_releases WHERE disc_id = ?", disc) {
+            DiscRelease(id: $0.string(0), group: $0.optionalString(1))
+        }
+    }
+
+    func setDiscReleases(_ disc: String, _ releases: [DiscRelease]) throws {
+        try db.transaction {
+            try db.run("DELETE FROM disc_releases WHERE disc_id = ?", disc)
+            for release in releases {
+                try db.run(
+                    "INSERT OR IGNORE INTO disc_releases VALUES (?, ?, ?)", disc, release.id, release.group)
+            }
         }
     }
 

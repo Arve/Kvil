@@ -1,17 +1,34 @@
 import Foundation
 
-/// The artist and title are sent (SEC-001). The rest stays here, to compare with.
+/// The artist and title, or the IDs, are sent (SEC-001). The rest stays here, to compare with.
 public struct AlbumArtQuery: Equatable, Sendable {
     public var artist: String
     public var title: String
     public var trackCount: Int
     public var isSingle: Bool
+    /// From the tags. With it, MusicBrainz is not needed.
+    public var release: String?
+    /// The MusicBrainz disc ID of each CD.
+    public var discs: [String] = []
+    /// What MusicBrainz said about them earlier.
+    public var known: [String: [AlbumArtRelease]] = [:]
 
     public init(artist: String, title: String, trackCount: Int, isSingle: Bool = false) {
         self.artist = artist
         self.title = title
         self.trackCount = trackCount
         self.isSingle = isSingle
+    }
+}
+
+public struct AlbumArtRelease: Equatable, Sendable {
+    public var id: String
+    public var group: String?
+    /// Nil if not known.
+    public var hasFront: Bool?
+
+    public init(id: String, group: String?, hasFront: Bool? = nil) {
+        (self.id, self.group, self.hasFront) = (id, group, hasFront)
     }
 }
 
@@ -79,23 +96,68 @@ public actor AlbumArtSearch {
         self.fetch = fetch
     }
 
-    public func find(_ query: AlbumArtQuery) async throws -> AlbumArtResult {
-        guard let url = Self.searchURL(query) else { return .noMatch }
+    /// The surest way first: the release in the tags, then the CD, then the names. `remember` is told
+    /// which releases a CD has.
+    public func find(
+        _ query: AlbumArtQuery, remember: @Sendable (String, [AlbumArtRelease]) async -> Void = { _, _ in }
+    ) async throws -> AlbumArtResult {
+        var tried: Set<String> = []
+        if let release = query.release, let image = try await image(at: ["release/\(release)"], &tried) {
+            return .found(image)
+        }
+        var discs: [[AlbumArtRelease]] = []
+        for disc in query.discs {
+            var releases = query.known[disc] ?? []
+            if releases.isEmpty {
+                releases = try await self.releases(ofDisc: disc)
+                if !releases.isEmpty { await remember(disc, releases) }
+            }
+            if !releases.isEmpty { discs.append(releases) }
+        }
+        if let image = try await image(at: Self.places(discs: discs), &tried) { return .found(image) }
+
+        guard let url = Self.searchURL(query) else { return tried.isEmpty ? .noMatch : .nothing }
         let (data, status) = try await ask(.musicBrainz, url)
         guard status == 200 else { throw AlbumArtError(status: status, service: .musicBrainz) }
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data)
         else { throw AlbumArtError(status: 200, service: .musicBrainz) }
-        let places = Self.places(in: answer.releases, for: query)
-        if places.isEmpty { return .noMatch }
-        for place in places {
+        if let image = try await image(at: Self.places(in: answer.releases, for: query), &tried) {
+            return .found(image)
+        }
+        return tried.isEmpty ? .noMatch : .nothing
+    }
+
+    /// The first image there is. No place is asked twice.
+    private func image(at places: [String], _ tried: inout Set<String>) async throws -> Data? {
+        for place in places where tried.insert(place).inserted {
             try Task.checkCancellation()
             let url = URL(string: "https://coverartarchive.org/\(place)/front-1200")!
             let (data, status) = try await ask(.coverArtArchive, url)
             if status == 404 { continue }
             guard status == 200 else { throw AlbumArtError(status: status, service: .coverArtArchive) }
-            if !data.isEmpty, data.count <= Self.largest { return .found(data) }
+            if !data.isEmpty, data.count <= Self.largest { return data }
         }
-        return .nothing
+        return nil
+    }
+
+    /// Empty if MusicBrainz does not know the CD. Lists that users have typed in ("CD stubs") are no
+    /// releases, and have no images.
+    private func releases(ofDisc disc: String) async throws -> [AlbumArtRelease] {
+        var parts = URLComponents(string: "https://musicbrainz.org/ws/2/discid/")!
+        parts.path += disc
+        parts.queryItems = [
+            URLQueryItem(name: "inc", value: "release-groups"), URLQueryItem(name: "cdstubs", value: "no"),
+            URLQueryItem(name: "fmt", value: "json"),
+        ]
+        guard let url = parts.url else { return [] }
+        let (data, status) = try await ask(.musicBrainz, url)
+        if status == 404 { return [] }
+        guard status == 200 else { throw AlbumArtError(status: status, service: .musicBrainz) }
+        guard let answer = try? JSONDecoder().decode(DiscAnswer.self, from: data)
+        else { throw AlbumArtError(status: 200, service: .musicBrainz) }
+        return (answer.releases ?? []).map {
+            AlbumArtRelease(id: $0.id, group: $0.group?.id, hasFront: $0.art?.front)
+        }
     }
 
     // MARK: - Requests
@@ -160,6 +222,30 @@ public actor AlbumArtSearch {
 
     struct Answer: Decodable {
         var releases: [Release]
+    }
+
+    struct DiscAnswer: Decodable {
+        struct Release: Decodable {
+            struct Group: Decodable { var id: String }
+            struct Art: Decodable { var front: Bool? }
+            var id: String
+            var group: Group?
+            var art: Art?
+            enum CodingKeys: String, CodingKey { case id, group = "release-group", art = "cover-art-archive" }
+        }
+        var releases: [Release]?
+    }
+
+    /// Where to look for the image of the CDs of an album. Empty unless all of them are of one album
+    /// at MusicBrainz (META-029). Releases that have all of the CDs go first.
+    static func places(discs: [[AlbumArtRelease]]) -> [String] {
+        let groups = Set(discs.joined().map(\.group))
+        guard groups.count == 1, let group = groups.first ?? nil else { return [] }
+        let common = discs[0].filter { release in
+            discs.allSatisfy { $0.contains { $0.id == release.id } }
+        }
+        let releases = (common.isEmpty ? discs[0] : common).filter { $0.hasFront != false }
+        return releases.prefix(3).map { "release/\($0.id)" } + ["release-group/\(group)"]
     }
 
     struct Release: Decodable {

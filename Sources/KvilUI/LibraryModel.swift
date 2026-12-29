@@ -402,6 +402,15 @@ public final class LibraryModel {
         return true
     }
 
+    /// META-029
+    func identifiers(_ album: Int64) async -> AlbumIdentifiers {
+        await library?.covers.identifiers(album) ?? AlbumIdentifiers()
+    }
+
+    func remember(_ disc: String, _ releases: [DiscRelease]) async {
+        await library?.covers.remember(disc, releases)
+    }
+
     /// Also what the filters hide. Everywhere if `folders` is nil.
     func everyAlbum(in folders: Set<String>?) async -> [LibraryAlbum] {
         if let folders { return await contents(folders).compactMap(\.album) }

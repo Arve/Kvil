@@ -156,6 +156,76 @@ struct AlbumArtSearchTests {
         #expect(ContinuousClock.now - second >= .milliseconds(60))
     }
 
+    /// An answer to a disc ID, by release: the album at MusicBrainz, and whether there is a front.
+    private func disc(_ releases: [(String, String, Bool)]) -> Data {
+        try! JSONSerialization.data(withJSONObject: ["id": "d", "releases": releases.map {
+            ["id": $0.0, "title": "x", "release-group": ["id": $0.1], "cover-art-archive": ["front": $0.2]] as [String: Any]
+        }])
+    }
+
+    @Test("META-029: with a release from the tags, only the Cover Art Archive is asked")
+    func releaseID() async throws {
+        var known = query
+        known.release = "tagged"
+        let service = FakeService(["release/tagged/": [(picture, 200)], "musicbrainz": [(Data(), 503)]])
+        #expect(try await service.search().find(known) == .found(picture))
+        #expect(service.paths == ["coverartarchive.org/release/tagged/front-1200"])
+        // Without an image there, the names are used, and nothing is asked twice.
+        let bare = FakeService(["musicbrainz": [(json([release("tagged")]), 200)]])
+        #expect(try await bare.search().find(known) == .nothing)
+        #expect(bare.paths == [
+            "coverartarchive.org/release/tagged/front-1200", "musicbrainz.org/ws/2/release",
+            "coverartarchive.org/release-group/g/front-1200",
+        ])
+        let unmatched = FakeService(["musicbrainz": [(json([]), 200)]])
+        #expect(try await unmatched.search().find(known) == .nothing)
+    }
+
+    @Test("META-029: a CD is looked up as documented, once, before the names")
+    func discs() async throws {
+        var ripped = query
+        ripped.discs = ["one-"]
+        let service = FakeService([
+            "discid/one-": [(disc([("a", "g", false), ("b", "g", true)]), 200)], "release/b/": [(picture, 200)],
+        ])
+        let told = OSAllocatedUnfairLock<[String: [AlbumArtRelease]]>(initialState: [:])
+        let result = try await service.search().find(ripped) { disc, releases in told.withLock { $0[disc] = releases } }
+        #expect(result == .found(picture))
+        #expect(service.paths == ["musicbrainz.org/ws/2/discid/one-", "coverartarchive.org/release/b/front-1200"])
+        let items = URLComponents(url: service.requests[0].url!, resolvingAgainstBaseURL: false)?.queryItems
+        #expect(items?.map { "\($0.name)=\($0.value ?? "")" } == ["inc=release-groups", "cdstubs=no", "fmt=json"])
+        ripped.known = told.withLock { $0 }
+        let again = FakeService(["release/b/": [(picture, 200)]])
+        #expect(try await again.search().find(ripped) == .found(picture))
+        #expect(again.requests.allSatisfy { $0.url?.host() == "coverartarchive.org" })
+    }
+
+    @Test("META-029: an unknown CD falls back to the names, and a refusal ends the search")
+    func unknownDisc() async throws {
+        var ripped = query
+        ripped.discs = ["one-"]
+        for answer in [(Data(), 404), (Data("{}".utf8), 200), (disc([("x", "1", true), ("y", "2", true)]), 200)] {
+            let service = FakeService([
+                "discid": [answer], "ws/2/release": [(json([release("a")]), 200)], "release/a/": [(picture, 200)],
+            ])
+            #expect(try await service.search().find(ripped) == .found(picture))
+            #expect(service.paths.count == 3)
+        }
+        let refused = FakeService(["discid": [(Data(), 503)]])
+        await #expect(throws: AlbumArtError(status: 503)) { try await refused.search().find(ripped) }
+        #expect(refused.requests.count == 1)
+    }
+
+    @Test("META-029: the CDs of an album have to agree, and releases with all of them go first")
+    func severalDiscs() {
+        func one(_ id: String, _ group: String?) -> AlbumArtRelease { AlbumArtRelease(id: id, group: group) }
+        #expect(AlbumArtSearch.places(discs: [[one("a", "g"), one("b", "g")], [one("b", "g"), one("c", "g")]])
+            == ["release/b", "release-group/g"])
+        #expect(AlbumArtSearch.places(discs: [[one("a", "g")], [one("b", "h")]]).isEmpty)
+        #expect(AlbumArtSearch.places(discs: [[one("a", nil)]]).isEmpty)
+        #expect(AlbumArtSearch.places(discs: []).isEmpty)
+    }
+
     private func failure(_ search: AlbumArtSearch) async -> AlbumArtError? {
         do { _ = try await search.find(query) } catch { return error as? AlbumArtError }
         return nil
