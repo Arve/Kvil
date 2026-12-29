@@ -84,6 +84,28 @@ struct OddFilesTests {
         #expect(info.properties.channels == 1 && info.tags == AudioTags())
     }
 
+    @Test("META-004: a genre number that makes no sense is unknown", arguments: [
+        ([0, 18], "Rock"), ([0, 1], "Blues"), ([0, 0], nil), ([0, 81], nil), ([0xFF, 0xFF], nil),
+        // The smallest number there is.
+        ([0x80, 0, 0, 0, 0, 0, 0, 0], nil), ([UInt8](repeating: 0xFF, count: 40), nil),
+    ] as [([UInt8], String?)])
+    func numberedGenre(_ value: [UInt8], _ expected: String?) async throws {
+        var data = try Data(contentsOf: fixtures.appending(path: "cover-old-genre.m4a"))
+        let genre = try #require(data.range(of: Data("gnre".utf8))).lowerBound - 4
+        let atom = be32(24 + value.count) + Data("gnre".utf8) + be32(16 + value.count) + Data("data".utf8)
+            + Data(count: 8) + Data(value)
+        data.replaceSubrange(genre..<genre + 26, with: atom)
+        // Everything around it grows as well. The sound comes first, and stays where it was.
+        for name in ["moov", "udta", "meta", "ilst"] {
+            let size = try #require(data.range(of: Data(name.utf8), options: .backwards)).lowerBound - 4
+            let old = data[size..<size + 4].reduce(0) { $0 << 8 | Int($1) }
+            data.replaceSubrange(size..<size + 4, with: be32(old + atom.count - 26))
+        }
+        let folder = try TestFolder()
+        try folder.writeData("a.m4a", data)
+        #expect(try await AudioFileReader.read(folder.file("a.m4a").path).tags.genre == expected)
+    }
+
     // MARK: - Pictures
 
     @Test("UI-021: the front cover is taken from a FLAC file, or else its first picture")

@@ -249,7 +249,7 @@ extension AudioTags {
         } else {
             number = (value as? NSNumber)?.intValue
         }
-        guard let number, AudioTags.id3Genres.indices.contains(number - 1) else {
+        guard let number, (1...AudioTags.id3Genres.count).contains(number) else {
             // AVFoundation may already have turned it into a name.
             return number == nil ? text(value) : nil
         }
