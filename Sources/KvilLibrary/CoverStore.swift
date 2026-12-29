@@ -64,9 +64,12 @@ public actor CoverStore {
 
     /// Stores a scaled copy in Kvil's own folder (UI-022). Returns false if it is not an image.
     public func choose(_ image: URL, for album: Int64) async -> Bool {
-        guard let data = try? Data(contentsOf: image),
-            let scaled = Self.scaled(data, to: Size.large.rawValue)
-        else { return false }
+        guard let data = try? Data(contentsOf: image) else { return false }
+        return await choose(data, for: album)
+    }
+
+    public func choose(_ data: Data, for album: Int64) async -> Bool {
+        guard let scaled = Self.scaled(data, to: Size.large.rawValue) else { return false }
         let name = UUID().uuidString + ".jpg"
         do {
             try FileManager.default.createDirectory(at: chosen, withIntermediateDirectories: true)
@@ -353,6 +356,16 @@ public actor CoverStore {
 
     private static func scaled(_ file: URL, to pixels: Int) -> Data? {
         (try? Data(contentsOf: file)).flatMap { scaled($0, to: pixels) }
+    }
+
+    /// A small copy, and the size of the image itself. Nil if it cannot be used as album art.
+    public static func preview(_ data: Data) -> (image: Data, width: Int, height: Int)? {
+        guard let image = scaled(data, to: Size.grid.rawValue), let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = facts[kCGImagePropertyPixelWidth] as? Int, let height = facts[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        let isOnItsSide = (facts[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
+        return (image, isOnItsSide ? height : width, isOnItsSide ? width : height)
     }
 
     static func scaled(_ data: Data, to pixels: Int) -> Data? {

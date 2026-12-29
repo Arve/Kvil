@@ -13,6 +13,9 @@ struct AlbumView: View {
     @ViewState private var hasChosenCover = false
     @ViewState private var hasFoundArt = false
     @ViewState private var coverProblem = false
+    @ViewState private var isDropTarget = false
+    @ViewState private var droppedArt: DroppedArt?
+    @ViewState private var currentArt: NSImage?
     @ViewState private var loudness: AlbumLoudness?
     @ViewState private var similar = SimilarAlbums()
 
@@ -81,6 +84,14 @@ struct AlbumView: View {
             guard case .success(let url) = result else { return }
             Task { await setCover(url) }
         }
+        .sheet(item: $droppedArt) { art in
+            ArtQuestion(art: art, current: currentArt) {
+                Task {
+                    coverProblem = !(await model.chooseCover(art.data, for: album.id))
+                    hasChosenCover = await model.hasChosenCover(album.id)
+                }
+            }
+        }
     }
 
     private struct Reload: Equatable {
@@ -98,6 +109,10 @@ struct AlbumView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 32) {
             CoverView(album, .large, model: model)
+                .overlay {
+                    if isDropTarget { RoundedRectangle(cornerRadius: 8).stroke(.tint, lineWidth: 4) }
+                }
+                .overlay { ArtDropArea(isTargeted: $isDropTarget) { ask(about: $0) } }
                 .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
                 .frame(width: min(270, max(170, width * 0.36)))
                 .contextMenu { coverCommands }
@@ -171,6 +186,16 @@ struct AlbumView: View {
         FindAlbumArtButton(album: album, finder: session.artFinder)
         Button("Remove Found Album Art") { Task { await model.removeFoundArt(album.id) } }
             .disabled(!hasFoundArt)
+    }
+
+    private func ask(about dropped: NSPasteboard) {
+        let image = ArtDrop.image(from: dropped)
+        Task {
+            let art = await DroppedArt.read(await image.value)
+            coverProblem = art == nil
+            currentArt = await model.cover(album.id, .large)
+            droppedArt = art
+        }
     }
 
     private func setCover(_ image: URL?) async {
