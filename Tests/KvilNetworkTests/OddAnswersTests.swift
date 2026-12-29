@@ -89,6 +89,12 @@ struct OddAnswersTests {
         }
     }
 
+    @Test("A port that cannot exist is refused before anything is sent", arguments: [65_536, 99_999])
+    func impossiblePort(_ port: Int) async throws {
+        let url = try #require(URL(string: "http://127.0.0.1:\(port)/control"))
+        await #expect(throws: HTTPError.malformed) { try await HTTPClient().request(url) }
+    }
+
     // MARK: - The server
 
     /// Sends the bytes as they are, and returns everything that comes back.
