@@ -241,7 +241,7 @@ struct AlbumArtFinderTests {
         ])
     }
 
-    @Test("META-030: it waits a minute or so each time, and what is asked for meanwhile goes on if it can")
+    @Test("META-030: it waits about half a minute each time, and what is asked for meanwhile goes on if it can")
     func waits() async throws {
         let id = "cccccccc-4eb2-4c1e-bb3a-ae13da98213f"
         try await scan(["A", "B"])
@@ -267,7 +267,7 @@ struct AlbumArtFinderTests {
         finder.find(in: folders(["A", "B"]))
         #expect(await eventually { pauses.count == 5 })
         #expect(service.queries.map(\.title) == ["A", "A", "A", "A", "A"])
-        #expect(pauses.allSatisfy { (60...90).contains($0) } && Set(pauses).count > 1)
+        #expect(pauses.allSatisfy { (25...40).contains($0) } && Set(pauses).count > 1)
         finder.find(try #require(rig.albums("Tagged").first))
         #expect(await eventually { pauses.count >= 6 })
         #expect(service.queries.count >= 6 && service.queries[5].title == "Tagged")
