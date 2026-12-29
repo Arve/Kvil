@@ -153,4 +153,17 @@ struct DecodePipelineTests {
         #expect(chunk.sourceFrame == 5_000)
         #expect(chunk.buffer.floatChannelData![0][0] == toneSample(5_000, 44_100))
     }
+
+    @Test("AUD-009, AUD-015: the first rate is that of the first track that can be read")
+    func firstRate() throws {
+        let folder = try AudioFolder()
+        let bad = folder.url.appending(path: "bad.flac")
+        try Data("not audio".utf8).write(to: bad)
+        let good = try folder.tone("a.wav", 0..<10_000)
+        #expect(DecodePipeline(items: items([bad, good])).firstRate() == 44_100)
+        #expect(DecodePipeline(items: items([bad])).firstRate() == nil)
+        // A folder that is gone is not skipped over.
+        let gone = folder.url.appending(path: "Gone/x.wav")
+        #expect(DecodePipeline(items: items([gone, good])).firstRate() == nil)
+    }
 }

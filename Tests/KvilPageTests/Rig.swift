@@ -1,0 +1,1 @@
+../KvilIntegrationTests/Rig.swift

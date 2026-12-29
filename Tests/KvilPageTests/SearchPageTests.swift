@@ -1,0 +1,159 @@
+import AppKit
+import KvilLibrary
+import SwiftUI
+import Testing
+
+@testable import KvilUI
+
+@MainActor
+@Suite("Pages for searching", .onePageAtATime)
+struct SearchPageTests {
+    @Test("SRCH-015, SRCH-002: results by kind, and choosing one opens it and is remembered")
+    func results() async throws {
+        let shop = try await Shop()
+        let browser = shop.session.browser
+        let screen = shop.open(.search)
+        shop.session.search("one")
+        for text in ["Top Result", "Tracks", "One 1", "One 2", "One 3"] { await screen.waitFor(text) }
+        shop.session.search("eva")
+        for text in ["Artists", "Eva, artist", "Gamma, Eva"] { await screen.waitFor(text) }
+        try await screen.press("Gamma, Eva")
+        #expect(browser.path.last == .album(try shop.album("Gamma").id))
+        #expect(shop.session.searchHistory.searches.first == "eva")
+    }
+
+    @Test("SRCH-015: more than three tracks wait behind Show all, until the search changes")
+    func showAll() async throws {
+        let shop = try await Shop { rig in
+            for number in 1...5 { try rig.level("Delta/\(number).aiff", 0.1, tags("Delta", number, title: "Moon \(number)")) }
+        }
+        let screen = shop.open(.search)
+        shop.session.search("moon")
+        await screen.waitFor("Moon")
+        #expect(await soon { screen.buttons("Show all").count == 1 })
+        func shown() -> Int { (1...5).count { screen.contains("Moon \($0)") } }
+        #expect(shown() < 5)
+        try await screen.press("Show all")
+        #expect(await soon { shown() == 5 })
+        #expect(screen.buttons("Show all").isEmpty)
+    }
+
+    @Test("SRCH-015: nothing found, and a search that cannot be understood, are both explained")
+    func nothing() async throws {
+        let shop = try await Shop()
+        let screen = shop.open(.search)
+        shop.session.search("zzzz")
+        await screen.waitFor("zzzz")
+        #expect(await soon { !screen.elements.contains { $0.role == "AXProgressIndicator" } })
+        shop.session.search("year:abc")
+        #expect(await soon { screen.contains("year") })
+    }
+
+    @Test("SRCH-007: earlier searches are tiles that search again, and can be cleared")
+    func history() async throws {
+        let shop = try await Shop()
+        let session = shop.session
+        let screen = shop.open(.search)
+        session.search("alpha")
+        session.search("gamma")
+        session.browser.showSectionPage()
+        await screen.waitFor("Recent Searches")
+        #expect(await soon { screen.buttons("alpha").count == 1 && screen.buttons("gamma").count == 1 })
+        try await screen.press("alpha")
+        #expect(session.browser.searchText == "alpha")
+        #expect(await soon { !screen.buttons("Alpha, Jan").isEmpty })
+        try await screen.press("Clear")
+        #expect(session.browser.searchText.isEmpty)
+        await screen.waitFor("Recent Searches")
+        try await screen.press("Clear")
+        #expect(session.searchHistory.searches.isEmpty)
+        await screen.waitUntilGone("Recent Searches")
+    }
+
+    @Test("SRCH-014, SRCH-021: a search is saved with a name, found in the sidebar, changed and deleted")
+    func saving() async throws {
+        let shop = try await Shop()
+        let session = shop.session
+        let screen = shop.open(.search)
+        session.search("genre:jazz")
+        await screen.waitFor("Alpha")
+        // The window for it is tested by itself, because a sheet would be put on the screen.
+        let editor = Screen(SearchEditorView(editor: .suggestion(for: "genre:jazz"), session: session), width: 440, height: 400)
+        await editor.waitFor("Save Search")
+        #expect(editor.shows("The order stays the same all day, and slowly changes from day to day."))
+        try await editor.press("Vary the order")
+        try await editor.press("Save")
+        #expect(await soon { session.model.savedSearches.count == 1 })
+        let saved = try #require(session.model.savedSearches.first)
+        await screen.waitFor(saved.name)
+
+        let again = Screen(SearchEditorView(editor: SearchEditor(saved), session: session), width: 440, height: 400)
+        await again.waitFor("Edit Search")
+        try await again.press("Cancel")
+
+        let menu = MenuReader { SavedSearchCommands(search: saved, session: session) }
+        #expect(menu.titles() == ["Edit…", "Delete…"])
+        #expect(SavedSearchDialogs.warning(saved, among: [saved]) == "Your music is not affected. This cannot be undone.")
+        session.model.deleteSavedSearch(saved)
+        #expect(await soon { session.model.savedSearches.isEmpty })
+    }
+
+    @Test("SRCH-014: a search that cannot be saved says why")
+    func problem() async throws {
+        let shop = try await Shop()
+        var wrong = SearchEditor(text: "saved:missing")
+        wrong.name = "Wrong"
+        let screen = Screen(SearchEditorView(editor: wrong, session: shop.session), width: 440, height: 400)
+        let before = screen.texts.count
+        try await screen.press("Save")
+        #expect(await soon { screen.texts.count > before || !shop.session.model.savedSearches.isEmpty })
+        #expect(shop.session.model.savedSearches.isEmpty)
+    }
+
+    @Test("SRCH-019: one kind of result as pictures and as a list, with its values", arguments: [false, true])
+    func kinds(isList: Bool) async throws {
+        let shop = try await Shop()
+        let session = shop.session
+        session.listsSearchResults = isList
+        let screen = shop.open(.search)
+        for (text, title, found) in [
+            ("kind:album sort:length", "Albums", "Gamma"), ("kind:artist", "Artists", "Eva"),
+            ("kind:track one", "Tracks", "One 2"), ("kind:genre", "Genres", "Jazz"),
+        ] {
+            session.search(text)
+            await screen.waitFor(title)
+            await screen.waitFor(found)
+        }
+    }
+
+    @Test("SRCH-002: what each kind of result opens, and its menu")
+    func choosing() async throws {
+        let shop = try await Shop()
+        let session = shop.session
+        let album = try shop.album("Alpha")
+        let track = try #require(await shop.rig.model.tracks(album).first)
+        let eva = try #require(shop.rig.model.artists.first { $0.name == "Eva" })
+        for (hit, route, first) in [
+            (SearchHit.album(album), Route.album(album.id), "Play"),
+            (.track(track), .album(album.id, track: track.id), "Edit Info…"),
+            (.artist(eva.id, name: "Eva"), .artistID(eva.id), "Add to Favorites"),
+            (.artist(nil, name: "Nobody"), .artist("Nobody"), nil),
+            (.genre("Jazz"), .genre("Jazz"), nil),
+        ] as [(SearchHit, Route, String?)] {
+            session.browser.path = []
+            session.choose(hit)
+            #expect(session.browser.path.last == route)
+            #expect(MenuReader { HitCommands(hit: hit, session: session) }.titles().first == first)
+        }
+    }
+
+    @Test("SRCH-009: a picture for everything that can be found, also what has no album")
+    func pictures() async throws {
+        let shop = try await Shop()
+        for hit in [SearchHit.artist(nil, name: "Nobody"), .genre("None"), .genre("Jazz"), .album(try shop.album("Alpha"))] {
+            let screen = Screen(HitCover(hit: hit, session: shop.session).frame(width: 50, height: 50), width: 100, height: 100)
+            screen.window.layoutIfNeeded()
+            #expect(screen.window.contentView?.fittingSize.width ?? 0 >= 50)
+        }
+    }
+}

@@ -570,3 +570,54 @@ struct WiiMTests {
         #expect(s.player.notice == "This Mac lost its network connection. Playback stopped.")
     }
 }
+
+/// What the device may do that it seldom does.
+@MainActor
+struct OddWiiMTests {
+    @Test("WIIM-024: tracks that the device passes over during an album are told")
+    func passedOver() async throws {
+        let s = try await Living()
+        s.wiim.change { ($0.unplayable, $0.skipsUnplayable) = (["caf"], true) }
+        #expect(await s.starts(try s.album(1, ["a.flac", "b.caf", "c.flac"])))
+        s.wiim.change { $0.seconds = 49 }
+        #expect(await eventually { s.player.position > 48 })
+        s.wiim.finishTrack()
+        #expect(await eventually { s.player.queue.trackIndex == 2 })
+        #expect(await eventually { s.player.notice?.contains("1-1") == true })
+        #expect(s.player.state == .playing)
+    }
+
+    @Test("PLAY-004: pressing Next twice on the device is not a broken track")
+    func nextTwice() async throws {
+        let s = try await Living()
+        #expect(await s.starts(try s.album(1, ["a.flac", "b.flac", "c.flac"])))
+        s.wiim.change { $0.play(2) }
+        #expect(await eventually { s.player.queue.trackIndex == 2 })
+        await s.settle()
+        #expect(s.player.notice == nil && s.player.state == .playing)
+    }
+
+    @Test("WIIM-024, AUD-015: if the folder is gone when a track does not start, that is the reason given")
+    func folderGone() async throws {
+        let s = try await Living()
+        s.wiim.change { $0.unplayable = ["caf"] }
+        s.player.play(try s.album(1, ["a.caf"]))
+        #expect(await eventually { s.wiim.now.commands.last == "play 1" })
+        try FileManager.default.removeItem(at: s.folder)
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.notice?.contains("not available") == true)
+    }
+
+    @Test("WIIM-027: a device that refuses the playlist is told as not started, and is not lost")
+    func refused() async throws {
+        let s = try await Living()
+        s.wiim.change { $0.refusesLists = true }
+        s.player.play(try s.album(1, ["a.flac"]))
+        #expect(await eventually { s.player.state == .stopped })
+        #expect(s.player.notice?.contains("could not be started") == true)
+        #expect(s.player.outputID == FakeWiiM.id && s.wiim.now.commands.isEmpty)
+        // It works again as soon as the device wants to.
+        s.wiim.change { $0.refusesLists = false }
+        #expect(await s.starts(try s.album(1, ["a.flac"])))
+    }
+}

@@ -179,4 +179,45 @@ struct PositionSliderTests {
         #expect(sink.seeks == [35])
         control.stop()
     }
+
+    @Test("PLAY-001, UI-039: the large slider moves with the music, seeks, and shows both times")
+    func large() throws {
+        let control = control(isLarge: true)
+        let slider = try #require(control.subviews.first as? NSSlider)
+        sink.place(25)
+        control.show()
+        #expect(slider.doubleValue == 25 && slider.maxValue == 100 && slider.isEnabled)
+        // What the keyboard and VoiceOver do.
+        slider.doubleValue = 60
+        #expect(slider.sendAction(slider.action, to: slider.target))
+        #expect(sink.seeks == [60])
+        // The line is for the small one, so mice and VoiceOver go to the slider.
+        #expect(!control.isAccessibilityElement() && !control.accessibilityPerformDecrement())
+        #expect(control.accessibilityRole() == .group && control.accessibilityLabel() == nil)
+        #expect(control.accessibilityValue() == nil && control.drag == nil && !control.mouseDownCanMoveWindow)
+
+        func picture() throws -> Data {
+            let bitmap = try #require(control.bitmapImageRepForCachingDisplay(in: control.bounds))
+            control.cacheDisplay(in: control.bounds, to: bitmap)
+            return try #require(bitmap.tiffRepresentation)
+        }
+        let before = try picture()
+        sink.place(95)
+        control.show()
+        #expect(try picture() != before)
+        control.values.canSeek = false
+        #expect(!slider.isEnabled)
+        control.stop()
+    }
+
+    @Test("VoiceOver moves the line back too, and never past the start")
+    func backwards() {
+        let control = control(isLarge: false)
+        #expect(control.accessibilityRole() == .slider && control.accessibilityLabel() == "Position")
+        sink.place(25)
+        #expect(control.accessibilityPerformDecrement() && sink.seeks == [15])
+        sink.place(4)
+        #expect(control.accessibilityPerformDecrement() && sink.seeks == [15, 0])
+        control.stop()
+    }
 }
