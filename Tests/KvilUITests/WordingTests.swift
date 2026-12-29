@@ -136,4 +136,12 @@ struct WordingTests {
     func length(_ durations: [Double?], _ expected: String) {
         #expect(PlaybackText.summary(album(), durations.map { seconds in track { $0.duration = seconds } }) == expected)
     }
+
+    @Test("A length that makes no sense, from a file or a device, is left out", arguments: [
+        .infinity, -.infinity, .nan, 1e300, 1e19, -5,
+    ] as [Double])
+    func impossibleLength(_ seconds: Double) {
+        #expect(PlaybackText.duration(seconds) == "")
+        #expect(PlaybackText.summary(album(), [track { $0.duration = seconds }, track()]) == "2 tracks")
+    }
 }

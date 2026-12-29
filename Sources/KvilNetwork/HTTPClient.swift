@@ -26,7 +26,9 @@ struct HTTPClient: Sendable {
         _ url: URL, method: String = "GET", fields: [String: String] = [:], body: Data = Data()
     ) async throws -> HTTPAnswer {
         guard let host = url.host(), let scheme = url.scheme,
-            let port = NWEndpoint.Port(rawValue: UInt16(url.port ?? (scheme == "https" ? 443 : 80)))
+            // A URL can hold a port that is too high, and a device can send such a URL.
+            let number = UInt16(exactly: url.port ?? (scheme == "https" ? 443 : 80)),
+            let port = NWEndpoint.Port(rawValue: number)
         else { throw HTTPError.malformed }
         let connection = Connection(
             NWConnection(

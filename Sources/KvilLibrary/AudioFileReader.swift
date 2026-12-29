@@ -102,7 +102,8 @@ enum AudioFileReader {
             sampleRate: format.mSampleRate,
             bitDepth: depth == 0 ? nil : depth,
             channels: Int(format.mChannelsPerFrame),
-            duration: property(kAudioFilePropertyEstimatedDuration, Double(0)))
+            duration: property(kAudioFilePropertyEstimatedDuration, Double(0))
+                .flatMap { LibraryTrack.lengths.contains($0) ? $0 : nil })
 
         // Section 9.2: format, length and samples from the start, middle and end.
         var hash = SHA256()
@@ -249,7 +250,7 @@ extension AudioTags {
         } else {
             number = (value as? NSNumber)?.intValue
         }
-        guard let number, AudioTags.id3Genres.indices.contains(number - 1) else {
+        guard let number, (1...AudioTags.id3Genres.count).contains(number) else {
             // AVFoundation may already have turned it into a name.
             return number == nil ? text(value) : nil
         }

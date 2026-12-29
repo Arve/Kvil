@@ -38,7 +38,7 @@ struct VinylGrooves: Equatable, Sendable {
             if number > 0, !Self.runsOn(tracks[number - 1], track) {
                 turns.append((Self.gap, 0, true))
             }
-            let count = max(1, Int((track.duration * speed / 60).rounded()))
+            let count = max(1, Int((VinylLayout.sensible(track.duration) * speed / 60).rounded()))
             let points = track.levels.count / 2
             for turn in 0..<count {
                 var sum: Float = 0

@@ -316,7 +316,9 @@ enum PlaybackText {
     static func summary(_ album: LibraryAlbum, _ tracks: [LibraryTrack]) -> String {
         let count = LibraryText.count(album.trackCount, "track", "tracks")
         let durations = tracks.compactMap(\.duration)
-        guard !tracks.isEmpty, durations.count == tracks.count else { return count }
+        guard !tracks.isEmpty, durations.count == tracks.count,
+            durations.allSatisfy(LibraryTrack.lengths.contains)
+        else { return count }
         let minutes = max(1, Int((durations.reduce(0, +) / 60).rounded()))
         let hours = LibraryText.count(minutes / 60, "hour", "hours")
         let rest = LibraryText.count(minutes % 60, "minute", "minutes")
@@ -330,7 +332,7 @@ enum PlaybackText {
     }
 
     static func duration(_ seconds: Double?) -> String {
-        guard let seconds else { return "" }
+        guard let seconds, LibraryTrack.lengths.contains(seconds) else { return "" }
         let total = Int(seconds.rounded())
         return String(format: "%d:%02d", total / 60, total % 60)
     }

@@ -105,6 +105,15 @@ struct VinylGroovesTests {
         #expect(VinylGrooves([VinylTrack(duration: 100, levels: Data([1, 2]))], speed: 45).rows == 75)
         #expect(VinylGrooves([], speed: 45).rows == 1)
     }
+
+    @Test("A length that makes no sense counts as none", arguments: [
+        .infinity, -.infinity, .nan, 1e300, 1e19, 1e10, -5,
+    ] as [Double])
+    func impossibleLength(_ seconds: Double) {
+        #expect(VinylLayout(durations: [300, seconds, 300]) == VinylLayout(durations: [300, 0, 300]))
+        let grooves = VinylGrooves([Self.track(100, 130), VinylTrack(duration: seconds, levels: Data())], speed: 45)
+        #expect(grooves.rows == 76)
+    }
 }
 
 struct VinylPictureTests {
