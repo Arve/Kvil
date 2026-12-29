@@ -80,6 +80,7 @@ final class PositionControl: NSView {
         slider = isLarge ? Slider() : nil
         super.init(frame: .zero)
         wantsLayer = true
+        toolTip = String(localized: "Position")
         if let slider {
             slider.trackFillColor = SliderColor.native
             slider.target = self

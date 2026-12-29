@@ -90,6 +90,32 @@ final class Screen {
         #expect(await soon { !self.contains(text) }, "\(text) is still there", sourceLocation: sourceLocation)
     }
 
+    func frame(_ element: Element) -> NSRect {
+        window.convertFromScreen((element.object as AnyObject).accessibilityFrame?() ?? .zero)
+    }
+
+    /// What macOS would show when the pointer rests on something. SwiftUI answers for its own views.
+    func tooltip(_ element: Element) -> String? {
+        let frame = frame(element), point = NSPoint(x: frame.midX, y: frame.midY)
+        let get = NSSelectorFromString("_dynamicToolTipManager")
+        let ask = NSSelectorFromString("dynamicToolTipStringAtPoint:trackingRect:")
+        typealias Ask = @convention(c) (AnyObject, Selector, NSPoint, UnsafeMutablePointer<NSRect>) -> Unmanaged<AnyObject>?
+        var next = window.contentView?.superview?.hitTest(point)
+        while let view = next {
+            if let text = view.toolTip { return text }
+            if view.responds(to: get), let manager = view.perform(get)?.takeUnretainedValue() as? NSObject,
+                manager.responds(to: ask)
+            {
+                var area = NSRect.zero
+                let answer = unsafeBitCast(manager.method(for: ask), to: Ask.self)(
+                    manager, ask, view.convert(point, from: nil), &area)
+                if let text = answer?.takeUnretainedValue() as? String { return text }
+            }
+            next = view.superview
+        }
+        return nil
+    }
+
     // MARK: - Using
 
     /// Presses a button or switch when it is there and enabled.

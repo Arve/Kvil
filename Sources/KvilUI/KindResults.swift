@@ -27,7 +27,7 @@ struct KindResults: View {
                     Label("Album art", systemImage: "square.grid.2x2").tag(false)
                     Label("List", systemImage: "list.bullet").tag(true)
                 }
-                .pickerStyle(.segmented).labelStyle(.iconOnly).labelsHidden().fixedSize()
+                .pickerStyle(.segmented).labelStyle(.iconOnly).labelsHidden().fixedSize().help("View")
             }
             if session.listsSearchResults {
                 LazyVStack(spacing: 0) {

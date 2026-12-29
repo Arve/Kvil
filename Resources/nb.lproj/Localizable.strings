@@ -193,6 +193,7 @@
 "Other" = "Annet";
 "Other Language…" = "Annet språk …";
 "Output" = "Lydutgang";
+"Output: %@" = "Lydutgang: %@";
 "Overview" = "Oversikt";
 "Pause" = "Pause";
 "Pause until I turn the record over" = "Vent til jeg snur platen";
