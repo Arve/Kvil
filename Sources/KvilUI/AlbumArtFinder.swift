@@ -162,6 +162,12 @@ final class AlbumArtFinder {
             // Without IDs, the names are the whole search.
             let step = item.steps[0]
             if item.steps.count > 1 || item.query.step != nil { item.query.step = step }
+            if step == .names, item.query.discs.contains(where: { item.query.known[$0] == nil }) {
+                // What was answered about the CDs since, also before Kvil was quit.
+                var now = item.query
+                add(await model.identifiers(album.id), to: &now)
+                item.query.known.merge(now.known) { $1 }
+            }
             do {
                 let answer = try await search(item.query)
                 inRow = 0

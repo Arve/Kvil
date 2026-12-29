@@ -262,6 +262,44 @@ struct AlbumArtSearchTests {
         #expect(AlbumArtSearch.places(discs: []).isEmpty)
     }
 
+    @Test("META-029: a CD that is in several albums gets the one with the right artist and title")
+    func discInSeveralAlbums() async throws {
+        var ripped = query
+        ripped.discs = ["one-"]
+        let answer = disc([("boxed", "box", true), ("a", "g", false), ("b", "g", true)])
+        // By name alone it is unclear, and the number of tracks differs. The CD settles both.
+        let names = [
+            release("a", tracks: 9), release("live", group: "concert", tracks: 3), release("boxed", "The Box", group: "box"),
+        ]
+        let service = FakeService([
+            "discid": [(answer, 200)], "ws/2/release": [(json(names), 200)], "release/b/": [(picture, 200)],
+        ])
+        #expect(try await service.search().find(ripped) == .found(picture))
+        #expect(service.paths == [
+            "musicbrainz.org/ws/2/discid/one-", "musicbrainz.org/ws/2/release", "coverartarchive.org/release/b/front-1200",
+        ])
+        // Still unclear: both albums have the name, or neither does.
+        for names in [[release("a"), release("boxed", group: "box")], [release("a", "Other"), release("boxed", "The Box", group: "box")]] {
+            let service = FakeService(["discid": [(answer, 200)], "ws/2/release": [(json(names), 200)]])
+            #expect(try await service.search().find(ripped) == .noMatch)
+            #expect(service.requests.count == 2)
+        }
+    }
+
+    @Test("META-029: the album has to have all of the CDs")
+    func severalDiscsInSeveralAlbums() throws {
+        func one(_ id: String, _ group: String) -> AlbumArtRelease { AlbumArtRelease(id: id, group: group) }
+        func places(_ discs: [[AlbumArtRelease]], _ names: [[String: Any]]) throws -> [String] {
+            AlbumArtSearch.places(
+                discs: discs, named: try JSONDecoder().decode(AlbumArtSearch.Answer.self, from: json(names)).releases,
+                for: query)
+        }
+        let both = [[one("a", "g"), one("b", "g"), one("x", "box")], [one("x", "box"), one("b", "g")]]
+        #expect(try places(both, [release("a")]) == ["release/b", "release-group/g"])
+        #expect(try places([[one("a", "g"), one("x", "box")], [one("x", "box")]], [release("a")]).isEmpty)
+        #expect(try places([], [release("a")]).isEmpty)
+    }
+
     private func failure(_ search: AlbumArtSearch) async -> AlbumArtError? {
         do { _ = try await search.find(query) } catch { return error as? AlbumArtError }
         return nil

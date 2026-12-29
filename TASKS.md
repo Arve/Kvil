@@ -294,6 +294,9 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - The search goes through all albums in rounds (META-030), suggested by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check.
     - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`.
     - **Tests:** 3 new, in `AlbumArtSearchTests` and `AlbumArtFinderTests`. No existing test was changed.
+  - A CD that is in several albums at MusicBrainz was not used. Found after the user's first full search, where 9 of 22 albums without a clear match had been recognised by their CD. The artist and title now choose between them (META-029). Built (2026-12-29). Waits for the user's check.
+    - **Files:** `AlbumArtSearch.swift`, and `AlbumArtFinder.swift`, which reads the answer about the CD again after a restart.
+    - **Tests:** 3 new, in `AlbumArtSearchTests` and `AlbumArtFinderTests`. No existing test was changed.
   - Later, if wanted: calculate the disc ID from the track positions in logs that do not have it, and search operators for the stored tags. iTunes keeps the track positions in the tag `iTunes_CDDB_1`. The disc ID calculated from it was right for 97 of 99 albums where it was known (2026-12-29).
 
 - [x] **Controls that wrap, and missing tooltips** (UI-027, UI-049). Reported by the user (2026-12-29). Built (2026-12-29). Checked by the user (2026-12-29).
