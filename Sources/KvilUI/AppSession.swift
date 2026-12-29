@@ -124,9 +124,10 @@ public final class AppSession {
         defaults: UserDefaults? = nil, sharing: SharingModel? = nil,
         findArt: AlbumArtFinder.Search? = nil
     ) {
-        artFinder = AlbumArtFinder(model: model, search: findArt, defaults: defaults)
-        let saver = AlbumArtSaver(
-            model: model, file: model.databaseURL.deletingLastPathComponent().appending(path: "AlbumArt.json"))
+        let folder = model.databaseURL.deletingLastPathComponent()
+        artFinder = AlbumArtFinder(
+            model: model, search: findArt, defaults: defaults, file: folder.appending(path: "AlbumArtQueue.json"))
+        let saver = AlbumArtSaver(model: model, file: folder.appending(path: "AlbumArt.json"))
         artSaver = saver
         artFinder.note = { saver.note($0, $1) }
         searchHistory = SearchHistory(defaults: defaults)
@@ -183,6 +184,7 @@ public final class AppSession {
             for await isLoaded in loaded where isLoaded {
                 guard let self else { return }
                 browser.closeMissing(model.albums)
+                artFinder.resume()
                 return
             }
         }

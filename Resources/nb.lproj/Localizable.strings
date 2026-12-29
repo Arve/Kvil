@@ -5,6 +5,7 @@
 "%@ could not be reached: %@ (error %@)." = "%@ kunne ikke nås: %@ (feil %@).";
 "%@ is limiting requests from Kvil or your address (HTTP %@, %@)." = "%@ begrenser forespørsler fra Kvil eller adressen din (HTTP %@, %@).";
 "%@ is too busy for everyone right now (HTTP %@)." = "%@ er for opptatt for alle akkurat nå (HTTP %@).";
+"%@ is too busy for searches right now (HTTP %@)." = "%@ er for opptatt til å søke akkurat nå (HTTP %@).";
 "%@ LUFS, range %@ LU, peak %@ dBTP" = "%@ LUFS, spenn %@ LU, topp %@ dBTP";
 "%@ could not be read" = "%@ kunne ikke leses";
 "%@ could not be read (first %@ shown)" = "%@ kunne ikke leses (viser de første %@)";
@@ -289,6 +290,7 @@
 "Tracks" = "Spor";
 "Trust the tag in the file" = "Stol på taggen i filen";
 "Try again later." = "Prøv igjen senere.";
+"Trying again at %@. Left to search: %@." = "Prøver igjen %@. Gjenstår: %@.";
 "Turn the Record Over" = "Snu platen";
 "Turns an album down only if its peaks could overload the converter in your DAC." = "Demper et album bare hvis toppene kan overbelaste omformeren i DAC-en din.";
 "Turns louder albums down to the target. Quieter albums are never turned up." = "Demper kraftigere album til målet. Svakere album blir aldri skrudd opp.";

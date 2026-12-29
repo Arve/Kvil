@@ -1,9 +1,9 @@
 import Foundation
 
 /// The artist and title, or the IDs, are sent (SEC-001). The rest stays here, to compare with.
-public struct AlbumArtQuery: Equatable, Sendable {
+public struct AlbumArtQuery: Codable, Equatable, Sendable {
     /// The parts of a search, the surest first.
-    public enum Step: Int, CaseIterable, Sendable {
+    public enum Step: Int, CaseIterable, Codable, Sendable {
         /// The release in the tags, and CDs that MusicBrainz has told about before. Only asks the
         /// Cover Art Archive.
         case known
@@ -45,7 +45,7 @@ public struct AlbumArtQuery: Equatable, Sendable {
     var knowsDiscs: Bool { discs.allSatisfy { known[$0]?.isEmpty == false } }
 }
 
-public struct AlbumArtRelease: Equatable, Sendable {
+public struct AlbumArtRelease: Codable, Equatable, Sendable {
     public var id: String
     public var group: String?
     /// Nil if not known.
@@ -68,7 +68,7 @@ public enum AlbumArtResult: Equatable, Sendable {
 }
 
 public struct AlbumArtError: Error, Equatable {
-    public enum Service: String, Sendable {
+    public enum Service: String, Codable, Sendable {
         case musicBrainz = "MusicBrainz"
         case coverArtArchive = "Cover Art Archive"
     }
@@ -77,8 +77,8 @@ public struct AlbumArtError: Error, Equatable {
     public var service: Service? = nil
     /// Why there was no answer.
     public var network: URLError? = nil
-    /// The limit that was reached, in the words of MusicBrainz: "global" and "search" are for all
-    /// of its users together, others are for one address or application.
+    /// The limit that was reached, in the words of MusicBrainz: "global", "search" and "search-shed"
+    /// are for all of its users together, others are for one address or application.
     public var limit: String? = nil
 
     public init(status: Int, service: Service? = nil, network: URLError? = nil, limit: String? = nil) {
@@ -87,10 +87,23 @@ public struct AlbumArtError: Error, Equatable {
 
     /// The service refuses requests on purpose, so it must be left alone.
     public var isRefusal: Bool { status == 503 || status == 429 }
-    public var isForEveryone: Bool { limit == "global" || limit == "search" }
+    public var isForEveryone: Bool { limit == "global" || isForSearches }
+    public var isForSearches: Bool { limit == "search" || limit == "search-shed" }
+    /// Kvil or this address is refused, so it must not try again by itself. MusicBrainz blocks an
+    /// address by breaking off before the connection is secure.
+    public var isPersonal: Bool {
+        (isRefusal && limit != nil && !isForEveryone)
+            || (service == .musicBrainz && network?.code == .secureConnectionFailed)
+    }
+    /// Worth another try after a good while.
+    public var isPassing: Bool { !isPersonal && (isRefusal || network != nil) }
 
+    /// The blog of MusicBrainz names the first header (2026-12-29).
     init?(refusal response: HTTPURLResponse) {
-        self.init(status: response.statusCode, limit: response.value(forHTTPHeaderField: "X-RateLimit-Zone"))
+        self.init(
+            status: response.statusCode,
+            limit: response.value(forHTTPHeaderField: "X-RateLimit-Who")
+                ?? response.value(forHTTPHeaderField: "X-RateLimit-Zone"))
         if !isRefusal { return nil }
     }
 
@@ -112,6 +125,8 @@ public actor AlbumArtSearch {
     private let pause: Duration
     private var next: [AlbumArtError.Service: ContinuousClock.Instant] = [:]
     private static let largest = 20_000_000
+    /// So that a CD is not looked up again if its image could not be fetched.
+    private var lookedUp: [String: [AlbumArtRelease]] = [:]
 
     public init(
         version: String, pause: Duration = .milliseconds(1100),
@@ -134,9 +149,12 @@ public actor AlbumArtSearch {
         if query.step == nil || query.step == (query.knowsDiscs ? .known : .discs) {
             var discs: [[AlbumArtRelease]] = []
             for disc in query.discs {
-                var releases = query.known[disc] ?? []
-                if releases.isEmpty {
+                let releases: [AlbumArtRelease]
+                if let known = query.known[disc] ?? lookedUp[disc] {
+                    releases = known
+                } else {
                     releases = try await self.releases(ofDisc: disc)
+                    lookedUp[disc] = releases
                     if !releases.isEmpty { await remember(disc, releases) }
                 }
                 if !releases.isEmpty { discs.append(releases) }

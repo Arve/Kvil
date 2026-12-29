@@ -167,6 +167,22 @@ struct StatusPageTests {
         await screen.waitFor("Found album art for 0 of 1 album.")
     }
 
+    @Test("META-030: while a service is busy, the sidebar says when Kvil tries again, and it can be stopped")
+    func waiting() async throws {
+        let shop = try await Shop()
+        let finder = AlbumArtFinder(
+            model: shop.rig.model,
+            search: { _ in throw AlbumArtError(status: 503, service: .musicBrainz, limit: "global") }, defaults: nil)
+        finder.isAllowed = true
+        let screen = Screen(Corner(finder: finder, notice: QueueNotice()), width: 300, height: 400)
+        finder.find(try shop.album("Alpha"))
+        #expect(await soon { if case .waiting = finder.state { true } else { false } })
+        guard case .waiting(let text) = finder.state else { return }
+        await screen.waitFor(text)
+        try await screen.press("Stop")
+        await screen.waitFor("Found album art for 0 of 1 album.")
+    }
+
     @Test("META-023: chosen album art is shown, blurred behind the player, and removed again")
     func choosing() async throws {
         let shop = try await Shop()

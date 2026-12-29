@@ -6,7 +6,8 @@ import SwiftUI
 
 /// Searches online for missing album art, when the user asks for it (META-008, META-024). Works
 /// through the albums one by one in the background, in rounds (META-030): first what only needs the
-/// Cover Art Archive, then the disc IDs, and the names last.
+/// Cover Art Archive, then the disc IDs, and the names last. When a service is busy, what needs it
+/// waits, also after a restart.
 @MainActor
 @Observable
 final class AlbumArtFinder {
@@ -17,6 +18,8 @@ final class AlbumArtFinder {
         /// Looking for albums without album art. Takes a while on a network drive.
         case checking(done: Int, total: Int)
         case searching(done: Int, total: Int)
+        /// A service is busy or cannot be reached.
+        case waiting(String)
         case finished(String)
     }
 
@@ -42,13 +45,25 @@ final class AlbumArtFinder {
     private let model: LibraryModel
     private let search: Search?
     private let defaults: UserDefaults?
+    /// Replaced in tests.
+    struct Clock: Sendable {
+        var now: @MainActor @Sendable () -> Date = { Date() }
+        var sleep: @MainActor @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
+    }
+    @ObservationIgnored var clock = Clock()
+    @ObservationIgnored private var nap: Task<Void, Never>?
+    /// Where the queue is kept.
+    private let file: URL?
+    /// From before the restart.
+    @ObservationIgnored private var saved: AlbumArtQueue?
     /// Lists of albums, given when their turn comes.
     @ObservationIgnored private var requests: [() async -> [LibraryAlbum]] = []
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var isAsking = false
 
-    init(model: LibraryModel, search: Search?, defaults: UserDefaults?) {
+    init(model: LibraryModel, search: Search?, defaults: UserDefaults?, file: URL? = nil) {
         self.model = model
+        self.file = file
         self.search = search
         self.defaults = defaults
         isAllowed = defaults?.bool(forKey: Self.key) ?? false
@@ -65,8 +80,16 @@ final class AlbumArtFinder {
         }
     }
 
+    /// Goes on with what was left when Kvil was quit. Needs the library.
+    func resume() {
+        guard worker == nil, let saved = AlbumArtQueue.read(file) else { return }
+        guard isAllowed, search != nil else { return AlbumArtQueue().write(file) }
+        self.saved = saved
+        startIfNeeded()
+    }
+
     func stop() {
-        requests = []
+        (requests, saved) = ([], nil)
         worker?.cancel()
     }
 
@@ -88,62 +111,73 @@ final class AlbumArtFinder {
             return
         }
         requests.append(albums)
+        nap?.cancel()
         startIfNeeded()
     }
 
     private func startIfNeeded() {
-        if worker == nil, !requests.isEmpty { worker = Task { await run() } }
-    }
-
-    private struct Item {
-        var album: LibraryAlbum
-        var query: AlbumArtQuery
-        /// What is left to try. Never empty.
-        var steps: [AlbumArtQuery.Step]
+        if worker == nil, !requests.isEmpty || saved != nil { worker = Task { await run() } }
     }
 
     private func run() async {
         guard let search else { return }
-        var items: [Item] = []
+        var queue = AlbumArtQueue()
         var (total, done, found, inRow) = (0, 0, 0, 0)
         var failures: [String] = []
-        var (failed, isRefused) = (0, false)
+        var (failed, isOver) = (0, false)
         var unanswered: AlbumArtLog.Answer?  // The last album that nothing was found for.
-        while !Task.isCancelled, inRow < 3 {
+        while !Task.isCancelled, !isOver {
+            if let saved {
+                self.saved = nil
+                queue = saved
+                total = queue.items.count
+            }
             while !requests.isEmpty, !Task.isCancelled {
                 state = .checking(done: 0, total: 0)
                 let albums = await requests.removeFirst()()
                 for (index, album) in albums.enumerated()
-                where !Task.isCancelled && !items.contains(where: { $0.album.id == album.id }) {
+                where !Task.isCancelled && !queue.items.contains(where: { $0.id == album.id }) {
                     state = .checking(done: index, total: albums.count)
                     total += 1
                     guard var query = Self.query(album) else {
                         done += 1
                         continue
                     }
-                    // Reads logs in the music folders. Not needed after a refusal.
-                    if !isRefused { add(await model.identifiers(album.id), to: &query) }
-                    items.append(Item(album: album, query: query, steps: query.steps))
+                    add(await model.identifiers(album.id), to: &query)  // Reads logs in the music folders.
+                    queue.items.append(.init(id: album.id, query: query, steps: query.steps))
                 }
             }
-            // The first album in the earliest round.
-            guard !isRefused, !Task.isCancelled,
-                let index = items.indices.min(by: {
-                    (items[$0].steps[0].rawValue, $0) < (items[$1].steps[0].rawValue, $1)
-                })
-            else { break }
+            guard !Task.isCancelled else { break }
+            queue.write(file)
+            guard !queue.items.isEmpty else { break }
+            let now = clock.now()
+            guard let index = queue.next(at: now) else {
+                guard let wait = queue.wait(at: now) else { break }
+                state = .waiting(Self.waiting(wait, albums: queue.items.count))
+                await sleep(wait.until.timeIntervalSince(now))
+                continue
+            }
             state = .searching(done: done, total: total)
-            var item = items[index]
-            let album = item.album
+            var item = queue.items[index]
+            guard let album = await model.album(item.id) else {
+                queue.items.remove(at: index)  // Gone in the meantime.
+                done += 1
+                continue
+            }
+            // The user may have corrected the names since.
+            if let query = Self.query(album) { (item.query.artist, item.query.title) = (query.artist, query.title) }
             // Without IDs, the names are the whole search.
-            if item.steps.count > 1 || item.query.step != nil { item.query.step = item.steps[0] }
+            let step = item.steps[0]
+            if item.steps.count > 1 || item.query.step != nil { item.query.step = step }
             do {
                 let answer = try await search(item.query)
                 inRow = 0
+                queue.waits[.coverArtArchive] = nil
+                if step != .known { queue.waits[.musicBrainz] = nil }
                 if case .unfinished(let tried) = answer, item.steps.count > 1 {
                     item.query.tried = tried
                     item.steps.removeFirst()
-                    items[index] = item
+                    queue.items[index] = item
                     continue
                 }
                 if case .found(let image) = answer, await model.keepFoundArt(image, for: album.id) {
@@ -156,19 +190,33 @@ final class AlbumArtFinder {
                 }
             } catch {
                 if Task.isCancelled { break }
-                let reason = Self.reason(error)
+                let (reason, error) = (Self.reason(error), error as? AlbumArtError)
+                if let error, error.isPassing, let service = error.service {
+                    // MusicBrainz comes first, so it has answered.
+                    if service == .coverArtArchive, step != .known { queue.waits[.musicBrainz] = nil }
+                    queue.wait(for: service, reason, from: clock.now())
+                    continue
+                }
                 if !failures.contains(reason) { failures.append(reason) }
-                if (error as? AlbumArtError)?.isRefusal == true {
-                    isRefused = true
-                    continue  // Only to count what was asked for in the meantime.
+                if error?.isPersonal == true {
+                    isOver = true
+                    continue
                 }
                 failed += 1
                 inRow += 1
+                if inRow >= 3 {
+                    if let service = error?.service {
+                        queue.wait(for: service, reason, from: clock.now())
+                    } else {
+                        isOver = true
+                    }
+                }
             }
-            items.remove(at: index)
+            queue.items.remove(at: index)
             done += 1
         }
         let wasStopped = Task.isCancelled
+        AlbumArtQueue().write(file)
         if wasStopped, total == 0 {
             state = .idle
         } else {
@@ -178,9 +226,23 @@ final class AlbumArtFinder {
                     failures: failures,
                     notSearched: wasStopped ? 0 : total - done + failed))
         }
-        if !wasStopped { requests = [] }  // Out of reach, so the rest would fail too.
+        if !wasStopped, isOver { requests = [] }  // The rest would fail too.
         worker = nil
         startIfNeeded()  // Something may have been asked for right after stopping.
+    }
+
+    /// Ends early when there is something new to do, or the search is stopped.
+    private func sleep(_ seconds: TimeInterval) async {
+        let nap = Task { [clock] in await clock.sleep(seconds) }
+        self.nap = nap
+        await withTaskCancellationHandler { await nap.value } onCancel: { nap.cancel() }
+        self.nap = nil
+    }
+
+    private static func waiting(_ wait: AlbumArtQueue.Wait, albums: Int) -> String {
+        let albums = LibraryText.count(albums, "album", "albums")
+        let time = wait.until.formatted(date: .omitted, time: .shortened)
+        return wait.reason + " " + String(localized: "Trying again at \(time). Left to search: \(albums).")
     }
 
     /// META-029
@@ -226,6 +288,9 @@ final class AlbumArtFinder {
             return String(localized: "\(service) could not be reached: \(text) (error \(String(network.errorCode))).")
         }
         let status = String(error.status)
+        if error.isForSearches {
+            return String(localized: "\(service) is too busy for searches right now (HTTP \(status)).")
+        }
         if error.isForEveryone {
             return String(localized: "\(service) is too busy for everyone right now (HTTP \(status)).")
         }
@@ -317,6 +382,10 @@ private struct AlbumArtStatus: View {
             WorkingRow(
                 text: String(localized: "Searching for album art: \((done + 1).formatted()) of \(total.formatted())"),
                 done: done, total: total, stop: finder.stop)
+        case .waiting(let text):
+            StatusRow(text: text) {
+                Button("Stop", systemImage: "stop.circle.fill", action: finder.stop).help("Stop")
+            }
         case .finished(let text):
             StatusRow(text: text) {
                 Button("Close", systemImage: "xmark.circle.fill") { finder.dismiss() }.help("Close")

@@ -50,6 +50,7 @@ struct AlbumArtFinderTests {
         Set(titles.map { rig.folder.appending(path: "music/\($0)").path })
     }
 
+    private var waiting: String? { if case .waiting(let text) = finder.state { text } else { nil } }
     private var result: String? { if case .finished(let text) = finder.state { text } else { nil } }
 
     @Test("META-024, META-025: only albums without album art in the chosen folders are looked up")
@@ -186,12 +187,13 @@ struct AlbumArtFinderTests {
         try Data("MusicBrainz ID: I5l9cCSFccLKFEKS.7wqSZAorPU-\n".utf8).write(to: rig.file("B/B.log"))
         await rig.scan(8)
         let asked = Asked()
+        asked.refusals = answers  // Once each.
         let search = AlbumArtSearch(version: "1", pause: .zero) { request in
             let url = request.url!.absoluteString
             let name = url.contains("discid") ? "disc" : url.contains("ws/2/release")
                 ? "names " + (url.contains("%22A%22") ? "A" : "C") : String(url.dropFirst("https://coverartarchive.org/release/".count).prefix(9))
             await asked.add(name)
-            if let status = answers[name] { return (Data(), status) }
+            if let status = await asked.refusal(name) { return (Data(), status) }
             switch name {
             case "disc": return (Data(#"{"releases": [{"id": "from-disc", "release-group": {"id": "g"}}]}"#.utf8), 200)
             case "names A", "names C": return (Data(#"{"releases": []}"#.utf8), 200)
@@ -201,6 +203,10 @@ struct AlbumArtFinderTests {
         }
         let finder = AlbumArtFinder(model: rig.model, search: { try await search.find($0) }, defaults: nil)
         finder.isAllowed = true
+        finder.clock = .init(now: { asked.now }, sleep: { seconds in
+            asked.names.append("wait")
+            asked.now += seconds
+        })
         finder.note = { album, answer in asked.notes.append((album.title ?? "") + (answer == nil ? "+" : "-")) }
         finder.find(in: folders(["A", "B", "C", "D"]))
         #expect(await eventually { if case .finished(let text) = finder.state { asked.result = text; return true } else { return false } })
@@ -209,7 +215,9 @@ struct AlbumArtFinderTests {
     }
     @MainActor private final class Asked {
         var names: [String] = [], notes: [String] = [], result = ""
+        var refusals: [String: Int] = [:], now = Date()
         func add(_ name: String) { names.append(name) }
+        func refusal(_ name: String) -> Int? { refusals.removeValue(forKey: name) }
     }
 
     @Test("META-030: all release IDs are tried first, then the disc IDs, and the names last")
@@ -220,14 +228,135 @@ struct AlbumArtFinderTests {
         ])
     }
 
-    @Test("META-030: a refusal ends the whole search, in any round", arguments: [
-        ("dddddddd-", 2, "Cover Art Archive", 0), ("disc", 3, "MusicBrainz", 1), ("names A", 5, "MusicBrainz", 2),
+    @Test("META-030: after a refusal only what does not need that service goes on, and the rest after a wait", arguments: [
+        ("dddddddd-", ["cccccccc-", "dddddddd-", "wait", "dddddddd-", "disc", "from-disc", "names A", "names C"]),
+        ("disc", ["cccccccc-", "dddddddd-", "disc", "wait", "disc", "from-disc", "names A", "names C"]),
+        // The CD is not looked up twice.
+        ("from-disc", ["cccccccc-", "dddddddd-", "disc", "from-disc", "wait", "from-disc", "names A", "names C"]),
+        ("names A", ["cccccccc-", "dddddddd-", "disc", "from-disc", "names A", "wait", "names A", "names C"]),
     ])
-    func refusedRound(at name: String, requests: Int, service: String, found: Int) async throws {
-        let all = try await rounds([name: 503])
-        #expect(all.firstIndex(of: "|") == requests && all[requests - 1] == name)
-        #expect(all.last == "Found album art for \(found) of 4 albums. \(service) refuses requests right now (HTTP 503). "
-            + "Not searched: \(4 - found) albums. Try again later.")
+    func refusedRound(at name: String, requests: [String]) async throws {
+        #expect(try await rounds([name: 503]) == requests + [
+            "|", "D+", "B+", "A-", "C-", "Found album art for 2 of 4 albums.",
+        ])
+    }
+
+    @Test("META-030: it waits longer each time, and what is asked for meanwhile goes on if it can")
+    func waits() async throws {
+        let id = "cccccccc-4eb2-4c1e-bb3a-ae13da98213f"
+        try await scan(["A", "B"])
+        for track in 1...2 {
+            try rig.level("Tagged/\(track).aiff", 0.1, frames: 4_000,
+                tags("Tagged", track).merging(["TXXX": "MusicBrainz Album Id\0" + id]) { $1 })
+        }
+        rig.model.rescan()
+        #expect(await eventually { rig.model.snapshot.trackCount == 6 && rig.model.snapshot.scan == nil })
+        var (now, minutes) = (Date(), [Double]())
+        finder.clock = .init(now: { now }, sleep: { seconds in
+            minutes.append(seconds / 60)
+            // The fifth lasts until something new is asked for.
+            if minutes.count == 5 { try? await Task.sleep(for: .seconds(60)) } else { now += seconds }
+        })
+        service.answer = { query in
+            if query.release != nil { return .found(Self.picture) }
+            throw AlbumArtError(status: 503, service: .musicBrainz, limit: "global")
+        }
+        finder.find(in: folders(["A", "B"]))
+        #expect(await eventually { minutes.count == 5 })
+        #expect(service.queries.map(\.title) == ["A", "A", "A", "A", "A"])
+        for (wait, least) in zip(minutes, [15.0, 30, 60, 60, 60]) { #expect(wait >= least && wait <= least * 1.2) }
+        finder.find(try #require(rig.albums("Tagged").first))
+        #expect(await eventually { minutes.count >= 6 })
+        #expect(service.queries.count >= 6 && service.queries[5].title == "Tagged")
+        #expect(await rig.model.hasFoundArt(try #require(rig.albums("Tagged").first).id))
+        service.answer = { _ in .nothing }
+        #expect(await eventually { result == "Found album art for 1 of 3 albums." })
+    }
+
+    @Test("META-030: the queue survives quitting, with what was tried, and Stop empties it")
+    func restart() async throws {
+        let suite = "kvil-test-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try await scan(["A", "B"])
+        let file = rig.folder.appending(path: "db/AlbumArtQueue.json")
+        let service = service
+        func launch(at now: Date = Date()) -> AlbumArtFinder {
+            let finder = AlbumArtFinder(
+                model: rig.model, search: { try await service.find($0) }, defaults: defaults, file: file)
+            finder.clock.now = { now }
+            return finder
+        }
+        func isWaiting(_ finder: AlbumArtFinder) -> Bool { if case .waiting = finder.state { true } else { false } }
+        service.answer = { [service] _ in
+            if service.queries.count == 1 { return .noMatch }
+            throw AlbumArtError(status: 503, service: .musicBrainz)
+        }
+        let first = launch()
+        first.isAllowed = true
+        first.find(in: folders(["A", "B"]))
+        #expect(await eventually { isWaiting(first) })
+        let kept = try #require(AlbumArtQueue.read(file))
+        #expect(kept.items.map(\.query.title) == ["B"] && kept.waits[.musicBrainz]?.count == 1)
+
+        // Also the wait is kept, so that a restart is no way around it.
+        let second = launch()
+        second.resume()
+        #expect(await eventually { isWaiting(second) })
+        #expect(service.queries.count == 2)
+        service.answer = { _ in .found(Self.picture) }
+        let third = launch(at: Date().addingTimeInterval(3_600))
+        third.resume()
+        #expect(await eventually { third.state == .finished("Found album art for 1 of 1 album.") })
+        #expect(service.queries.map(\.title) == ["A", "B", "B"])
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+
+        kept.write(file)
+        let fourth = launch()
+        fourth.resume()
+        #expect(await eventually { isWaiting(fourth) })
+        fourth.stop()
+        #expect(await eventually { !FileManager.default.fileExists(atPath: file.path) && !isWaiting(fourth) })
+        kept.write(file)
+        fourth.isAllowed = false
+        let fifth = launch()
+        fifth.resume()
+        #expect(fifth.state == .idle && !FileManager.default.fileExists(atPath: file.path))
+        #expect(service.queries.count == 3)
+        first.stop()
+        second.stop()
+    }
+
+    @Test("META-030: a refusal of Kvil or this address ends the search for good", arguments: [
+        AlbumArtError(status: 503, service: .musicBrainz, limit: "ip"),
+        AlbumArtError(status: 0, service: .musicBrainz, network: URLError(.secureConnectionFailed)),
+    ])
+    func blocked(_ error: AlbumArtError) async throws {
+        try await scan(["A", "B"])
+        finder.clock.sleep = { _ in Issue.record("It must not wait to try again") }
+        service.answer = { _ in throw error }
+        finder.find(in: folders(["A", "B"]))
+        #expect(await eventually { result != nil })
+        #expect(service.queries.count == 1)
+        #expect(result?.hasSuffix("Not searched: 2 albums. Try again later.") == true)
+    }
+
+    @Test("META-030: without a network it waits, but an album that only fails is given up")
+    func failures() async throws {
+        try await scan(["A", "B"])
+        var (now, waits) = (Date(), 0)
+        finder.clock = .init(now: { now }, sleep: { seconds in (now, waits) = (now + seconds, waits + 1) })
+        service.answer = { [service] _ in
+            switch service.queries.count {
+            case 1: throw AlbumArtError(status: 0, service: .musicBrainz, network: URLError(.notConnectedToInternet))
+            case 2: throw AlbumArtError(status: 500, service: .musicBrainz)
+            default: return .found(Self.picture)
+            }
+        }
+        finder.find(in: folders(["A", "B"]))
+        #expect(await eventually { result != nil })
+        #expect(service.queries.map(\.title) == ["A", "A", "B"] && waits == 1)
+        #expect(result?.hasPrefix("Found album art for 1 of 2 albums. MusicBrainz answered with an error (HTTP 500).") == true)
     }
 
     @Test("SEC-003: a yes from before IDs were sent does not count")
@@ -259,11 +388,15 @@ struct AlbumArtFinderTests {
             throw AlbumArtError(status: 503, service: .musicBrainz, limit: "global")
         }
         finder.find(in: folders(["A", "B", "C"]))
-        #expect(await eventually { result != nil })
-        #expect(service.queries.count == 2)  // The first refusal ends the search.
+        #expect(await eventually { waiting != nil })
+        #expect(service.queries.count == 2)  // The first refusal ends the questions for now.
+        #expect(waiting?.hasPrefix("MusicBrainz is too busy for everyone right now (HTTP 503). Trying again at ") == true)
+        #expect(waiting?.hasSuffix(". Left to search: 2 albums.") == true)
+        finder.stop()
+        #expect(await eventually { result == "Found album art for 1 of 3 albums." })
         #expect(
-            result == "Found album art for 1 of 3 albums. MusicBrainz is too busy for everyone right now "
-                + "(HTTP 503). Not searched: 2 albums. Try again later.")
+            AlbumArtFinder.reason(AlbumArtError(status: 503, service: .musicBrainz, limit: "search-shed"))
+                == "MusicBrainz is too busy for searches right now (HTTP 503).")
         #expect(
             AlbumArtFinder.reason(AlbumArtError(status: 503, service: .musicBrainz, limit: "ip"))
                 == "MusicBrainz is limiting requests from Kvil or your address (HTTP 503, ip).")
