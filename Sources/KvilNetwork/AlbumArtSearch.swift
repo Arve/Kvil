@@ -2,6 +2,15 @@ import Foundation
 
 /// The artist and title, or the IDs, are sent (SEC-001). The rest stays here, to compare with.
 public struct AlbumArtQuery: Equatable, Sendable {
+    /// The parts of a search, the surest first.
+    public enum Step: Int, CaseIterable, Sendable {
+        /// The release in the tags, and CDs that MusicBrainz has told about before. Only asks the
+        /// Cover Art Archive.
+        case known
+        case discs
+        case names
+    }
+
     public var artist: String
     public var title: String
     public var trackCount: Int
@@ -12,6 +21,10 @@ public struct AlbumArtQuery: Equatable, Sendable {
     public var discs: [String] = []
     /// What MusicBrainz said about them earlier.
     public var known: [String: [AlbumArtRelease]] = [:]
+    /// Only this step. Nil for all of them.
+    public var step: Step?
+    /// Where earlier steps have looked.
+    public var tried: Set<String> = []
 
     public init(artist: String, title: String, trackCount: Int, isSingle: Bool = false) {
         self.artist = artist
@@ -19,6 +32,17 @@ public struct AlbumArtQuery: Equatable, Sendable {
         self.trackCount = trackCount
         self.isSingle = isSingle
     }
+
+    /// The steps that there is something to ask about in.
+    public var steps: [Step] {
+        var steps: [Step] = [.names]
+        if !discs.isEmpty, !knowsDiscs { steps.insert(.discs, at: 0) }
+        if release != nil || (!discs.isEmpty && knowsDiscs) { steps.insert(.known, at: 0) }
+        return steps
+    }
+
+    /// The CDs of an album are compared, so all of them are needed.
+    var knowsDiscs: Bool { discs.allSatisfy { known[$0]?.isEmpty == false } }
 }
 
 public struct AlbumArtRelease: Equatable, Sendable {
@@ -39,6 +63,8 @@ public enum AlbumArtResult: Equatable, Sendable {
     case nothing
     /// Nothing at MusicBrainz, or more than one possibility.
     case noMatch
+    /// Nothing in the step that was asked for, and there are more. With where it has looked.
+    case unfinished(Set<String>)
 }
 
 public struct AlbumArtError: Error, Equatable {
@@ -101,20 +127,23 @@ public actor AlbumArtSearch {
     public func find(
         _ query: AlbumArtQuery, remember: @Sendable (String, [AlbumArtRelease]) async -> Void = { _, _ in }
     ) async throws -> AlbumArtResult {
-        var tried: Set<String> = []
-        if let release = query.release, let image = try await image(at: ["release/\(release)"], &tried) {
+        var tried = query.tried
+        if query.step == nil || query.step == .known, let release = query.release, let image = try await image(at: ["release/\(release)"], &tried) {
             return .found(image)
         }
-        var discs: [[AlbumArtRelease]] = []
-        for disc in query.discs {
-            var releases = query.known[disc] ?? []
-            if releases.isEmpty {
-                releases = try await self.releases(ofDisc: disc)
-                if !releases.isEmpty { await remember(disc, releases) }
+        if query.step == nil || query.step == (query.knowsDiscs ? .known : .discs) {
+            var discs: [[AlbumArtRelease]] = []
+            for disc in query.discs {
+                var releases = query.known[disc] ?? []
+                if releases.isEmpty {
+                    releases = try await self.releases(ofDisc: disc)
+                    if !releases.isEmpty { await remember(disc, releases) }
+                }
+                if !releases.isEmpty { discs.append(releases) }
             }
-            if !releases.isEmpty { discs.append(releases) }
+            if let image = try await image(at: Self.places(discs: discs), &tried) { return .found(image) }
         }
-        if let image = try await image(at: Self.places(discs: discs), &tried) { return .found(image) }
+        if let step = query.step, step != .names { return .unfinished(tried) }
 
         guard let url = Self.searchURL(query) else { return tried.isEmpty ? .noMatch : .nothing }
         let (data, status) = try await ask(.musicBrainz, url)

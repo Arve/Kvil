@@ -173,6 +173,63 @@ struct AlbumArtFinderTests {
         #expect(service.queries.first?.known == [disc: [AlbumArtRelease(id: id, group: "g")]])
     }
 
+    /// What was asked for, in order, by the whole search with pretend services. In the library's order,
+    /// A has no IDs, B has a disc ID, and C and D have releases in their tags. C has no image there.
+    private func rounds(_ answers: [String: Int]) async throws -> [String] {
+        let ids = ["C": "cccccccc-4eb2-4c1e-bb3a-ae13da98213f", "D": "dddddddd-4eb2-4c1e-bb3a-ae13da98213f"]
+        for title in ["A", "B", "C", "D"] {
+            for track in 1...2 {
+                let id = ids[title].map { ["TXXX": "MusicBrainz Album Id\0" + $0] } ?? [:]
+                try rig.level("\(title)/\(track).aiff", 0.1, frames: 4_000, tags(title, track).merging(id) { $1 })
+            }
+        }
+        try Data("MusicBrainz ID: I5l9cCSFccLKFEKS.7wqSZAorPU-\n".utf8).write(to: rig.file("B/B.log"))
+        await rig.scan(8)
+        let asked = Asked()
+        let search = AlbumArtSearch(version: "1", pause: .zero) { request in
+            let url = request.url!.absoluteString
+            let name = url.contains("discid") ? "disc" : url.contains("ws/2/release")
+                ? "names " + (url.contains("%22A%22") ? "A" : "C") : String(url.dropFirst("https://coverartarchive.org/release/".count).prefix(9))
+            await asked.add(name)
+            if let status = answers[name] { return (Data(), status) }
+            switch name {
+            case "disc": return (Data(#"{"releases": [{"id": "from-disc", "release-group": {"id": "g"}}]}"#.utf8), 200)
+            case "names A", "names C": return (Data(#"{"releases": []}"#.utf8), 200)
+            case let name where name.hasPrefix("cccc"): return (Data(), 404)
+            default: return (AlbumArtFinderTests.picture, 200)
+            }
+        }
+        let finder = AlbumArtFinder(model: rig.model, search: { try await search.find($0) }, defaults: nil)
+        finder.isAllowed = true
+        finder.note = { album, answer in asked.notes.append((album.title ?? "") + (answer == nil ? "+" : "-")) }
+        finder.find(in: folders(["A", "B", "C", "D"]))
+        #expect(await eventually { if case .finished(let text) = finder.state { asked.result = text; return true } else { return false } })
+        #expect(asked.notes.count == Set(asked.notes).count)
+        return asked.names + ["|"] + asked.notes + [asked.result]
+    }
+    @MainActor private final class Asked {
+        var names: [String] = [], notes: [String] = [], result = ""
+        func add(_ name: String) { names.append(name) }
+    }
+
+    @Test("META-030: all release IDs are tried first, then the disc IDs, and the names last")
+    func order() async throws {
+        #expect(try await rounds([:]) == [
+            "cccccccc-", "dddddddd-", "disc", "from-disc", "names A", "names C",
+            "|", "D+", "B+", "A-", "C-", "Found album art for 2 of 4 albums.",
+        ])
+    }
+
+    @Test("META-030: a refusal ends the whole search, in any round", arguments: [
+        ("dddddddd-", 2, "Cover Art Archive", 0), ("disc", 3, "MusicBrainz", 1), ("names A", 5, "MusicBrainz", 2),
+    ])
+    func refusedRound(at name: String, requests: Int, service: String, found: Int) async throws {
+        let all = try await rounds([name: 503])
+        #expect(all.firstIndex(of: "|") == requests && all[requests - 1] == name)
+        #expect(all.last == "Found album art for \(found) of 4 albums. \(service) refuses requests right now (HTTP 503). "
+            + "Not searched: \(4 - found) albums. Try again later.")
+    }
+
     @Test("SEC-003: a yes from before IDs were sent does not count")
     func askedAgain() throws {
         let suite = "kvil-test-\(UUID())"

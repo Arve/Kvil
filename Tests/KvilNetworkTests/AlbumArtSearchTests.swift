@@ -216,6 +216,42 @@ struct AlbumArtSearchTests {
         #expect(refused.requests.count == 1)
     }
 
+    @Test("META-030: a step asks only its own service, and the next one does not look in the same places")
+    func steps() async throws {
+        #expect(query.steps == [.names])
+        var album = query
+        (album.release, album.discs) = ("tagged", ["one-", "two-"])
+        album.known = ["one-": [AlbumArtRelease(id: "b", group: "g")]]
+        #expect(album.steps == [.known, .discs, .names])  // Both CDs have to be known.
+        let service = FakeService([
+            "discid": [(disc([("b", "g", true)]), 200)], "ws/2/release": [(json([release("b"), release("tagged")]), 200)],
+        ])
+        let search = service.search()
+        var seen = 0
+        func step(_ step: AlbumArtQuery.Step) async throws -> (AlbumArtResult, [String]) {
+            album.step = step
+            let result = try await search.find(album)
+            if case .unfinished(let tried) = result { album.tried = tried }
+            defer { seen = service.paths.count }
+            return (result, Array(service.paths[seen...]))
+        }
+        let known = try await step(.known)
+        #expect(known.0 == .unfinished(["release/tagged"]) && known.1 == ["coverartarchive.org/release/tagged/front-1200"])
+        #expect(try await step(.discs).1 == [
+            "musicbrainz.org/ws/2/discid/two-", "coverartarchive.org/release/b/front-1200",
+            "coverartarchive.org/release-group/g/front-1200",
+        ])
+        let names = try await step(.names)
+        #expect(names.0 == .nothing && names.1 == ["musicbrainz.org/ws/2/release"])
+
+        album.known["two-"] = album.known["one-"]
+        #expect(album.steps == [.known, .names])
+        album.release = nil
+        #expect(album.steps == [.known, .names])
+        album.tried = []
+        #expect(try await step(.known).1.allSatisfy { $0.hasPrefix("coverartarchive.org") })
+    }
+
     @Test("META-029: the CDs of an album have to agree, and releases with all of them go first")
     func severalDiscs() {
         func one(_ id: String, _ group: String?) -> AlbumArtRelease { AlbumArtRelease(id: id, group: group) }

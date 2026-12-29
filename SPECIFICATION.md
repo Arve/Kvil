@@ -97,6 +97,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-027 | Language belongs to albums and tracks. An artist has none, so the menus for artists and folders MUST say that they tag all albums. The user MUST be able to give one or more tracks languages of their own from their context menu. A track follows its album until then. An album also counts the languages of its tracks. |
 | META-028 | All text tags in the files MUST be stored in the database, each distinct name and value once, also those that the application has no use for yet. Pictures and other binary data are left out. Corrections still take precedence (META-002). |
 | META-029 | A search for album art (META-024) MUST first use what identifies the album with certainty: the MusicBrainz release ID in the tags, and then the MusicBrainz disc ID in a rip log or the tags. IDs that disagree MUST NOT be used. What MusicBrainz answers about a disc is remembered. Outside services MUST only be used in ways that they document. |
+| META-030 | A search for several albums MUST go through all of them in rounds: first everything that only needs the Cover Art Archive, then the disc IDs that MusicBrainz must be asked about, and artist and title last. A refusal by either service (HTTP 503 or 429) MUST end the whole search, in any round. |
 
 #### 5.2.1 Multi-disc grouping
 
