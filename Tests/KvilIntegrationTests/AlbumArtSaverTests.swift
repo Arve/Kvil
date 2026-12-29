@@ -164,6 +164,19 @@ struct AlbumArtSaverTests {
         #expect(!AlbumArtFinder.question().window.preventsApplicationTerminationWhenModal)
     }
 
+    @Test("META-009: the list follows a title that was corrected before the search")
+    func corrected() async throws {
+        try await scan(["Songs CDM"])
+        saver.save()
+        #expect(await eventually { saver.log.run?.withoutArt.count == 1 })
+        var album = try album("Songs CDM")
+        album.title = "Songs"
+        saver.note(album, .init(artist: "Jan", title: "Songs", isUnmatched: true))
+        let entry = try #require(saver.log.run?.withoutArt.first)
+        #expect(entry.name == "Jan – Songs")
+        #expect(AlbumArtSaver.reason(entry, saver.log) == "No clear match at MusicBrainz.")
+    }
+
     @Test("META-009: the question and the reasons in words")
     func wording() {
         let alert = AlbumArtSaver.question(25)
