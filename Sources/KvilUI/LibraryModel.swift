@@ -371,6 +371,13 @@ public final class LibraryModel {
         return true
     }
 
+    /// An image without a file, such as one from a browser.
+    func chooseCover(_ image: Data, for album: Int64) async -> Bool {
+        guard let library, await library.covers.choose(image, for: album) else { return false }
+        coverChanged(album)
+        return true
+    }
+
     func hasChosenCover(_ album: Int64) async -> Bool {
         await library?.covers.hasChoice(album) ?? false
     }

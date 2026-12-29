@@ -575,6 +575,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-047 | A click on a section in the sidebar MUST show the section's own page, also when the section is already chosen and an album or another page is open in it. The artist, genre or folders chosen on that page stay chosen. |
 | UI-048 | The heading of each row of albums in Home MUST open a page with all of its albums. Recently added albums have no section in the sidebar, so theirs is a page in Home, with the newest first. |
 | UI-049 | Every control that is only a symbol MUST have a tooltip that says what it does, and a name for VoiceOver. Tooltips SHOULD appear after half a second, unless the user has chosen another delay for macOS. |
+| UI-050 | The user MUST be able to drop an image on the album art of an album page: a file, or a picture dragged directly from a web page. The application MUST ask before it adds or replaces album art, and show the current and the new image with their sizes in pixels. It MUST NOT fetch an address that is dropped (SEC-001). |
 | UI-019 | Favorites apply to albums and artists, and MUST be available from the media browser. A favorite artist does not make its albums favorites. Albums can also be rated (UI-044). |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |

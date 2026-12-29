@@ -174,7 +174,7 @@ extension View {
 }
 
 /// Reports the window the view is in.
-private struct WindowReader: NSViewRepresentable {
+struct WindowReader: NSViewRepresentable {
     let found: (NSWindow?) -> Void
 
     final class View: NSView {

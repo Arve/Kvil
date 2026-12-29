@@ -1,5 +1,6 @@
 /* Norwegian Nynorsk. The text in English is the key. */
 
+"%@ × %@ pixels" = "%1$@ × %2$@ pikslar";
 "%@ (%@)" = "%@ (%@)";
 "%@ answered with an error (HTTP %@)." = "%@ svarte med ein feil (HTTP %@).";
 "%@ could not be reached: %@ (error %@)." = "%@ var ikkje tilgjengeleg: %@ (feil %@).";
@@ -12,6 +13,7 @@
 "%@ could not be started. Playback stopped." = "%@ kunne ikkje startast. Avspelinga vart stoppa.";
 "%@ of %@ measured" = "%@ av %@ er målte";
 "%@ of %@ measured. Paused." = "%@ av %@ er målte. Sett på pause.";
+"%@ pixels or more" = "%@ pikslar eller meir";
 "%@ refuses requests right now (HTTP %@)." = "%@ avviser førespurnader akkurat no (HTTP %@).";
 "%@ sent an answer that Kvil cannot read." = "%@ sende eit svar som Kvil ikkje kan lese.";
 "%@ stopped responding." = "%@ slutta å svare.";
@@ -63,6 +65,7 @@
 "Compilation" = "Samlealbum";
 "Corrections are kept in Kvil. Your files are not changed." = "Rettingar blir lagra i Kvil. Filene dine blir ikkje endra.";
 "Could not be measured" = "Kunne ikkje målast";
+"Current" = "Noverande";
 "Current track" = "Blir spelt no";
 "Dark" = "Mørk";
 "Delete" = "Slett";
@@ -86,13 +89,17 @@
 "Album art that was not saved" = "Omslagsbilete som ikkje vart lagra";
 "Album art that you chose, or that Kvil found online, is saved as cover.jpg beside the music. Images that are already there are never replaced, and your music files are not changed." = "Omslagsbilete som du har valt, eller som Kvil har funne på nettet, blir lagra som cover.jpg ved sida av musikken. Bilete som alt finst der, blir aldri erstatta, og musikkfilene dine blir ikkje endra.";
 "Found at MusicBrainz, but the Cover Art Archive has no image." = "Funne hos MusicBrainz, men Cover Art Archive har ikkje noko bilete.";
+"Kvil keeps the image. The files in your music folders are not changed." = "Kvil tek vare på biletet. Filene i musikkmappene dine blir ikkje endra.";
 "Kvil’s own copy of the image cannot be read." = "Kvils eigen kopi av biletet kan ikkje lesast.";
+"New" = "Nytt";
 "No clear match at MusicBrainz." = "Ingen klare treff hos MusicBrainz.";
 "No new album art to save." = "Ingen nye omslagsbilete å lagre.";
 "Not saved: %@." = "Ikkje lagra: %@.";
 "Not searched for yet." = "Ikkje søkt etter enno.";
 "Open" = "Opne";
 "Open %@ in your browser?" = "Vil du opne %@ i nettlesaren?";
+"Replace" = "Byt ut";
+"Replace the album art?" = "Vil du byte ut omslagsbiletet?";
 "Save Album Art in Folders…" = "Lagre omslagsbilete i mappene …";
 "Save album art for %@ in your music folders?" = "Vil du lagre omslagsbilete for %@ i musikkmappene dine?";
 "Saved album art for %@." = "Lagra omslagsbilete for %@.";
@@ -106,6 +113,8 @@
 "The image could not be written: %@ (error %@)." = "Biletet kunne ikkje skrivast: %@ (feil %@).";
 "There are other albums in the same folder." = "Det er andre album i same mappa.";
 "There is already an image in the folder." = "Det er alt eit bilete i mappa.";
+"Use Image" = "Bruk biletet";
+"Use this image as album art?" = "Vil du bruke dette som omslagsbilete?";
 "Without album art" = "Utan omslagsbilete";
 "Without album art: %@." = "Utan omslagsbilete: %@.";
 "You removed what was found online." = "Du fjerna det som vart funne på nettet.";
