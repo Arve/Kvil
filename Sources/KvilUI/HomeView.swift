@@ -12,35 +12,36 @@ struct HomeView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
-                    shelf("Recently Played", albums.recentlyPlayed, all: .recentlyPlayed)
-                    shelf("Recently Added", albums.recentlyAdded)
-                    shelf("Favorites", albums.favorites, artists: session.model.artistGroups.favorites, all: .favorites)
+                    shelf("Recently Played", albums.recentlyPlayed) {
+                        session.browser.section = .recentlyPlayed
+                    }
+                    shelf("Recently Added", albums.recentlyAdded) {
+                        session.browser.open(.recentlyAdded)
+                    }
+                    shelf("Favorites", albums.favorites, artists: session.model.artistGroups.favorites) {
+                        session.browser.section = .favorites
+                    }
                 }
                 .padding(.vertical, 20)
             }
         }
     }
 
-    /// Artists come before albums (UI-030). `all` is the section with the same content, if there is one.
+    /// Artists come before albums (UI-030). The heading opens a page with all of them (UI-048).
     @ViewBuilder private func shelf(
-        _ title: LocalizedStringResource, _ albums: [LibraryAlbum], artists: [AlbumGroup] = [], all: BrowserSection? = nil
+        _ title: LocalizedStringResource, _ albums: [LibraryAlbum], artists: [AlbumGroup] = [],
+        showAll: @escaping () -> Void
     ) -> some View {
         if !albums.isEmpty || !artists.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Group {
-                    if let all {
-                        Button { session.browser.section = all } label: {
-                            HStack(spacing: 6) {
-                                Text(title)
-                                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain).help("Show all")
-                    } else {
+                Button(action: showAll) {
+                    HStack(spacing: 6) {
                         Text(title)
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
                     }
+                    .contentShape(.rect)
                 }
+                .buttonStyle(.plain).help("Show all")
                 .font(.title2.bold())
                 .padding(.horizontal, 28)
                 AlbumShelf(margin: 28) {

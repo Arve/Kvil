@@ -139,6 +139,8 @@ private struct BrowserView: View {
                 Text(name).font(.title.bold())
             }
             .navigationTitle(name)
+        case .recentlyAdded:
+            grid(albums.recentlyAdded, empty: "No albums to show").navigationTitle("Recently Added")
         case .artist(let name): artist { $0.name.lowercased() == name.lowercased() }
         }
     }

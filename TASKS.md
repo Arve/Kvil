@@ -45,7 +45,7 @@
   - **Tests:** `Scripts/test.sh`, 458 pass (11 new). No existing test was changed.
   - **Performance:** one small write when a song or an album changes. Nothing on the screen is drawn again for it, and nothing happens at rest.
 - [ ] **Step 6, Home**, with the simple method and "Suggest less often" (REC-006, REC-007, REC-010 to REC-012, REC-015). The part of the network, `w`, is there from the start and is 0. Records which albums are shown, and which are started from Home. Leaves out artists that are never recommended (REC-014).
-  - **Bug to fix here,** reported by the user (2026-12-27): "Recently Added" in Home cannot be opened to show everything, as "Recently Played" can.
+  - [x] **"Recently Added" can be opened** (UI-048), reported by the user (2026-12-27). Built (2026-12-28). Waits for the user's check. **Files:** `HomeView.swift`, `Browser.swift`, `RootView.swift`. **Tests:** `Scripts/test.sh`, 463 pass (1 new). No existing test was changed.
 - [ ] **Step 7, the network in Home** (REC-016). After step 6. Measure the time and power it takes to train. Its part grows gradually, when it predicts the listening better than the simple method.
 - [x] **Tests that failed on a busy computer.** Complete (2026-12-28). Only test helpers changed, nothing in Kvil. The pretend speaker asked for audio before the audio engine had taken it in, the pretend WiiM was given too little time to answer, and one HTTP test was held up by another. Five faults put into Kvil on purpose, such as 2 ms of silence between tracks, are still caught.
 - [x] **The artist as a whole, and genre** (REC-002, D-084). Asked for by the user, after artists with many albums were suggested too often. Built (2026-12-28), from a third test with the user. Checked by the user: the suggestions look much better.
@@ -226,7 +226,7 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Affects:** UI-047 (the chosen artist stays chosen) and perhaps UI-033 (Kvil opens where it was left).
 
 ## Bug — A WiiM that was slow to start was called lost
-- **Status:** built (2026-12-28). Waits for the user's check. Requirement: WIIM-027.
+- **Status:** complete (2026-12-28). Requirement: WIIM-027. The user quit during a song, opened Kvil again and played at once, and it worked. The WiiM did not get stuck again, so the wait itself is only checked by automatic tests.
 - **Reported by the user:** after Kvil was quit and opened again, Play gave "stopped responding", although nothing was wrong with the WiiM.
 - **Cause:** the WiiM did not answer the command to play within 5 seconds, but answered other questions. Kvil sent everything once more and gave up after 10 seconds. It also mistook its own time limit for other faults.
 - **Not known:** why the WiiM did not answer. It may have been waiting for a file from the Kvil that had been quit. The log now tells what it held.
