@@ -139,10 +139,10 @@
 "Inter-sample over protection" = "Vern mot toppar mellom sampla";
 "Is this one album: “%@”?" = "Er dette eitt album: «%@»?";
 "Is “%@” a compilation?" = "Er «%@» eit samlealbum?";
-"It wants to browse your music library. Kvil remembers your answer for this device." = "Ho vil bla i musikkbiblioteket ditt. Kvil hugsar svaret ditt for denne eininga.";
+"It wants to browse your music library. The name comes from the network and can be false, so only allow a device that you are using right now. Kvil remembers your answer for this device." = "Ho vil bla i musikkbiblioteket ditt. Namnet kjem frå nettverket og kan vere falskt, så tillat berre ei eining du bruker akkurat no. Kvil hugsar svaret ditt for denne eininga.";
 "Keep the albums of %@ separate?" = "Halde albuma i %@ skilde?";
 "Keep the display on while Now Playing is in full screen" = "Hald skjermen på når fullvindaugsspelaren er i fullskjerm";
-"Kvil appears under Home Music Share in the WiiM Home app. Kvil asks you the first time a phone or another device wants to browse." = "Kvil kjem opp under Home Music Share i WiiM Home-appen. Kvil spør deg første gongen ein telefon eller ei anna eining vil bla i biblioteket.";
+"Kvil appears under Home Music Share in the WiiM Home app. Kvil asks you the first time a WiiM, a phone or another device wants to browse." = "Kvil kjem opp under Home Music Share i WiiM Home-appen. Kvil spør deg første gongen ein WiiM, ein telefon eller ei anna eining vil bla i biblioteket.";
 "Kvil cannot recognise this network, so it does not share anything here." = "Kvil kan ikkje kjenne att dette nettverket, og deler difor ingenting her.";
 "Kvil does not know this network, so it is not looking for devices." = "Kvil kjenner ikkje dette nettverket, og leitar difor ikkje etter einingar.";
 "Kvil does not understand a value in this search." = "Kvil forstår ikkje ein verdi i dette søket.";

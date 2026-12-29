@@ -80,7 +80,7 @@ struct SharingSettings: View {
         } else {
             String(localized: """
             Kvil appears under Home Music Share in the WiiM Home app. Kvil asks you the first time \
-            a phone or another device wants to browse.
+            a WiiM, a phone or another device wants to browse.
             """)
         }
     }

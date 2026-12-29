@@ -21,6 +21,7 @@ struct SharingTests {
     func question() {
         let alert = SharingPrompt.alert(DeviceQuestion(id: "x", name: "iphone"))
         #expect(alert.messageText == "“iphone” is trying to connect")
+        #expect(alert.informativeText.contains("can be false"))
         #expect(alert.buttons.map(\.title) == ["Allow", "Don’t Allow"])
     }
 }
