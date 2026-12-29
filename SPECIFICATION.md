@@ -515,6 +515,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-022 | (P14) Languages. **Resolved (D-077): Norwegian Bokmål and Nynorsk come first, English is shown when no translation matches, and a choice applies the next time the application opens.** Measured values look the same in every language (UI-042). |
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. A direction that is being considered, and the rules on copyright, are in `PORTING.md`. |
 | TBD-024 | Search. **Resolved (2026-12-28), see `Specs/SEARCH.md`.** The usual direction of every `sort` is in `Documentation/User/Search.md`. `kind` starts with album art, and remembers the last choice. |
+| TBD-025 | Client and server. Whether Kvil should be split into a server that has the library and clients that use it, on the same or other machines. Not planned. If it is, D-091 is the starting point: the server is never public. Open: how clients are paired and recognised, how the connection is encrypted, what a client may change, and whose listening history it is. |
 
 ## 16. Agent implementation rules
 

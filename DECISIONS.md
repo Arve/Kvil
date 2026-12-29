@@ -496,3 +496,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Change (2026-12-29), decided by the user:** The wait is 25 to 40 seconds. It was 15 to 60 minutes at first, and then 60 to 90 seconds. A fixed number of requests from all users gets through each second, so a longer wait gives no better chance, and with nine of ten refused, a search of 155 albums would have taken months. MusicBrainz allows one request a second, so this is at most a 25th of that.
 - **Addition (2026-12-29), approved by the user:** A disc that is in several albums at MusicBrainz is used when the artist and title fit exactly one of them. Before, it was not used at all, which left out nine well-known albums of the user. Notes in brackets in a title still count, because "(Original Demos)" is other music. They are rare enough for the user to choose an image.
 - **Requirements:** META-024, META-025, META-028, META-029, META-030, SEC-001, SEC-003
+
+## D-091 — The server is never public
+- **Status:** Proposed (2026-12-30), wanted by the user. For a possible split into client and server (TBD-025).
+- **Decision:** Kvil never sets up access from the internet, and never opens ports on a router. It listens only on networks the user has approved, and refuses source addresses from outside them. UPnP is never available over a VPN. Kvil's own clients must always be paired, and their connection encrypted, also on the local network. Access over a VPN such as Tailscale is off by default and turned on separately.
+- **Rationale:** UPnP has no login. Public access would need accounts, sessions and constant security maintenance.
+- **Consequences:** Neither a local address, nor a request from the same machine, nor a hardware address proves who is asking. Routers, containers and proxies can hide the real source. Changing anything, or reading the listening history, needs a paired client. UPnP stays read-only (SRV-004). Kvil cannot prevent a user from exposing it by other means, and the documentation must say so.
+- **Requirements:** SRV-002, SRV-003, SRV-004
