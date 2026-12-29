@@ -228,7 +228,11 @@
 "Stop" = "Stopp";
 "Stops at the end of each side of a record. Press the button beside the record, or Play, to hear the next side." = "Stoppar på slutten av kvar plateside. Trykk på knappen ved sida av plata, eller på Spel av, for å høyre neste side.";
 "Stops showing this folder. Your files are not changed." = "Sluttar å vise denne mappa. Filene dine blir ikkje endra.";
+"Suggest as often as before" = "Foreslå like ofte som før";
+"Suggest Less Often" = "Foreslå sjeldnare";
 "Suggested albums" = "Føreslåtte album";
+"Suggested Less Often (%@)" = "Blir foreslått sjeldnare (%@)";
+"Suggestions" = "Forslag";
 "System" = "System";
 "System Default" = "Systemstandard";
 "Tag All Albums with Language" = "Merk alle album med språk";

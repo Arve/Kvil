@@ -14,6 +14,8 @@ public final class LibraryModel {
     private(set) var unwantedArtists: Set<Int64> = []
     /// The albums by artist.
     private(set) var artistGroups: [AlbumGroup] = []
+    /// Albums that Home suggests less often (REC-011).
+    private(set) var suggestedLess: Set<Int64> = []
     /// Languages in use, by name (META-026).
     private(set) var usedLanguages: [String] = []
     public private(set) var openError: String?
@@ -134,6 +136,20 @@ public final class LibraryModel {
         return await similarAlbums(to: album)
     }
 
+    // MARK: - Suggestions
+
+    /// For the row in Home, best first.
+    func suggestions(now: Date, seed: UInt64) async -> [Int64] {
+        await library?.suggestions(filter, now: now, seed: seed) ?? []
+    }
+    func suggestionsSeen(_ albums: Set<Int64>, at date: Date) {
+        perform { await $0.suggestionsSeen(albums, at: date) }
+    }
+    /// REC-011
+    func setSuggestedLess(_ album: LibraryAlbum, _ isLess: Bool) {
+        change { await $0.setSuggestedLess(album.id, isLess) }
+    }
+
     // MARK: - Loudness
 
     /// `isWanted` measures the album next, if it still has to be.
@@ -192,6 +208,7 @@ public final class LibraryModel {
     private func reloadAlbums() async {
         guard let library else { return }
         await reloadSavedSearches()
+        if let less = try? await library.suggestedLess(), less != suggestedLess { suggestedLess = less }
         let filter = filter
         guard let new = try? await library.albums(filter), let newArtists = try? await library.artists(),
             filter == self.filter, new != albums || newArtists != artists

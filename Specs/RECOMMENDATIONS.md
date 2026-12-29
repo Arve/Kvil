@@ -2,7 +2,7 @@
 
 Refer to section 12, UI-005 to UI-007 and TBD-021 of `../SPECIFICATION.md`, and D-079.
 
-**Status:** what the user meets is decided (REC-001 to REC-013). The method for similarity won the second test, and the full pass analyses how each track sounds. The row of similar albums is built. Home is not built yet. The numbers for Home are starting values.
+**Status:** what the user meets is decided (REC-001 to REC-013). The method for similarity won the second test, and the full pass analyses how each track sounds. The row of similar albums is built. The row in Home is built with the simple method, without the network. The numbers for Home are starting values.
 
 ## Limits
 - Everything is computed on the Mac. Audio files are only read.
@@ -68,6 +68,13 @@ The recommendations in Home are important to the user (2026-12-27).
 - Plays from before listens were recorded count too. Songs of the same album within an hour of each other are one listen.
 - "Suggest less often" multiplies the score by 0.3, and keeps the album out of the 8 other places.
 
+`HomeSuggestions.swift` shows the row.
+- **When it changes:** the row is chosen when Kvil starts, and again when Home has been out of sight for an hour: another page was open, or the window was closed or covered, or the display slept. Otherwise it stays as it is.
+- Albums that are hidden by a filter, are gone or belong to an artist never to be recommended leave the row at once. "Suggest Less Often" does the same. A menu beside the heading lists these albums, and choosing one undoes it.
+- If the row is not full, because the library was small or still being read, albums that arrive later go to its end.
+- **Seen** (REC-012): at least half of the picture was on the screen for two seconds while Home was open. An album further along the row that nobody scrolled to is not seen. Each album counts once a day.
+- **Rest:** after five such days without being played, from anywhere, an album rests for 21 days. Then the count starts again. Opening the album's page does not count as playing.
+
 ### Signals
 | Signal | Meaning |
 |---|---|
@@ -93,7 +100,7 @@ The recommendations in Home are important to the user (2026-12-27).
 - "Opened again" means played again. Looking at the album's page is not recorded.
 - An interruption says nothing about the album.
 - It is saved at every change, stays on the Mac, and disappears with the file's place in the library.
-- Which albums Home has shown, and whether an album was started from Home, is recorded when Home is built. An album that the user found without Home says more than one that Home suggested. Otherwise Home would learn from itself.
+- The library also keeps which albums the user has seen in the row (`suggestions_seen`). A listen that began there has `home` as its start: played or queued from the row, or played on the page that was opened from it. A queued album loses this if Kvil is closed before its turn. An album that the user found without Home says more than one that Home suggested. Otherwise Home would learn from itself.
 
 ### The network
 A small neural network can find patterns that nobody has written down, such as weekends that differ from weekdays (REC-016). It has one hidden layer and about 70 numbers, and is written in Swift.

@@ -1,7 +1,7 @@
 import KvilLibrary
 import SwiftUI
 
-/// Rows of albums to pick up again. Recommendations join them in P7 (UI-005).
+/// Suggestions, and rows of albums to pick up again (UI-005, UI-030).
 struct HomeView: View {
     let session: AppSession
 
@@ -12,6 +12,7 @@ struct HomeView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
+                    SuggestionsRow(session: session)
                     shelf("Recently Played", albums.recentlyPlayed) {
                         session.browser.section = .recentlyPlayed
                     }
