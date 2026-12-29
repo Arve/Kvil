@@ -440,7 +440,7 @@ final class SearchRun {
         case .year, .rating, .favorite, .played, .added:
             return track.albumID.flatMap { albums[$0] }.flatMap { number(field, of: $0) }
         case .suggested: return suggested?.place(of: track, on: track.albumID.flatMap { albums[$0] })
-        case .length: return track.duration.map { $0 / 60 }
+        case .length: return track.duration.map { $0.rounded() }  // As it is shown.
         case .bpm: return measured?.bpm
         case .dynamics: return measured?.dynamics
         case .range: return measured?.range

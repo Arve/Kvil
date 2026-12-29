@@ -95,6 +95,40 @@ struct SearchOperatorTests {
     }
 
     @Test(
+        "SRCH-011: lengths are written in seconds, minutes and hours",
+        arguments: [
+            ("<45s", [40]), ("45s", [45]), (">1m", [209, 210, 269, 270, 300, 600, 4_000]), ("<1m", [40, 45]), (">1h", [4_000]),
+            (">4:30", [300, 600, 4_000]), (">4m30s", [300, 600, 4_000]), (">4m30", [300, 600, 4_000]), (">1:06:39", [4_000]),
+            ("1h6m40s", [4_000]), ("1:06:40", [4_000]), ("3m-5m", [209, 210, 269, 270, 300]), ("3-5m", [209, 210, 269, 270, 300]),
+            ("5m-3", [209, 210, 269, 270, 300]), ("40-45s", [40, 45]), ("40s-1m", [40, 45, 60]), ("5m-", [300, 600, 4_000]),
+            // To the nearest minute, or to the second.
+            ("4m", [210, 269]), ("4", [210, 269]), ("4:30", [270]), ("4.5", [270]), ("4.5m", [270]), ("1m,45s", [40, 45, 60]),
+            // As before, a number alone is in minutes.
+            (">5", [600, 4_000]), ("3-5", [209, 210, 269, 270, 300]), (">4:", [269, 270, 300, 600, 4_000]),
+        ])
+    func lengths(_ text: String, _ expected: [Int]) async throws {
+        let lengths = [40.0, 45.4, 60, 209, 210, 269, 270.4, 300, 600, 4_000]
+        let tracks = lengths.map { track(Int64($0.rounded()), "Song", on: 1, minutes: $0 / 60) }
+        let index = await SearchIndex.build([album(1, "Songs", "Someone")], tracks)
+        let results = try await Search.run("kind:track length:" + text, in: index, choices: [], measurements: [:], target: -16, now: now, saved: [])
+        #expect(results[.track].map { Int($0.key.split(separator: ":")[1])! }.sorted() == expected)
+        #expect(results.fields == [.length] && results.values.values.allSatisfy { $0.first??.rounded() == $0.first ?? nil })
+    }
+
+    @Test("SRCH-012: lengths that cannot be understood are reported", arguments: [
+        "4x", "4s30", "30s4m", "4:75", "4:3.5", "1:2:3:4", ":30", "m", "4mm", "3m-x", "1h2h",
+    ])
+    func wrongLengths(_ text: String) async {
+        await #expect(throws: SearchQuery.misunderstood) { try await search("length:" + text) }
+    }
+
+    @Test("SRCH-011: m is still months for an age")
+    func months() async throws {
+        #expect(try await found("added:>1m") == [3])
+        await #expect(throws: SearchQuery.misunderstood) { try await search("added:>45s") }
+    }
+
+    @Test(
         "SRCH-003, SRCH-012: words, phrases, minus and regular expressions",
         arguments: [
             ("kind blue", [1, 3]), ("\"kind of blue\"", [1]), ("“kind of blue”", [1]), ("blue -kind", [2]),

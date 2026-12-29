@@ -301,6 +301,11 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Files:** `PlaybackBar.swift`, `PositionSlider.swift`, `TurnButton.swift`, `KindResults.swift`, `AlbumView.swift`, `FolderBrowserView.swift`, `AppDelegate.swift`, and the translations.
   - **Tests:** 3 new, in `PlayingPageTests` and `AppShellTests`. No existing test was changed.
 
+- [ ] **Lengths in a search are written as people write them** (SRCH-011). Reported by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check.
+  - `length:<45s`, `length:>4m30s`, `length:>4:30`, `length:3-5m`. A number alone is still in minutes. The results show `4:30`, not `4.5`.
+  - **Files:** `SearchQuery.swift`, `SearchRun.swift`, `KindResults.swift`, `Documentation/User/Search.md`, `Specs/SEARCH.md`.
+  - **Tests:** 3 new in `SearchOperatorTests`, and one line more in `KindResultsTests`. No existing test was changed.
+
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.
 - [x] **Step 1, restore the queue** (QUE-003, UI-033). Complete (2026-12-27). Checked by the user: after quitting and after a forced quit, on this Mac and on the WiiM.

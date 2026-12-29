@@ -150,7 +150,8 @@ struct HitValues: View {
             let text: String =
                 switch field {
                 case .year: String(Int(value))
-                case .dynamics, .range, .il, .attenuation, .length: MeasuredValue.text(value)
+                case .length: PlaybackText.duration(value)
+                case .dynamics, .range, .il, .attenuation: MeasuredValue.text(value)
                 default: MeasuredValue.text(value, decimals: 0...0)
                 }
             return "\(field.rawValue) \(text)"
