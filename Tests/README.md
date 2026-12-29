@@ -30,7 +30,7 @@ They must not open sheets, menus or file panels, because those would be put on t
 Never use these in a test: `AppSession()` without arguments (opens the user's own library), `SystemMediaCenter` (takes over the media keys), "Show in Finder", a `WiiMFinder` on a known network and `SearchSocket` (both send to the real network).
 
 ## What the tests do not cover
-Measured on 2026-12-29: 93.2 % of the lines in `Sources/Kvil*`. The rest is one of these. **Not yet approved by the user as exceptions.**
+Measured on 2026-12-29: 93.2 % of the lines in `Sources/Kvil*`. The rest is one of these. Approved by the user as exceptions (2026-12-29). If one of them turns out to hide a problem, a way to test it is found then.
 
 | What | Why |
 |---|---|

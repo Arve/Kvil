@@ -236,11 +236,11 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Tests:** `Scripts/test.sh`, 462 pass (4 new). No existing test was changed. The new ones for a slow WiiM fail without the fix.
 
 ## Test coverage
-- **Status:** written, waits for the user's approval (2026-12-29). Asked for by the user: full coverage for tests that need no interaction.
+- **Status:** complete (2026-12-29). Asked for by the user: full coverage for tests that need no interaction.
 - **Now:** 93.2 % of lines are covered, from 67.0 %. 109 new tests. No existing test and nothing in Kvil itself was changed.
 - **Proof:** Kvil was broken in 29 places on purpose, and the tests found all of them. Three tests first had to be made sharper. Kvil was restored afterwards.
 - **Repeated:** `Scripts/test.sh` passed 3 times in a row, 587 tests. Every test was also run in a program of its own, so none depends on another.
-- **To decide with the user:** the exceptions in `Tests/README.md`, under "What the tests do not cover".
+- **Exceptions:** approved by the user (2026-12-29). They are in `Tests/README.md`, under "What the tests do not cover". If one of them turns out to hide a problem, a solution is found then.
 - **Left:** some rare branches in `WiiMSink`, `Loudness`, `SearchRun` and the pages could still be tested.
 - **Found:** a fault in Kvil, under "Bugs to fix later": the message about a folder that cannot be opened disappears. It is fixed.
 - **Cost:** the page tests make `Scripts/test.sh` about 30 seconds longer.
