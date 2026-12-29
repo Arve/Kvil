@@ -44,6 +44,15 @@ For each task:
 - When the user marks something for the public alpha, list it under "Before the public alpha" in `TASKS.md`. The current task then counts as complete without it.
 - Exception: if another task depends on it, mark that task in `TASKS.md` as blocked and by what, do not start it, and tell the user that there is work only they can do.
 
+### Security findings
+- Findings are listed in `Security/findings.md` in the main folder, which git ignores. Each is open, fixed, rejected or accepted.
+- Never describe an open finding in anything public: commits, branches, tests, documentation, issues or `TASKS.md`. Tell the user instead.
+- While any finding is open, upload only fixes. Anything else needs the user's approval. Local commits are not limited.
+- Never make a release while any finding is open.
+- "Fixed" needs the commit, and a test that failed before the fix or a stated reason why there is none.
+- Only the user may reject or accept a finding. Record the reason.
+- Never delete a finding, or reword it to close it.
+
 ### Context management
 Do not assume previous conversation history is available.
 Treat repository documentation and source code as the persistent project context.
