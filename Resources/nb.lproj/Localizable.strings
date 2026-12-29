@@ -81,6 +81,7 @@
 "Files" = "Filer";
 "Find" = "Finn";
 "Find Missing Album Art" = "Finn manglende omslagsbilder";
+"Needs an artist and an album tag" = "Trenger en artist og en albumtagg";
 "Fix Grouping in Folder Browser" = "Rett gruppering i mappevisningen";
 "Folders" = "Mapper";
 "Found album art for %@ of %@." = "Fant omslagsbilde til %@ av %@.";

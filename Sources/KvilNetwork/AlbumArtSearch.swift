@@ -1,15 +1,17 @@
 import Foundation
 
-/// What is sent about an album (SEC-001). The number of tracks stays here, to compare with.
+/// The artist and title are sent (SEC-001). The rest stays here, to compare with.
 public struct AlbumArtQuery: Equatable, Sendable {
     public var artist: String
     public var title: String
     public var trackCount: Int
+    public var isSingle: Bool
 
-    public init(artist: String, title: String, trackCount: Int) {
+    public init(artist: String, title: String, trackCount: Int, isSingle: Bool = false) {
         self.artist = artist
         self.title = title
         self.trackCount = trackCount
+        self.isSingle = isSingle
     }
 }
 
@@ -189,15 +191,18 @@ public actor AlbumArtSearch {
 
     /// Where to look for the image, the best place first. Empty unless the match is clear
     /// (META-025): the artist and title are the same, everything that matches is one album, and an
-    /// edition of it has as many tracks.
+    /// edition of it has as many tracks. A single has to be one at MusicBrainz too.
     static func places(in releases: [Release], for query: AlbumArtQuery) -> [String] {
         let (artist, title) = (plain(query.artist), plain(query.title))
         let same = releases.filter { release in
-            // A single often has the name of its album.
-            release.group != nil && release.group?.type != "Single" && plain(release.title) == title
+            // A single often has the name of its album. That does not make the album unclear, but
+            // one track with that name can be from either.
+            release.group != nil && (query.isSingle || release.group?.type != "Single")
+                && plain(release.title) == title
                 && release.artists.contains { plain($0) == artist }
         }
-        guard let group = same.first?.group?.id, same.allSatisfy({ $0.group?.id == group })
+        guard let group = same.first?.group?.id, same.allSatisfy({ $0.group?.id == group }),
+            !query.isSingle || same.allSatisfy({ $0.group?.type == "Single" })
         else { return [] }
         let editions = same.filter { $0.trackCount == query.trackCount }
         guard !editions.isEmpty else { return [] }

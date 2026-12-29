@@ -100,6 +100,17 @@ struct AlbumArtSearchTests {
         #expect(try places([release("a", type: "Single")]).isEmpty)
     }
 
+    @Test("META-025: a single matches only a single with one track, and not when an album has its name")
+    func singles() throws {
+        let query = AlbumArtQuery(artist: "Jan Garbarek", title: "Rites", trackCount: 1, isSingle: true)
+        let single = release("a", type: "Single", tracks: 1)
+        #expect(try places([single], query) == ["release/a", "release-group/g"])
+        #expect(try places([release("a", tracks: 1)], query).isEmpty)
+        #expect(try places([release("a", type: "Single", tracks: 2)], query).isEmpty)
+        #expect(try places([single, release("b", group: "other", tracks: 9)], query).isEmpty)
+        #expect(try places([single, release("b", group: "other", type: "Single", tracks: 1)], query).isEmpty)
+    }
+
     @Test("META-025: an edition has to have as many tracks, and official ones go first")
     func editions() throws {
         #expect(try places([release("a", tracks: 4)]).isEmpty)

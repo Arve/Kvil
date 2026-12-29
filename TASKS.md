@@ -268,6 +268,10 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Decided by the user (2026-12-27):** HTTP 503 is a deliberate refusal and is never asked again. The first one ends the search, and the result says how many albums were not searched. 429 is treated the same way. Each service is asked at most once a second.
   - **Checked:** Kvil's own request is refused with the limit "global", like requests that do not name Kvil, so Kvil is not singled out.
   - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, and the translations. **Tests:** `Scripts/test.sh`, 375 pass. The test "it waits between questions, and longer when asked to slow down" was changed with the user's approval, because it required asking again after a 503.
+- [x] **Album art cannot be searched for from a single.** Reported by the user (2026-12-29). Fixed (2026-12-29). Waits for the user's check.
+  - **Cause:** singles were left out on purpose, because a single often has the name of an album. The command was hidden, and nothing said why.
+  - **Now** (META-024, META-025): the command is there for singles too, and a search of a folder includes them. Only a single with one track at MusicBrainz matches, and only when no album has the same artist and title. Without an artist or an album tag the command is disabled, and says why.
+  - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `LibraryModel.swift`, `AlbumView.swift`, `AlbumGrid.swift`, and the translations. **Tests:** 3 new. The end of the test that singles are not looked up was changed, because it required the old behaviour.
 
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.

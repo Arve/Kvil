@@ -138,12 +138,13 @@ final class AlbumArtFinder {
         startIfNeeded()  // Something may have been asked for right after stopping.
     }
 
-    /// Nil for what cannot be recognised with certainty: singles, and albums without a name.
+    /// Nil for what cannot be recognised with certainty: without an artist or a title, or a single
+    /// whose title is only a guess.
     static func query(_ album: LibraryAlbum) -> AlbumArtQuery? {
-        guard !album.isSingle, let title = album.title,
+        guard !(album.isSingle && album.isInferred), let title = album.title,
             let artist = album.artist ?? (album.isCompilation ? "Various Artists" : nil)
         else { return nil }
-        return AlbumArtQuery(artist: artist, title: title, trackCount: album.trackCount)
+        return AlbumArtQuery(artist: artist, title: title, trackCount: album.trackCount, isSingle: album.isSingle)
     }
 
     /// Each reason why an album could not be looked up is given once.
@@ -193,6 +194,21 @@ final class AlbumArtFinder {
         alert.addButton(withTitle: String(localized: "Allow"))
         alert.addButton(withTitle: String(localized: "Don’t Allow")).keyEquivalent = "\u{1b}"
         return alert
+    }
+}
+
+/// The command for one album. Says why when there is too little to search for.
+struct FindAlbumArtButton: View {
+    let album: LibraryAlbum
+    let finder: AlbumArtFinder
+
+    var body: some View {
+        let canSearch = AlbumArtFinder.query(album) != nil
+        Button { finder.find(album) } label: {
+            Text("Find Missing Album Art")
+            if !canSearch { Text("Needs an artist and an album tag") }
+        }
+        .disabled(!canSearch)
     }
 }
 

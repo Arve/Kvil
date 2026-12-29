@@ -186,7 +186,7 @@ struct AlbumArtFinderTests {
                 == "MusicBrainz could not be reached: You are offline (error -1009).")
     }
 
-    @Test("META-025: singles and albums without a name are not looked up")
+    @Test("META-025: albums without a name, and singles without an album tag, are not looked up")
     func unnamed() {
         var album = LibraryAlbum(
             id: 1, title: "Rites", artist: "Jan", isCompilation: false, isInferred: false, isSingle: false,
@@ -199,7 +199,21 @@ struct AlbumArtFinderTests {
         album.title = nil
         #expect(AlbumArtFinder.query(album) == nil)
         (album.title, album.isSingle) = ("Rites", true)
+        #expect(AlbumArtFinder.query(album)?.isSingle == true)
+        album.isInferred = true
         #expect(AlbumArtFinder.query(album) == nil)
+    }
+
+    @Test("META-024: singles with an album tag are looked up too, also in a folder")
+    func singles() async throws {
+        try rig.level("Songs/1.aiff", 0.1, frames: 4_000, tags("One", 1))
+        try rig.level("Songs/2.aiff", 0.1, frames: 4_000, ["TIT2": "Loose", "TPE1": "Jan"])
+        await rig.scan(2)
+        #expect(rig.model.albums.count == 2 && rig.model.albums.allSatisfy(\.isSingle))
+        finder.find(in: folders(["Songs"]))
+        #expect(await eventually { result == "Found album art for 1 of 1 album." })
+        #expect(service.queries == [AlbumArtQuery(artist: "Jan", title: "One", trackCount: 1, isSingle: true)])
+        #expect(await rig.model.hasFoundArt(try #require(rig.albums("One").first).id))
     }
 }
 
