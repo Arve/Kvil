@@ -22,7 +22,7 @@ struct AlbumArtQueue: Codable, Equatable {
     /// MusicBrainz lets a fixed number of requests from all its users through, and refuses the rest,
     /// so a longer wait gives no better chance. In seconds, and random, so that not every copy of
     /// Kvil comes back at the same time.
-    static let pause: ClosedRange<TimeInterval> = 60...90
+    static let pause: ClosedRange<TimeInterval> = 25...40
 
     mutating func wait(for service: AlbumArtError.Service, _ reason: String, from now: Date) {
         waits[service] = Wait(until: now + .random(in: Self.pause), reason: reason)

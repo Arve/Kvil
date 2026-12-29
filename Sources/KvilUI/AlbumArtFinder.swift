@@ -54,8 +54,6 @@ final class AlbumArtFinder {
     @ObservationIgnored private var nap: Task<Void, Never>?
     /// Where the queue is kept.
     private let file: URL?
-    /// From before the restart.
-    @ObservationIgnored private var saved: AlbumArtQueue?
     /// Lists of albums, given when their turn comes.
     @ObservationIgnored private var requests: [() async -> [LibraryAlbum]] = []
     @ObservationIgnored private var worker: Task<Void, Never>?
@@ -82,14 +80,13 @@ final class AlbumArtFinder {
 
     /// Goes on with what was left when Kvil was quit. Needs the library.
     func resume() {
-        guard worker == nil, let saved = AlbumArtQueue.read(file) else { return }
+        guard worker == nil, AlbumArtQueue.read(file) != nil else { return }
         guard isAllowed, search != nil else { return AlbumArtQueue().write(file) }
-        self.saved = saved
-        startIfNeeded()
+        worker = Task { await run() }
     }
 
     func stop() {
-        (requests, saved) = ([], nil)
+        requests = []
         worker?.cancel()
     }
 
@@ -116,22 +113,18 @@ final class AlbumArtFinder {
     }
 
     private func startIfNeeded() {
-        if worker == nil, !requests.isEmpty || saved != nil { worker = Task { await run() } }
+        if worker == nil, !requests.isEmpty { worker = Task { await run() } }
     }
 
     private func run() async {
         guard let search else { return }
-        var queue = AlbumArtQueue()
-        var (total, done, found, inRow) = (0, 0, 0, 0)
+        // The file is only there if Kvil was quit before the end.
+        var queue = AlbumArtQueue.read(file) ?? AlbumArtQueue()
+        var (total, done, found, inRow) = (queue.items.count, 0, 0, 0)
         var failures: [String] = []
         var (failed, isOver) = (0, false)
         var unanswered: AlbumArtLog.Answer?  // The last album that nothing was found for.
         while !Task.isCancelled, !isOver {
-            if let saved {
-                self.saved = nil
-                queue = saved
-                total = queue.items.count
-            }
             while !requests.isEmpty, !Task.isCancelled {
                 state = .checking(done: 0, total: 0)
                 let albums = await requests.removeFirst()()
