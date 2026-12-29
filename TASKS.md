@@ -1,16 +1,16 @@
 # Implementation status
 
-**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Album art is complete (P13, 2026-12-27). One hardware check is left for later.
+**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Album art (P13) and translation (P14) are complete (2026-12-27). Search is a view of its own, with operators and saved searches (2026-12-28). P7 is in progress: only the network in Home (step 7) and "Other versions" are left. One hardware check is left for later.
 
 ## Suggested phases (not yet committed as a schedule)
-- [ ] P0 — Resolve blocking TBD decisions and finalise schemas.
+- [x] P0 — Resolve blocking TBD decisions and finalise schemas. Closed (2026-12-29), approved by the user: the decisions that are still open belong to later work.
 - [x] P1 — macOS app shell, build/sign scripts and test harness.
 - [x] P2 — Library scanning, metadata and database.
 - [x] P3 — Audio decoding, local playback and gapless playback. (One hardware check left, see Checks for later.)
 - [x] P4 — Browse UI, file browser (UI-011–UI-018), Now Playing and macOS media controls.
 - [x] P5 — Full pass (SHA-256, R128/ReplayGain, groove data), sidecar logs and normalization.
 - [ ] P6 — WiiM UPnP server/control point and device volume.
-- [ ] P7 — Local recommendations (REC-001 to REC-013, D-079, D-081, TBD-021, `Specs/RECOMMENDATIONS.md`), star ratings (UI-044, UI-045), and tagging albums with language (META-026, D-080). Started 2026-12-27.
+- [ ] P7 — Local recommendations (REC-001 to REC-016, D-079, D-081, TBD-021, `Specs/RECOMMENDATIONS.md`), star ratings (UI-044, UI-045), and tagging albums with language (META-026, D-080). Started 2026-12-27.
 - [x] P8 — Metal vinyl rendering, including depth maps from groove data. (Reviewed again before the public alpha.)
 - [ ] P9 — Hardening, privacy/security and packaging.
 - [ ] P10 — Menu bar icon with what is playing. Discuss with the user first (TBD-018).
@@ -42,7 +42,7 @@
   - **Checked:** the same first album as the tested method for 190 of 197 albums. The differences come from the steps for tempo.
   - **Performance:** comparing the whole library takes 0.05 seconds for 913 albums and 1.6 seconds for 8,000 albums with 104,000 tracks, in the background. Opening an album page takes about 10 ms more processor time, to draw the row. Nothing at rest.
 - [x] **Step 5, test of Home:** cancelled by the user (2026-12-28), because one person's habits and culture would become the default for everyone. Home has no defaults for the time of day (D-088). Automatic tests with made-up listeners replace it, as a part of steps 6 and 7.
-- [x] **Step 5b, record what Home learns from** (REC-015, D-088). Built (2026-12-28). Waits for the user's check. Each time an album is listened to, the library keeps how far it came and how it ended. What Home shows, and what is started from it, is recorded in step 6.
+- [x] **Step 5b, record what Home learns from** (REC-015, D-088). Built (2026-12-28). Checked by the user (2026-12-29). Each time an album is listened to, the library keeps how far it came and how it ended. What Home shows, and what is started from it, is recorded in step 6.
   - **Files:** `Listen.swift` (new), `Player.swift`, `AppSession.swift`, `LibraryModel.swift`, `Library.swift`, `LibraryTypes.swift` and `LibraryStore.swift` (schema 16).
   - **Tests:** `Scripts/test.sh`, 458 pass (11 new). No existing test was changed.
   - **Performance:** one small write when a song or an album changes. Nothing on the screen is drawn again for it, and nothing happens at rest.
@@ -263,11 +263,11 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - Removing the last folder from the selection with a Cmd-click no longer works. The overview is chosen by clicking it.
   - **Files:** `Browser.swift`, `FolderBrowserView.swift`. **Tests:** `Scripts/test.sh`, 371 pass (1 new). No existing test was changed.
   - **Checked:** off-screen with the real back button. The folder was lost 2 of 2 times before, and kept 2 of 2 times after. Artists and Genres still keep theirs. Checked by the user: it works.
-- [x] **The search for album art hides why it failed.** Reported by the user (2026-12-27). Fixed (2026-12-27). Waits for the user's check. The message only says that the services could not be reached. The user wants to see the HTTP or network error, and to know whether Kvil must be approved by the services.
+- [x] **The search for album art hides why it failed.** Reported by the user (2026-12-27). Fixed (2026-12-27). Checked by the user (2026-12-29). The message only says that the services could not be reached. The user wants to see the HTTP or network error, and to know whether Kvil must be approved by the services.
   - **Found:** MusicBrainz needs no approval, only a name and a contact address in each request, which Kvil sends. When it is too busy as a whole, it refuses requests from everyone with HTTP 503. On 2026-12-27 it refused 9 of 14 test requests, sent three seconds apart, for that reason. Kvil tried four times, so an album could fail by chance.
   - `AlbumArtFinder.run` dropped the error, and an answer that could not be read was also reported as a service that could not be reached.
   - **Now:** the result names the service and gives the HTTP status, or the error and its code from macOS. For MusicBrainz it also tells whether everyone is refused or only Kvil.
-  - **Decided by the user (2026-12-27):** HTTP 503 is a deliberate refusal and is never asked again. The first one ends the search, and the result says how many albums were not searched. 429 is treated the same way. Each service is asked at most once a second.
+  - **Decided by the user (2026-12-27), replaced on 2026-12-29 by a queue that waits and tries again (META-030, see below):** HTTP 503 is a deliberate refusal and is never asked again. The first one ends the search, and the result says how many albums were not searched. 429 is treated the same way. Each service is asked at most once a second.
   - **Checked:** Kvil's own request is refused with the limit "global", like requests that do not name Kvil, so Kvil is not singled out.
   - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, and the translations. **Tests:** `Scripts/test.sh`, 375 pass. The test "it waits between questions, and longer when asked to slow down" was changed with the user's approval, because it required asking again after a 503.
 - [x] **Album art cannot be searched for from a single.** Reported by the user (2026-12-29). Fixed (2026-12-29). Checked by the user.
@@ -323,11 +323,18 @@ Asked for by the user (2026-12-27), D-082. Two small branches.
 ## Before the public alpha
 Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
 - [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
-- [ ] **Accessibility review.** Before it, decide with the user about tooltips, such as for the button that turns the record over, which has no label.
+- [ ] **Accessibility review.** Tooltips and names for VoiceOver on controls that are only symbols are done (UI-049).
 - [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Kvil stops, and the user has to choose the WiiM and press Play again. This matters most if Kvil comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
 - [ ] **"Tune my recommendations"**: a feature that lets users make recommendations specific to their own collection. The method has only been tested with one listener and one collection. A starting point is the third test in `Specs/RECOMMENDATIONS.md`: Kvil shows artists from the user's own library, the user says what fits, and Kvil adapts. Everything stays on the Mac. Needs a design with the user first. Let a few people with other collections try it.
 - [ ] **Albums with several artists** (TBD-017). Needs a design first.
 - [ ] **Joining and separating artists by hand** (TBD-015), with "Merge with" where there are close candidates. Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
+
+## Later, without a phase
+In the specification, or mentioned by the user, but not planned. Discuss with the user first.
+- [ ] **Mixtapes** (QUE-004, NORM-031, NORM-033): a separate feature in the browser, with deliberate friction, and normalization of each track.
+- [ ] **An application lock** (SEC-004). Optional.
+- [ ] **Encryption of the database** (SEC-005, SEC-006, TBD-009). Optional, and off by default. The method is open.
+- [ ] **Automatic tests on GitHub** (remote CI). A way to build the documentation for users comes after it.
 
 ## Checks for later
 Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9 at the latest.
@@ -497,7 +504,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
 - **Tests:** `Scripts/test.sh`, 237 pass (38 new). No test from before P6 was changed. The fake WiiM is `Tests/KvilPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
 - **Also added:** the Now Playing page with the queue (UI-038, requested by the user). The view that fills the window is now called Full Window Player. Checked by the user: works.
 - **Last check by the user (2026-12-25):** a queued album follows on the WiiM, and works very well.
-- **Waiting for the user's answer, explained after the merge:** a script, run by the user, that tries ways of adding tracks to the WiiM's playlist, to remove the gap; and a `Bugs` folder with a template for bug reports with screenshots.
+- **Waiting for the user's answer:** a script, run by the user, that tries ways of adding tracks to the WiiM's playlist, to remove the gap. The `Bugs` folder for bug reports, asked about at the same time, exists.
 - **Also fixed:** on pages without albums, the playback bar floated in the middle of the window (UI-037, reported by the user).
 - **Decisions:** D-054 to D-062.
 - **Part B:** the media server for other streamers (WIIM-001, SRV-001 to SRV-004), in small branches: known networks, `server-discovery`, `server-browse`, `server-background`.
