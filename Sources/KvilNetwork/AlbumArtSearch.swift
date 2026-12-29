@@ -168,7 +168,10 @@ public actor AlbumArtSearch {
         guard status == 200 else { throw AlbumArtError(status: status, service: .musicBrainz) }
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data)
         else { throw AlbumArtError(status: 200, service: .musicBrainz) }
-        if let image = try await image(at: Self.places(in: answer.releases, for: query), &tried) {
+        let discs = query.discs.compactMap { query.known[$0] ?? lookedUp[$0] }.filter { !$0.isEmpty }
+        let places = Self.places(discs: discs, named: answer.releases, for: query)
+            + Self.places(in: answer.releases, for: query)
+        if let image = try await image(at: places, &tried) {
             return .found(image)
         }
         return tried.isEmpty ? .noMatch : .nothing
@@ -295,6 +298,15 @@ public actor AlbumArtSearch {
         return releases.prefix(3).map { "release/\($0.id)" } + ["release-group/\(group)"]
     }
 
+    /// A CD can be of several albums at MusicBrainz, such as the album itself and a box. The artist and
+    /// title then choose between those that all of the CDs belong to. Empty unless exactly one fits.
+    static func places(discs: [[AlbumArtRelease]], named releases: [Release], for query: AlbumArtQuery) -> [String] {
+        let groups = Set(Self.named(releases, for: query).compactMap(\.group?.id))
+            .filter { group in discs.allSatisfy { $0.contains { $0.group == group } } }
+        guard groups.count == 1, let group = groups.first else { return [] }
+        return places(discs: discs.map { $0.filter { $0.group == group } })
+    }
+
     struct Release: Decodable {
         struct Credit: Decodable {
             struct Artist: Decodable { var name: String }
@@ -331,14 +343,7 @@ public actor AlbumArtSearch {
     /// edition of it has as many tracks. A single has to be one at MusicBrainz too, but the user may
     /// have only one of its tracks.
     static func places(in releases: [Release], for query: AlbumArtQuery) -> [String] {
-        let (artist, title) = (plain(query.artist), plain(query.title))
-        let same = releases.filter { release in
-            // A single often has the name of its album. That does not make the album unclear, but
-            // one track with that name can be from either.
-            release.group != nil && (query.isSingle || release.group?.type != "Single")
-                && plain(release.title) == title
-                && release.artists.contains { plain($0) == artist }
-        }
+        let same = named(releases, for: query)
         guard let group = same.first?.group?.id, same.allSatisfy({ $0.group?.id == group }),
             !query.isSingle || same.allSatisfy({ $0.group?.type == "Single" })
         else { return [] }
@@ -347,6 +352,18 @@ public actor AlbumArtSearch {
         let official = editions.filter { $0.status == "Official" }
         let others = editions.filter { $0.status != "Official" }
         return (official + others).prefix(3).map { "release/\($0.id)" } + ["release-group/\(group)"]
+    }
+
+    /// With the same artist and title.
+    private static func named(_ releases: [Release], for query: AlbumArtQuery) -> [Release] {
+        let (artist, title) = (plain(query.artist), plain(query.title))
+        return releases.filter { release in
+            // A single often has the name of its album. That does not make the album unclear, but
+            // one track with that name can be from either.
+            release.group != nil && (query.isSingle || release.group?.type != "Single")
+                && plain(release.title) == title
+                && release.artists.contains { plain($0) == artist }
+        }
     }
 
     /// Without case, punctuation and extra spaces. A name of nothing else, such as "?", is kept.

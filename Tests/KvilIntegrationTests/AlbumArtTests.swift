@@ -338,6 +338,32 @@ struct AlbumArtFinderTests {
         second.stop()
     }
 
+    @Test("META-029, META-030: what was answered about a CD before a restart goes with the names")
+    func discAfterRestart() async throws {
+        let disc = "I5l9cCSFccLKFEKS.7wqSZAorPU-"
+        for track in 1...2 { try rig.level("One/\(track).aiff", 0.1, frames: 4_000, tags("One", track)) }
+        try Data("MusicBrainz ID: \(disc)\n".utf8).write(to: rig.file("One/One.log"))
+        await rig.scan(2)
+        let album = try #require(rig.albums("One").first)
+        // As it is kept when only the names are left.
+        var query = try #require(AlbumArtFinder.query(album))
+        (query.discs, query.step) = ([disc], .discs)
+        var queue = AlbumArtQueue()
+        queue.items = [.init(id: album.id, query: query, steps: [.names])]
+        let file = rig.folder.appending(path: "db/AlbumArtQueue.json")
+        queue.write(file)
+        await rig.model.remember(disc, [DiscRelease(id: "a", group: "g"), DiscRelease(id: "b", group: "box")])
+        let service = service
+        let finder = AlbumArtFinder(model: rig.model, search: { try await service.find($0) }, defaults: nil, file: file)
+        finder.isAllowed = true
+        finder.resume()
+        #expect(await eventually { service.queries.count == 1 && finder.state == .finished("Found album art for 1 of 1 album.") })
+        #expect(service.queries.first?.step == .names)
+        #expect(service.queries.first?.known[disc] == [
+            AlbumArtRelease(id: "a", group: "g"), AlbumArtRelease(id: "b", group: "box"),
+        ])
+    }
+
     @Test("META-030: a refusal of Kvil or this address ends the search for good", arguments: [
         AlbumArtError(status: 503, service: .musicBrainz, limit: "ip"),
         AlbumArtError(status: 0, service: .musicBrainz, network: URLError(.secureConnectionFailed)),
