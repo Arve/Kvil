@@ -297,9 +297,9 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - [ ] **Controls that wrap, and missing tooltips** (UI-027, UI-049). Reported by the user (2026-12-29). Built (2026-12-29). Waits for the user's check.
   - In a small window the volume went below the buttons. Now it is always one row.
   - Previous, Play, Next, the output menu, the position, the arrow of a folder, the button that turns the record and the choice between album art and list had no tooltip. The More button of a track showed the path of the file instead.
-  - The user also misses the tooltips of the two buttons at the top right of the full window player. They were there already, and macOS offers them in a test, so the cause is not known.
-  - **Files:** `PlaybackBar.swift`, `PositionSlider.swift`, `TurnButton.swift`, `KindResults.swift`, `AlbumView.swift`, `FolderBrowserView.swift`, and the translations.
-  - **Tests:** 2 new in `PlayingPageTests`. No existing test was changed.
+  - The two buttons at the top right of the full window player had tooltips, but macOS shows them only after 1.5 seconds without movement. In Kvil it is now 0.5 seconds, approved by the user.
+  - **Files:** `PlaybackBar.swift`, `PositionSlider.swift`, `TurnButton.swift`, `KindResults.swift`, `AlbumView.swift`, `FolderBrowserView.swift`, `AppDelegate.swift`, and the translations.
+  - **Tests:** 3 new, in `PlayingPageTests` and `AppShellTests`. No existing test was changed.
 
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.
