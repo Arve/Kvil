@@ -33,6 +33,24 @@ struct KnownNetworksTests {
         ]) == .unidentified)
     }
 
+    @Test("D-091: only devices on the networks themselves are near")
+    func near() {
+        let networks = [
+            LocalNetwork.Network(interface: "en0", address: "192.168.1.5", mask: "255.255.255.0"),
+            LocalNetwork.Network(interface: "en5", address: "10.1.200.7", mask: "255.255.252.0"),
+        ]
+        for host in ["192.168.1.1", "192.168.1.255", "10.1.203.9"] { #expect(LocalNetwork.isNear(host, networks), "\(host)") }
+        for host in ["192.168.2.1", "10.1.204.1", "100.64.0.3", "203.0.113.4", "127.0.0.1", "169.254.1.1", "::1", "localhost", ""] {
+            #expect(!LocalNetwork.isNear(host, networks), "\(host)")
+        }
+        // An address without a usable mask must not let everyone in.
+        for mask in ["0.0.0.0", ""] {
+            #expect(!LocalNetwork.isNear("203.0.113.4", [.init(interface: "en0", address: "192.168.1.5", mask: mask)]))
+        }
+        // The real networks of this Mac, whatever they are.
+        #expect(!LocalNetwork.isNear("127.0.0.1") && !LocalNetwork.isNear("192.0.2.1"))
+    }
+
     @Test("WIIM-030: an unknown network is searched only on request")
     func permission() {
         var permission = SearchPermission(known: ["home"], place: .networks(["home"]))

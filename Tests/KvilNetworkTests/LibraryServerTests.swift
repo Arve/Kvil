@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Testing
 import os
 
@@ -96,26 +97,30 @@ struct LibraryServerTests {
         let players = OSAllocatedUnfairLock<Set<String>>(initialState: ["127.0.0.1"])
         /// What this Mac is recognised as when it plays the part of another device.
         let device = OSAllocatedUnfairLock<String?>(initialState: "phone")
+        /// The addresses that count as being on this Mac's networks.
+        let near = OSAllocatedUnfairLock<Set<String>>(initialState: ["127.0.0.1"])
         let suite = "kvil-test-\(UUID())"
         let defaults: UserDefaults
         private(set) var server: LibraryServer
         init() {
             defaults = UserDefaults(suiteName: suite)!
-            server = Self.make(defaults, network, searches, players, device)
+            server = Self.make(defaults, network, searches, players, device, near)
         }
         deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
         func restart() {
             searches = FakeSearches()
-            server = Self.make(defaults, network, searches, players, device)
+            server = Self.make(defaults, network, searches, players, device, near)
         }
         private static func make(
             _ defaults: UserDefaults, _ network: FakeNetwork, _ searches: FakeSearches,
-            _ players: OSAllocatedUnfairLock<Set<String>>, _ device: OSAllocatedUnfairLock<String?>
+            _ players: OSAllocatedUnfairLock<Set<String>>, _ device: OSAllocatedUnfairLock<String?>,
+            _ near: OSAllocatedUnfairLock<Set<String>>
         ) -> LibraryServer {
             LibraryServer(
                 defaults: defaults, networks: network, searches: searches, patience: .zero,
                 holding: .milliseconds(300), identify: { _ in device.withLock { $0 } },
-                name: { _ in "iphone" }, players: { players.withLock { $0 } })
+                name: { _ in "iphone" },
+                isNear: { host in near.withLock { $0.contains(host) } }, players: { players.withLock { $0 } })
         }
         /// Where the last answer says the server is.
         var location: URL? {
@@ -199,6 +204,64 @@ struct LibraryServerTests {
         s.players.withLock { $0 = ["127.0.0.1"] }
         #expect(try await Self.browse(url) == 200)
         #expect(s.server.state.question == nil)
+    }
+
+    @Test("SRV-003: a device that was refused stays out, also when it calls itself a WiiM")
+    func refusedPlayer() async throws {
+        let s = Setup()
+        s.players.withLock { $0 = [] }
+        s.server.setOn(true)
+        #expect(await s.isFound())
+        let url = try #require(s.location)
+        #expect(try await Self.browse(url) == 500)
+        s.server.answer("phone", isAllowed: false)
+        s.players.withLock { $0 = ["127.0.0.1"] }
+        // A search makes Kvil look for WiiM devices, so that it knows this one before it browses.
+        #expect(await s.isFound())
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(try await Self.browse(url) == 500)
+        s.server.forgetAnswers()
+        #expect(try await Self.browse(url) == 200)
+    }
+
+    @Test("SRV-002, D-091: a device outside the network, such as on a VPN, gets no answer at all")
+    func outside() async throws {
+        let s = Setup()
+        s.server.setOn(true)
+        #expect(await s.isFound())
+        let url = try #require(s.location)
+        #expect(try await HTTPClient(timeout: 2).request(url).status == 200)
+        // It is a WiiM as far as Kvil knows, and that does not help.
+        s.near.withLock { $0 = [] }
+        await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
+        await #expect(throws: (any Error).self) { try await Self.browse(url) }
+        let count = s.searches.answers.count
+        s.searches.search()
+        #expect(s.searches.answers.count == count)
+    }
+
+    @Test("D-091: a request meant for another address is refused, as from a web page that poses as Kvil")
+    func otherHost() async throws {
+        let s = Setup()
+        s.server.setOn(true)
+        #expect(await s.isFound())
+        let url = try #require(s.location)
+        let port = try #require(url.port)
+        func answers(_ host: String?) async throws -> Bool {
+            let raw = Connection(NWConnection(host: "127.0.0.1", port: .init(rawValue: UInt16(port))!, using: .tcp))
+            defer { raw.close() }
+            try await raw.open(on: DispatchQueue(label: "kvil.test.host"))
+            let field = host.map { "Host: \($0)\r\n" } ?? ""
+            try await raw.send(Data("GET /description.xml HTTP/1.1\r\n\(field)\r\n".utf8))
+            return try await raw.receive().map { String(decoding: $0, as: UTF8.self).contains(" 200 OK") } ?? false
+        }
+        // Some players leave out the port, or the whole field. Browsers never leave out the field.
+        for host in ["127.0.0.1:\(port)", "127.0.0.1", nil] {
+            #expect(try await answers(host), "\(host ?? "none")")
+        }
+        for host in ["example.com:\(port)", "example.com", "localhost:\(port)", "127.0.0.1:1", "127.0.0.2:\(port)", "127.0.0.1.example.com", ""] {
+            #expect(try await !answers(host), "\(host)")
+        }
     }
 
     @Test("SRV-003: a question goes away with the network, and an answer survives a restart")

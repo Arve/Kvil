@@ -6,6 +6,7 @@ Key invariants:
 - Implement both UPnP Media Server and Control Point.
 - Discover WiiM devices using Bonjour, and only on known networks or on request (WIIM-030, D-066).
 - The Media Server is off unless turned on for the network, and lets other devices than known WiiM devices browse only after the user has allowed them (SRV-002, SRV-003).
+- The Media Server answers only devices on the shared networks themselves, and only requests whose `Host` field is missing or names the address they came to (D-069, D-091).
 - No simultaneous renderer playback or grouping in the initial scope.
 - Do not transcode.
 - Preserve source format when supported.

@@ -17,6 +17,12 @@ enum IPv4 {
         return result == 0 ? text(address.sin_addr) : nil
     }
 
+    /// Nil for anything but an address of the form 192.0.2.1.
+    static func number(_ text: String) -> UInt32? {
+        var address = in_addr()
+        return inet_pton(AF_INET, text, &address) == 1 ? UInt32(bigEndian: address.s_addr) : nil
+    }
+
     static func text(_ address: in_addr) -> String {
         var address = address
         var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
