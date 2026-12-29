@@ -9,7 +9,12 @@ public enum SearchHit: Equatable, Sendable, Identifiable {
     case genre(String)
 
     public var id: String {
-        if case .artist(let id?, _) = self { "artist:#\(id)" } else { key }
+        switch self {
+        case .artist(let id?, _): "artist:#\(id)"
+        // Only case is ignored, as when genres are gathered. "Hip Hop" and "Hip-Hop" are two results.
+        case .genre(let name): "genre:" + name.lowercased()
+        default: key
+        }
     }
     /// Identifies the hit in the search history. For artists that is the name, as people type it.
     var key: String {
