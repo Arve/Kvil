@@ -126,7 +126,7 @@ struct AlbumArtSaverTests {
             switch query.title {
             case "Unmatched": return .noMatch
             case "Bare": return .nothing
-            case "Failed": throw AlbumArtError(status: 503, service: .musicBrainz)
+            case "Failed": throw AlbumArtError(status: 500, service: .musicBrainz)
             default: return .found(await Self.picture)
             }
         }, defaults: nil)

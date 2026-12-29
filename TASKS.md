@@ -288,10 +288,11 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - [ ] **Store all tags, and use IDs to find album art** (META-028, META-029, SEC-001, D-090). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check, because the services are only simulated in the tests.
   - The search is a queue that waits when a service is busy, and survives a restart (META-030). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check.
     - **Files:** `AlbumArtQueue.swift` (new), `AlbumArtFinder.swift`, `AlbumArtSearch.swift`, `AppSession.swift`, and the translations.
+    - **Tests:** 6 new. With the user's approval, two tests that expected a refusal to end the search were changed, and one that needed a search to end now uses HTTP 500.
   - The search goes through all albums in rounds (META-030), suggested by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check.
     - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`.
     - **Tests:** 3 new, in `AlbumArtSearchTests` and `AlbumArtFinderTests`. No existing test was changed.
-  - Later, if wanted: calculate the disc ID from the track positions in logs that do not have it, and search operators for the stored tags.
+  - Later, if wanted: calculate the disc ID from the track positions in logs that do not have it, and search operators for the stored tags. iTunes keeps the track positions in the tag `iTunes_CDDB_1`. The disc ID calculated from it was right for 97 of 99 albums where it was known (2026-12-29).
 
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.
