@@ -109,23 +109,27 @@ private struct FolderTreeRow: View {
                 .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 .frame(width: 12)
                 .opacity(node.children.isEmpty ? 0 : 1).disabled(node.children.isEmpty)
-            Image(systemName: node.isOffline && node.root != nil ? "externaldrive.badge.xmark" : "folder")
-                .foregroundStyle(node.isOffline ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(node.name).lineLimit(1)
-                if let caption = FolderText.caption(node, showsPath: showsPath) {
-                    Text(caption).font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle)
+                .help("Show subfolders")
+            // Not on the whole row, because it would replace the other tooltips.
+            HStack(spacing: 6) {
+                Image(systemName: node.isOffline && node.root != nil ? "externaldrive.badge.xmark" : "folder")
+                    .foregroundStyle(node.isOffline ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(node.name).lineLimit(1)
+                    if let caption = FolderText.caption(node, showsPath: showsPath) {
+                        Text(caption).font(.caption).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
                 }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .contentShape(.rect).help(node.path)
             if let mark = node.mark {
                 Image(systemName: FolderText.symbol(mark)).foregroundStyle(.secondary)
                     .help(FolderText.mark(mark)).accessibilityLabel(FolderText.mark(mark))
             }
         }
         .padding(.leading, CGFloat(node.depth) * 14)
-        .help(node.path)
     }
 }
 

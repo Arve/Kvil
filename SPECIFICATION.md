@@ -551,7 +551,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-024 | Albums without a genre MUST be shown under "No genre". Genres MUST NOT be guessed. |
 | UI-025 | The application has one browsing window. |
 | UI-026 | The background of Now Playing MUST take on characteristics, such as the colours, of the album cover when there is one. |
-| UI-027 | Now Playing and the album view MUST have large playback controls to the right of the cover, as in `Mockups/p4a-now-playing.png`. The mockup's "Cover Art" and repeat controls are not part of the design. On an album page these controls appear only while that album is playing; otherwise there is a Play button. |
+| UI-027 | Now Playing and the album view MUST have large playback controls to the right of the cover, as in `Mockups/p4a-now-playing.png`. The mockup's "Cover Art" and repeat controls are not part of the design. On an album page these controls appear only while that album is playing; otherwise there is a Play button. The buttons and the volume MUST stay on one row, however small the window is. |
 | UI-028 | The playback controls at the bottom of the window MUST use Liquid Glass and show the album cover. |
 | UI-029 | The content area SHOULD resemble `Mockups/p4a-apple-music.png`. The sidebar MUST offer what this specification defines, not Apple Music's sections. |
 | UI-030 | A Home view MUST show rows of albums, as in `Mockups/p4a-apple-music-home-view.png`: recently played, recently added and favorite albums, with favorite artists before the favorite albums, and recommendations once they exist (UI-005). |
@@ -573,6 +573,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-046 | A row of albums that scrolls sideways MUST have buttons at its edges, over the album art, that move it. They appear while the pointer is over the row, and only towards albums outside the view. |
 | UI-047 | A click on a section in the sidebar MUST show the section's own page, also when the section is already chosen and an album or another page is open in it. The artist, genre or folders chosen on that page stay chosen. |
 | UI-048 | The heading of each row of albums in Home MUST open a page with all of its albums. Recently added albums have no section in the sidebar, so theirs is a page in Home, with the newest first. |
+| UI-049 | Every control that is only a symbol MUST have a tooltip that says what it does, and a name for VoiceOver. Tooltips SHOULD appear after half a second, unless the user has chosen another delay for macOS. |
 | UI-019 | Favorites apply to albums and artists, and MUST be available from the media browser. A favorite artist does not make its albums favorites. Albums can also be rated (UI-044). |
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |

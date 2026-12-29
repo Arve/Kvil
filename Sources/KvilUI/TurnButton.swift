@@ -11,7 +11,7 @@ struct TurnButton: View {
                 .foregroundStyle(.white.opacity(0.8)).frame(width: 60, height: 60).padding(8)
         }
         .buttonStyle(.glass).buttonBorderShape(.circle)
-        .accessibilityLabel("Turn the Record Over")
+        .accessibilityLabel("Turn the Record Over").help("Turn the Record Over")
     }
 }
 

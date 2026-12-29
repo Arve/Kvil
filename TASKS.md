@@ -294,6 +294,13 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
     - **Tests:** 3 new, in `AlbumArtSearchTests` and `AlbumArtFinderTests`. No existing test was changed.
   - Later, if wanted: calculate the disc ID from the track positions in logs that do not have it, and search operators for the stored tags. iTunes keeps the track positions in the tag `iTunes_CDDB_1`. The disc ID calculated from it was right for 97 of 99 albums where it was known (2026-12-29).
 
+- [ ] **Controls that wrap, and missing tooltips** (UI-027, UI-049). Reported by the user (2026-12-29). Built (2026-12-29). Waits for the user's check.
+  - In a small window the volume went below the buttons. Now it is always one row.
+  - Previous, Play, Next, the output menu, the position, the arrow of a folder, the button that turns the record and the choice between album art and list had no tooltip. The More button of a track showed the path of the file instead.
+  - The two buttons at the top right of the full window player had tooltips, but macOS shows them only after 1.5 seconds without movement. In Kvil it is now 0.5 seconds, approved by the user.
+  - **Files:** `PlaybackBar.swift`, `PositionSlider.swift`, `TurnButton.swift`, `KindResults.swift`, `AlbumView.swift`, `FolderBrowserView.swift`, `AppDelegate.swift`, and the translations.
+  - **Tests:** 3 new, in `PlayingPageTests` and `AppShellTests`. No existing test was changed.
+
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.
 - [x] **Step 1, restore the queue** (QUE-003, UI-033). Complete (2026-12-27). Checked by the user: after quitting and after a forced quit, on this Mac and on the WiiM.

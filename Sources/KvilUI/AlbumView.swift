@@ -196,27 +196,31 @@ struct TrackRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Group {
-                if isCurrent {
-                    Image(systemName: "speaker.wave.2.fill").foregroundStyle(.tint)
-                        .accessibilityLabel("Current track")
-                } else {
-                    Text(PlaybackText.number(track)).monospacedDigit().foregroundStyle(.secondary)
+            // Not on the whole row, because it would replace the tooltip of the button.
+            HStack(spacing: 14) {
+                Group {
+                    if isCurrent {
+                        Image(systemName: "speaker.wave.2.fill").foregroundStyle(.tint)
+                            .accessibilityLabel("Current track")
+                    } else {
+                        Text(PlaybackText.number(track)).monospacedDigit().foregroundStyle(.secondary)
+                    }
                 }
-            }
-            .frame(width: 34, alignment: .trailing)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(PlaybackText.title(track)).fontWeight(isCurrent ? .semibold : nil)
-                if let artist = track.artist, artist != albumArtist {
-                    Text(artist).font(.caption).foregroundStyle(.secondary)
+                .frame(width: 34, alignment: .trailing)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(PlaybackText.title(track)).fontWeight(isCurrent ? .semibold : nil)
+                    if let artist = track.artist, artist != albumArtist {
+                        Text(artist).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
+                Spacer()
+                if showsFormat {
+                    Text(track.format ?? "").font(.caption).foregroundStyle(.secondary)
+                }
+                Text(PlaybackText.duration(track.duration)).monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
-            Spacer()
-            if showsFormat {
-                Text(track.format ?? "").font(.caption).foregroundStyle(.secondary)
-            }
-            Text(PlaybackText.duration(track.duration)).monospacedDigit()
-                .foregroundStyle(.secondary)
+            .contentShape(.rect).help(track.path)
             Menu("More", systemImage: "ellipsis") {
                 TrackCommands(
                     tracks: [track], session: session, showsFolderCommand: showsFolderCommand)
@@ -227,7 +231,6 @@ struct TrackRow: View {
         .padding(.vertical, 8)
         // Below the title in every row, whatever stands in for the number.
         .alignmentGuide(.listRowSeparatorLeading) { _ in 48 }
-        .help(track.path)
     }
 }
 

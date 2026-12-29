@@ -193,6 +193,7 @@
 "Other" = "Anna";
 "Other Language…" = "Anna språk …";
 "Output" = "Lydutgang";
+"Output: %@" = "Lydutgang: %@";
 "Overview" = "Oversyn";
 "Pause" = "Pause";
 "Pause until I turn the record over" = "Vent til eg snur plata";

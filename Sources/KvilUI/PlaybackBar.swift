@@ -96,26 +96,22 @@ struct LargeControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             PositionSlider(player: player, isLarge: true)
+            // Always one row. In a small window it only gets tighter.
             ViewThatFits(in: .horizontal) {
-                // The volume ends where the position slider ends.
-                HStack(spacing: 0) {
-                    transport
-                    Spacer(minLength: 28)
-                    volume.frame(minWidth: 130, maxWidth: 200)
-                }
-                VStack(alignment: .leading, spacing: 14) {
-                    transport
-                    volume
-                }
+                row(spacing: 26, gap: 28, volume: 130)
+                row(spacing: 14, gap: 12, volume: 90)
             }
         }
     }
 
-    private var transport: some View {
-        TransportButtons(player: player, spacing: 26).font(.system(size: 30)).buttonStyle(.plain)
-    }
-    private var volume: some View {
-        VolumeSlider(player: player)
+    /// The volume ends where the position slider ends.
+    private func row(spacing: CGFloat, gap: CGFloat, volume: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            TransportButtons(player: player, spacing: spacing).font(.system(size: 30)).buttonStyle(.plain)
+                .fixedSize()
+            Spacer(minLength: gap)
+            VolumeSlider(player: player).frame(minWidth: volume, maxWidth: 200)
+        }
     }
 }
 
@@ -126,7 +122,7 @@ struct TransportButtons: View {
     var body: some View {
         HStack(spacing: spacing) {
             Button("Previous", systemImage: "backward.fill") { player.previous() }
-                .disabled(player.queue.current == nil)
+                .help("Previous Track").disabled(player.queue.current == nil)
             // Both symbols keep their place, so the buttons beside them do not move.
             Button { player.togglePlay() } label: {
                 ZStack {
@@ -136,9 +132,10 @@ struct TransportButtons: View {
                 .contentShape(.rect)
             }
             .accessibilityLabel(player.state == .playing ? "Pause" : "Play")
+            .help(player.state == .playing ? "Pause" : "Play")
             .disabled(!player.canPlay)
             Button("Next", systemImage: "forward.fill") { player.next() }
-                .disabled(player.queue.current == nil)
+                .help("Next Track").disabled(player.queue.current == nil)
         }
         .labelStyle(.iconOnly)
     }
@@ -146,6 +143,9 @@ struct TransportButtons: View {
 
 struct OutputMenu: View {
     let player: Player
+    private var name: String {
+        player.outputs.first { $0.id == player.outputID }?.name ?? String(localized: "No Output")
+    }
     var body: some View {
         Menu {
             Picker("Output", selection: Binding { player.selectedOutputID } set: { player.selectOutput($0) }) {
@@ -163,11 +163,9 @@ struct OutputMenu: View {
                 isOn: Binding { player.switchesSampleRate } set: { player.setSwitchesSampleRate($0) })
                 .disabled(player.isOnNetwork)
         } label: {
-            Label(
-                player.outputs.first { $0.id == player.outputID }?.name ?? String(localized: "No Output"),
-                systemImage: "hifispeaker")
+            Label(name, systemImage: "hifispeaker")
         }
-        .fixedSize()
+        .fixedSize().help("Output: \(name)")
     }
 }
 

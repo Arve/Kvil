@@ -5,7 +5,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     public func applicationWillFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
         // Kvil has its own full screen command, so macOS should not add a second one (KEY-006).
-        UserDefaults.standard.register(defaults: ["NSFullScreenMenuItemEverywhere": false])
+        // Tooltips come after 0.5 seconds, not 1.5 (UI-049). Only in Kvil, and a choice that the user
+        // has made for macOS counts more. Apple does not document this one.
+        UserDefaults.standard.register(defaults: [
+            "NSFullScreenMenuItemEverywhere": false, "NSInitialToolTipDelay": 500,
+        ])
     }
 
     /// Work to finish before the app quits, such as stopping a WiiM (WIIM-028).

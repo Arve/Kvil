@@ -100,6 +100,73 @@ struct PlayingPageTests {
         #expect(await soon { shop.rig.player.queue.upcoming.map(\.album.title) == ["Beta"] })
     }
 
+    /// The rows of controls on the page: the middles of Previous, Pause, Next and the volume, by height.
+    private func rows(_ screen: Screen) -> [[CGFloat]] {
+        let names = ["Previous", "Pause", "Next", "Volume"]
+        let found = screen.elements.filter { names.contains($0.label) && ["AXButton", "AXSlider"].contains($0.role) }
+            .map { screen.frame($0) }.sorted { $0.midY < $1.midY }
+        return found.reduce(into: [[NSRect]]()) { rows, frame in
+            if let last = rows.last?.last, abs(last.midY - frame.midY) < 12 { rows[rows.count - 1].append(frame) } else { rows.append([frame]) }
+        }.map { $0.map(\.midX).sorted() }
+    }
+
+    @Test("UI-027: the large controls and the volume stay on one row in the smallest window")
+    func oneRow() async throws {
+        let shop = try await playing("Alpha")
+        shop.session.browser.isNowPlaying = true
+        let full = Screen(RootView(session: shop.session), width: 760, height: 480)
+        await full.waitFor("Close Full Window Player")
+        #expect(await soon { self.rows(full).map(\.count) == [4] }, "\(rows(full))")
+        shop.session.browser.isNowPlaying = false
+        for route in [Route.album(try shop.album("Alpha").id), .playing] {
+            shop.session.browser.section = .albums
+            let screen = Screen(RootView(session: shop.session), width: 760, height: 900)
+            shop.session.browser.open(route)
+            // In the bar and on the page.
+            #expect(await soon { self.rows(screen).map(\.count) == [4, 4] }, "\(rows(screen))")
+            let split = try #require(screen.views(NSSplitView.self).first)
+            for width in [160.0, 280] {
+                split.setPosition(width, ofDividerAt: 0)
+                #expect(await soon {
+                    let sliders = screen.elements.filter { $0.label == "Volume" && $0.role == "AXSlider" }.map { screen.frame($0) }
+                    return self.rows(screen).map(\.count) == [4, 4] && sliders.allSatisfy { $0.width > 40 && $0.maxX < 760 }
+                }, "\(width): \(rows(screen))")
+            }
+        }
+    }
+
+    @Test("UI-049: every control with only a symbol has a tooltip, and the path of a row does not replace it")
+    func tooltips() async throws {
+        let shop = try await playing("Alpha", "Beta")
+        func check(_ screen: Screen, _ expected: [String], sourceLocation: SourceLocation = #_sourceLocation) async {
+            var found: Set<String> = []
+            #expect(await soon {
+                found = Set(screen.elements.compactMap { screen.tooltip($0) })
+                return found.isSuperset(of: expected)
+            }, "\(Set(expected).subtracting(found)) not in \(found)", sourceLocation: sourceLocation)
+        }
+        let output = "Output: " + (shop.rig.player.outputs.first { $0.id == shop.rig.player.outputID }?.name ?? "No Output")
+        let controls = ["Previous Track", "Pause", "Next Track", "Position", output]
+        await check(Screen(PlaybackBar(session: shop.session), height: 200),
+            controls + ["Show Now Playing", "Albums waiting: 1", "Show the full window player"])
+        await check(Screen(NowPlayingView(session: shop.session)),
+            controls + ["Back to browsing", shop.session.showsRecord ? "Show the album art" : "Show the vinyl record"])
+        await check(Screen(TurnButton {}, width: 200, height: 200), ["Turn the Record Over"])
+        shop.rig.player.togglePlay()
+        await check(Screen(TransportButtons(player: shop.rig.player), width: 300, height: 100), ["Play"])
+
+        let page = shop.open(.albums)
+        shop.session.browser.open(.album(try shop.album("Alpha").id))
+        await page.waitFor("One 3")
+        let track = shop.rig.folder.appending(path: "music/Alpha/3.aiff").path
+        await check(page, ["Add to Queue", "Add to Favorites", "Album Art", "More", "1 star"])
+        let rows = page.elements.filter { $0.role == "AXMenuButton" && $0.help != "Album Art" }.map { page.tooltip($0) }
+        #expect(rows.filter { $0 == "More" }.count == 4 && !rows.contains(track), "\(rows)")
+        let title = try #require(page.elements.first { ($0.value == "One 3" || $0.label == "One 3") && page.frame($0).width > 0 })
+        #expect(page.tooltip(title) == track)
+        await check(shop.open(.folders), ["Show subfolders"])
+    }
+
     @Test("VIN-013: the record is drawn for the playing side")
     func record() async throws {
         let shop = try await playing("Alpha")
