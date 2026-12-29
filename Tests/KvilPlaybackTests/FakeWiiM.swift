@@ -36,6 +36,7 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         var unplayable: Set<String> = []
         var skipsUnplayable = false
         var refusesMore = false
+        var refusesLists = false
         var repeats = false
         /// The track ends right after the next answer about the status.
         var endsAfterStatus = false
@@ -233,6 +234,7 @@ final class FakeWiiM: WiiMDirectory, Sendable {
         }
         switch action {
         case "CreateQueue", "AppendTracksInQueue":
+            if action == "CreateQueue", state.withLock({ $0.refusesLists }) { return nil }
             guard let xml = try? XMLDocument(xmlString: value("QueueContext")),
                 let nodes = try? xml.nodes(forXPath: "/PlayList/Tracks/*"),
                 let name = try? xml.nodes(forXPath: "/PlayList/ListName").first?.stringValue

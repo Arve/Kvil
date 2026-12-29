@@ -1,0 +1,230 @@
+import AppKit
+import KvilLibrary
+import KvilNetwork
+import SwiftUI
+import Testing
+
+@testable import KvilPlayback
+@testable import KvilUI
+
+@MainActor
+@Suite("Settings and outputs", .onePageAtATime)
+struct SettingsPageTests {
+    nonisolated private static let wiim = AudioOutput(id: WiiMFinder.prefix + "1", name: "Kitchen")
+
+    private func player(_ rig: Rig, _ network: PretendNetwork) -> Player {
+        Player(
+            sink: rig.output.sink(), devices: rig.devices,
+            defaults: UserDefaults(suiteName: "kvil-test-\(rig.folder.lastPathComponent)")!, network: network)
+    }
+    private func forget(_ rig: Rig) {
+        UserDefaults.standard.removePersistentDomain(forName: "kvil-test-\(rig.folder.lastPathComponent)")
+    }
+    private func session(_ rig: Rig, _ player: Player, _ sharing: PretendSharing? = nil) -> AppSession {
+        AppSession(
+            model: rig.model, player: player, media: SilentMedia(), sleep: SleepGuard(),
+            sharing: sharing.map { SharingModel(server: $0) })
+    }
+    private func settings(_ session: AppSession) -> Screen {
+        Screen(SettingsView(session: session), width: 460, height: 2_400)
+    }
+
+    /// The switch on the line of a text.
+    private func flip(_ text: String, on screen: Screen) async throws {
+        await screen.waitFor(text)
+        let elements = screen.elements
+        let start = try #require(elements.firstIndex { $0.value == text || $0.label == text })
+        let toggle = try #require(elements[start...].first { $0.role == "AXCheckBox" })
+        _ = toggle.object.accessibilityPerformPress?()
+    }
+
+    @Test("PLAY-007, VIN-010, AUD-012, VIN-013, LIB-010, LIB-011, SEC-003: every switch changes its own setting")
+    func switches() async throws {
+        let rig = try Rig()
+        let session = session(rig, rig.player)
+        let screen = settings(session)
+        let settings: [(String, @MainActor () -> Bool)] = [
+            ("Allow seeking within tracks", { rig.player.allowsSeeking }),
+            ("Pause until I turn the record over", { rig.player.pausesBetweenSides }),
+            ("Keep the display on while Now Playing is in full screen", { session.keepsDisplayAwake }),
+            ("Show a vinyl record in the Full Window Player", { session.showsRecord }),
+            ("Allow searching online for missing album art", { session.artFinder.isAllowed }),
+            ("Hide lossy music", { rig.model.filter.hidesLossy }),
+            ("Hide singles", { rig.model.filter.hidesSingles }),
+        ]
+        for (index, setting) in settings.enumerated() {
+            let before = settings.map { $0.1() }
+            try await flip(setting.0, on: screen)
+            #expect(await soon { setting.1() != before[index] }, "\(setting.0)")
+            for (other, value) in before.enumerated() where other != index {
+                #expect(settings[other].1() == value, "\(settings[other].0) changed with \(setting.0)")
+            }
+        }
+    }
+
+    @Test("Section 8: each way to normalize is explained, and other targets can be stepped to")
+    func normalization() async throws {
+        let rig = try Rig()
+        let screen = settings(session(rig, rig.player))
+        await screen.waitFor("Music plays at its own level.")
+        rig.player.setNormalization(Normalization(mode: .preventClipping, protection: 0))
+        await screen.waitFor("Turns an album down only if its peaks could overload the converter in your DAC.")
+        #expect(!screen.shows("Target"))
+        rig.player.setNormalization(Normalization(mode: .integratedLoudness, target: -16))
+        await screen.waitFor("Turns louder albums down to the target. Quieter albums are never turned up.")
+        await screen.waitFor("−16 LUFS (similar to Apple Music)")
+        rig.player.setNormalization(Normalization(mode: .integratedLoudness, target: -14))
+        await screen.waitFor("−14 LUFS (Spotify and YouTube)")
+        rig.player.setNormalization(Normalization(mode: .integratedLoudness, target: -20))
+        await screen.waitFor("Other")
+        await screen.waitFor("-20 LUFS")
+    }
+
+    @Test("UI-031: the appearance is chosen, and has a macOS counterpart")
+    func appearance() async throws {
+        let rig = try Rig()
+        let session = session(rig, rig.player)
+        let screen = settings(session)
+        await screen.waitFor("Appearance")
+        #expect(Appearance.system.native == nil)
+        #expect(Appearance.light.native?.name == .aqua)
+        #expect(Appearance.dark.native?.name == .darkAqua)
+        #expect(Appearance.allCases.allSatisfy { screen.shows($0.title) })
+    }
+
+    @Test("WIIM-013, WIIM-030: what Kvil says about WiiM on known, unknown and blocked networks")
+    func network() async throws {
+        let rig = try Rig()
+        defer { forget(rig) }
+        let network = PretendNetwork()
+        let player = player(rig, network)
+        let screen = settings(session(rig, player, PretendSharing(SharingState())))
+        await screen.waitFor("Playback")
+        #expect(!screen.shows("WiiM"))
+        network.set { $0.search = .waiting }
+        await screen.waitFor("Kvil does not know this network, so it is not looking for devices.")
+        try await screen.press("Look for Devices")
+        #expect(network.state.withLock { $0.scans } == 1)
+        await screen.waitFor("No WiiM has been found on this network yet.")
+        await screen.waitFor("Once you choose a WiiM here, Kvil remembers this network.")
+        network.set { $0.outputs = [Self.wiim] }
+        await screen.waitFor("Maximum volume of Kitchen")
+        await screen.waitFor("Kvil never turns the device up beyond this.")
+        player.setMaximumVolume(0.4, of: Self.wiim.id)
+        await settings(session(rig, player)).waitFor("40 %")
+        network.set { $0.isBlocked = true }
+        await screen.waitFor("macOS does not let Kvil look for devices on your network.")
+        #expect(screen.buttons("Open Privacy Settings…").count == 1)
+    }
+
+    @Test("SRV-002, SRV-003: sharing is turned on here, and answers can be asked for again")
+    func sharing() async throws {
+        let rig = try Rig()
+        defer { forget(rig) }
+        var state = SharingState()
+        (state.isPossible, state.answered) = (true, 2)
+        let server = PretendSharing(state)
+        let player = player(rig, PretendNetwork { $0.outputs = [Self.wiim] })
+        let session = session(rig, player, server)
+        let screen = settings(session)
+        await screen.waitFor("Kvil remembers your answer for 2 devices")
+        try await flip("Let WiiM browse the library on this network", on: screen)
+        #expect(await soon { server.state.isOn && session.sharing?.state.isOn == true })
+        try await screen.press("Ask Again")
+        #expect(server.state.answered == 0)
+        await screen.waitUntilGone("Kvil remembers your answer")
+        server.set { $0.hasFailed = true }
+        await screen.waitFor("Sharing could not be started. Turn it off and on to try again.")
+        // Without a window, a question waits, and nothing is answered for the user.
+        server.set { $0.question = DeviceQuestion(id: "x", name: "phone") }
+        #expect(await soon { session.sharing?.state.question != nil })
+        #expect(server.state.answered == 0)
+        server.set { $0.question = nil }
+        #expect(await soon { session.sharing?.state.question == nil })
+    }
+
+    @Test("AUD-006, AUD-009, WIIM-030: the output menu chooses outputs, and offers what each network allows")
+    func outputs() async throws {
+        let rig = try Rig()
+        defer { forget(rig) }
+        let network = PretendNetwork { $0.outputs = [Self.wiim]; $0.search = .waiting }
+        let player = player(rig, network)
+        func menu() -> MenuReader { MenuReader { OutputMenu(player: player) } }
+        let title = try #require(menu().titles().first)
+        #expect(await soon { menu().titles(menu().titles()[0]).contains("Kitchen") })
+        for name in ["System Default", "Speakers", "Headphones", "Look for WiiM Devices on This Network"] {
+            #expect(menu().titles(title).contains(name))
+        }
+        try menu().choose(title, "Match Sample Rate to Music")
+        #expect(await soon { player.switchesSampleRate })
+        try menu().choose(title, "Look for WiiM Devices on This Network")
+        #expect(await soon { network.state.withLock { $0.scans } == 1 })
+        network.set { $0.isBlocked = true }
+        #expect(await soon { menu().titles(menu().titles()[0]).contains("Allow Kvil to Find WiiM Devices…") })
+        player.selectOutput("headphones")
+        #expect(menu().titles().first == "Headphones")
+        player.selectOutput(Self.wiim.id)
+        #expect(menu().titles().first == "Kitchen")
+        #expect(!menu().isEnabled("Kitchen", "Match Sample Rate to Music"))
+    }
+
+    @Test("WIIM-015, WIIM-016, AUD-008: the bar tells whose volume it is, and what plays that is not Kvil's")
+    func bar() async throws {
+        let rig = try Rig()
+        defer { forget(rig) }
+        let network = PretendNetwork { $0.outputs = [Self.wiim] }
+        let player = player(rig, network)
+        let session = session(rig, player)
+        let screen = Screen(PlaybackBar(session: session), height: 200)
+        await screen.waitFor("Not playing")
+        func volume() -> String { screen.elements.first { $0.role == "AXSlider" }?.value ?? "" }
+        #expect(await soon { volume() == "1" })
+        #expect(await soon { player.networkOutputs.count == 1 })
+        player.selectOutput(Self.wiim.id)
+        #expect(!player.isVolumeKnown)
+        #expect(await soon { volume() == "0" })
+        network.tell(.init(outputID: Self.wiim.id, volume: 0.3, other: .init(title: "Radio", artist: "Host")))
+        #expect(await soon { volume().hasPrefix("0.3") })
+        await screen.waitFor("Radio — Host")
+        await screen.waitFor("Playing on Kitchen, not from Kvil")
+        network.tell(.init(outputID: Self.wiim.id, volume: 0.3, other: .init(title: nil, artist: nil)))
+        await screen.waitFor("Another source")
+    }
+
+    @Test("AUD-014, AUD-015: a notice is shown in the bar until it is dismissed")
+    func notice() async throws {
+        let shop = try await Shop()
+        shop.rig.output.hold(at: 4_000)
+        let screen = Screen(PlaybackBar(session: shop.session), height: 200)
+        shop.rig.player.setNormalization(Normalization(mode: .preventClipping))
+        await shop.session.play(try shop.album("Alpha"))
+        await screen.waitFor("is not known yet")
+        try await screen.press("Dismiss")
+        #expect(shop.rig.player.notice == nil)
+        await screen.waitUntilGone("is not known yet")
+    }
+
+    @Test("KEY-001, KEY-002: Space plays and pauses, letters choose in lists, and other keys are left alone")
+    func keys() async throws {
+        let shop = try await Shop()
+        shop.rig.output.hold(at: 4_000)
+        await shop.session.play(try shop.album("Alpha"), opensAlbum: false)
+        #expect(await soon { shop.rig.player.state == .playing })
+        let screen = shop.open(.artists)
+        await screen.waitFor("Gamma")
+        func press(_ key: String, _ flags: NSEvent.ModifierFlags = []) throws {
+            NSApp.sendEvent(try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: flags,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: screen.window.windowNumber,
+                    context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: 0)))
+        }
+        try press(" ")
+        #expect(await soon { shop.rig.player.state == .paused })
+        try press(" ", .command)
+        #expect(shop.rig.player.state == .paused)
+        try press("j")
+        #expect(shop.session.browser.selectedGroup[.artists] == "Jan")
+        #expect(await soon { !screen.buttons("Alpha, Jan").isEmpty })
+    }
+}
