@@ -87,15 +87,22 @@ public actor Library {
         updateSidecars()
     }
 
-    public func addRoot(_ url: URL) async {
-        await attempt {
-            guard let path = Volume.canonicalPath(url.path) else {
-                throw DatabaseError(description: "The folder \(url.lastPathComponent) cannot be opened.")
-            }
-            let volume = Volume.describe(path)
-            try await store.addRoot(path: path, volumeID: volume.id, isLocal: volume.isLocal)
-            enqueue(path)
+    public func addRoot(_ url: URL) async { await addRoots([url]) }
+
+    public func addRoots(_ urls: [URL]) async {
+        var problems: [any Error] = []
+        for url in urls {
+            do {
+                guard let path = Volume.canonicalPath(url.path) else {
+                    throw DatabaseError(description: "The folder \(url.lastPathComponent) cannot be opened.")
+                }
+                let volume = Volume.describe(path)
+                try await store.addRoot(path: path, volumeID: volume.id, isLocal: volume.isLocal)
+                enqueue(path)
+            } catch { problems.append(error) }
         }
+        // Last, because `enqueue` clears what was reported before.
+        for problem in problems { report(problem) }
         await restartMonitor()
         await publish()
     }
@@ -347,12 +354,13 @@ public actor Library {
         if recursive { queue.removeAll { isInside($0.folder, folder) } }
         queue.append(request)
         if worker == nil {
+            // Here and not in the task, which may start after something new is reported.
+            failure = nil
             worker = Task(priority: .utility) { await self.runQueue() }
         }
     }
 
     private func runQueue() async {
-        failure = nil
         while !queue.isEmpty, !Task.isCancelled {
             let request = queue.removeFirst()
             await attempt { try await scan(request) }

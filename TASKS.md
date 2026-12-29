@@ -242,16 +242,17 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - **Repeated:** `Scripts/test.sh` passed 3 times in a row, 587 tests. Every test was also run in a program of its own, so none depends on another.
 - **To decide with the user:** the exceptions in `Tests/README.md`, under "What the tests do not cover".
 - **Left:** some rare branches in `WiiMSink`, `Loudness`, `SearchRun` and the pages could still be tested.
-- **Found:** a fault in Kvil, under "Bugs to fix later": the message about a folder that cannot be opened disappears.
+- **Found:** a fault in Kvil, under "Bugs to fix later": the message about a folder that cannot be opened disappears. It is fixed.
 - **Cost:** the page tests make `Scripts/test.sh` about 30 seconds longer.
 - **Known:** test files are made in the temporary folder of macOS and not in the project, and one older integration test mounts a small disk image.
 - **Files:** `Package.swift` (the target `KvilPageTests`), `Tests/KvilPageTests/`, `OddFilesTests.swift`, `SurroundAndSoundTests.swift`, `OddAnswersTests.swift`, `WordingTests.swift`, `VinylDisplayTests.swift`, and additions to `DecodePipelineTests.swift`, `WiiMTests.swift`, `FakeWiiM.swift` and `PositionSliderTests.swift`.
 
 ## Bugs to fix later
-- [ ] **The message about a folder that cannot be opened disappears.** Found by a test (2026-12-29). Not fixed, waits for the user's approval.
-  - **Seen:** when a folder that can be read and one that cannot are added together, the message "The folder … cannot be opened." was still there after the scan in 1 of 40 tries.
-  - **Cause:** `Library.runQueue()` clears the last message when a scan starts, and the scan of the first folder often starts after the message was set.
-  - **Effect:** the folder is not added, and the user may not be told. Nothing is lost.
+- [x] **The message about a folder that cannot be opened disappears.** Found by a test (2026-12-29). Fixed (2026-12-29), approved by the user. Waits for the user's check.
+  - **Seen:** when a folder that can be read and one that cannot were added together, the message "The folder … cannot be opened." was still there after the scan in 1 of 40 tries.
+  - **Cause:** the scan cleared the last message when it got going, often after the new message was set.
+  - **Now:** the last message is cleared when a scan is asked for, and folders that cannot be opened are told after all the chosen ones are handled.
+  - **Files:** `Library.swift`, `LibraryModel.swift`. **Tests:** `Scripts/test.sh`, 588 pass (1 new, which failed 20 of 20 times without the fix).
 - [x] **Back forgets the chosen artist or genre.** Reported by the user (2026-12-27). Fixed (2026-12-27).
   - **Cause:** a click on the back button makes macOS report that nothing is chosen in the list, and Kvil stored that. It then showed the first artist. The choice now stays until another is made.
   - **Files:** `Browser.swift`, `AlbumGrid.swift`. **Tests:** `Scripts/test.sh`, 370 pass (1 new). No existing test was changed.

@@ -142,4 +142,28 @@ struct SurroundAndSoundTests {
         await library.waitUntilIdle()
         #expect(try await library.search("Track kind:track").tracks.count == 24)
     }
+
+    @Test("LIB-001: a folder that cannot be opened is told, also when others are added with it", arguments: [true, false])
+    func missingAmongOthers(isLast: Bool) async throws {
+        // Several times, because the scan of the other folder runs at the same time.
+        for _ in 0..<10 {
+            let folder = try TestFolder()
+            try folder.album("music/A", seed: 1)
+            let library = try folder.library()
+            let names = isLast ? ["music", "missing"] : ["missing", "music"]
+            await library.addRoots(names.map(folder.file))
+            await library.waitUntilIdle()
+            for await snapshot in await library.snapshots() {
+                #expect(snapshot.failure == "The folder missing cannot be opened." && snapshot.roots.count == 1)
+                break
+            }
+            // The next scan starts afresh.
+            await library.rescan()
+            await library.waitUntilIdle()
+            for await snapshot in await library.snapshots() {
+                #expect(snapshot.failure == nil)
+                break
+            }
+        }
+    }
 }
