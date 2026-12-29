@@ -38,6 +38,8 @@ public final class AppSession {
     let artFinder: AlbumArtFinder
     let queueNotice = QueueNotice()
     let searchHistory: SearchHistory
+    /// The row of suggestions in Home (REC-006).
+    let suggestions: HomeSuggestions
 
     @ObservationIgnored private let media: any MediaCenter
     @ObservationIgnored private let sleep: SleepGuard
@@ -46,6 +48,12 @@ public final class AppSession {
     @ObservationIgnored private weak var window: NSWindow?
     @ObservationIgnored private var keyMonitor: Any?
     @ObservationIgnored private var chosenSuggestion: ContinuousClock.Instant?
+    /// Tracks of albums started or queued from the suggestions in Home, until they play.
+    @ObservationIgnored private var suggestedTracks: Set<Int64> = []
+    /// The listen going on, and whether it came from there.
+    @ObservationIgnored private var listen: (id: UUID, isSuggested: Bool)?
+    /// False while the window is closed or covered, or the display sleeps.
+    private(set) var isWindowVisible = true
     private(set) var isFullScreen = false
     /// The open Edit Info sheet.
     var editor: InfoEditor?
@@ -112,6 +120,7 @@ public final class AppSession {
     ) {
         artFinder = AlbumArtFinder(model: model, search: findArt, defaults: defaults)
         searchHistory = SearchHistory(defaults: defaults)
+        suggestions = HomeSuggestions(model: model)
         self.defaults = defaults
         self.sharing = sharing
         keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
@@ -128,7 +137,7 @@ public final class AppSession {
         self.sleep = sleep
         model.loudnessTarget = { [weak player] in (player?.normalization ?? Normalization()).target }
         player.onTrackPlayed = { [weak model] track in model?.recordPlay(track.id) }
-        player.onListen = { [weak model] in model?.saveListen(AlbumListen($0)) }
+        player.onListen = { [weak self] in self?.save($0) }
         media.connect { [weak player] in player?.perform($0) }
         media.connectSeeking { [weak player] in player?.seek(to: $0) }
         player.sideEnds = RecordView.sideEnds
@@ -136,6 +145,7 @@ public final class AppSession {
         followPlayer()
         followFullScreen()
         followNetworkPlayback()
+        followHome()
         let playing = Observations { [player] in player.state == .playing }
         Task { [weak model] in for await value in playing { model?.setPlaying(value) } }
         restorePlace()
@@ -263,8 +273,13 @@ public final class AppSession {
 
     // MARK: - Playing
 
-    /// PLAY-003: playing from anywhere switches to the album.
-    func play(_ album: LibraryAlbum, from track: Int64? = nil, opensAlbum: Bool = true) async {
+    /// PLAY-003: playing from anywhere switches to the album. `isSuggested` is for the row in Home.
+    func play(
+        _ album: LibraryAlbum, from track: Int64? = nil, opensAlbum: Bool = true, isSuggested: Bool = false
+    ) async {
+        if isSuggested { suggestions.open(album) }
+        // Also from the page that was opened from the row.
+        let isSuggested = isSuggested || (browser.section == .home && suggestions.opened == album.id)
         var tracks = await model.tracks(album)
         // The file browser also shows tracks that the filters hide.
         if let track, !tracks.contains(where: { $0.id == track }) {
@@ -273,15 +288,31 @@ public final class AppSession {
         let playable = PlaybackText.playable(
             album, tracks, picked: track, loudness: await model.loudness(album.id, isWanted: true))
         guard !playable.tracks.isEmpty else { return }
+        note(playable, isSuggested)
         player.play(playable, at: playable.tracks.firstIndex { $0.id == track } ?? 0)
         if opensAlbum { browser.showAlbum(album.id) }
     }
 
-    func addToQueue(_ album: LibraryAlbum) async {
-        player.addToQueue(
-            PlaybackText.playable(
-                album, await model.tracks(album),
-                loudness: await model.loudness(album.id, isWanted: true)))
+    func addToQueue(_ album: LibraryAlbum, isSuggested: Bool = false) async {
+        let playable = PlaybackText.playable(
+            album, await model.tracks(album), loudness: await model.loudness(album.id, isWanted: true))
+        note(playable, isSuggested)
+        player.addToQueue(playable)
+    }
+
+    /// What Home suggested says less about the user than what was found without it. Otherwise Home would
+    /// learn from itself (`Specs/RECOMMENDATIONS.md`).
+    private func note(_ album: PlayableAlbum, _ isSuggested: Bool) {
+        let tracks = album.tracks.map(\.id)
+        if isSuggested { suggestedTracks.formUnion(tracks) } else { suggestedTracks.subtract(tracks) }
+    }
+
+    private func save(_ new: Listen) {
+        if listen?.id != new.id {
+            listen = (new.id, new.start != .continued && suggestedTracks.contains(new.track))
+            suggestedTracks.subtract(player.queue.current?.album.tracks.map(\.id) ?? [])
+        }
+        model.saveListen(AlbumListen(new, isSuggested: listen?.isSuggested == true))
     }
 
     // MARK: - Organising
@@ -499,6 +530,13 @@ public final class AppSession {
                 [weak self] _ in MainActor.assumeIsolated { self?.setFullScreen(value) }
             }
         }
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+        ) { [weak self, weak window] _ in
+            MainActor.assumeIsolated {
+                self?.isWindowVisible = window?.occlusionState.contains(.visible) == true
+            }
+        }
         if keyMonitor == nil {
             keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 MainActor.assumeIsolated { self?.handle(event) == true } ? nil : event
@@ -525,6 +563,27 @@ public final class AppSession {
             return keepsDisplayAwake && isFullScreen && browser.isNowPlaying
         }
         Task { [weak sleep] in for await value in active { sleep?.set(value) } }
+    }
+
+    private struct HomeState: Equatable, Sendable {
+        var isOpen: Bool
+        var library: HomeSuggestions.Library
+    }
+
+    private func followHome() {
+        let states = Observations { [weak self] in
+            guard let self else { return nil as HomeState? }
+            return HomeState(
+                isOpen: model.isLoaded && isWindowVisible && browser.section == .home && browser.path.isEmpty
+                    && !browser.isNowPlaying,
+                library: .init(count: model.albums.count, filter: model.filter))
+        }
+        Task { [weak suggestions] in
+            for await state in states {
+                guard let state else { return }
+                await suggestions?.follow(isOpen: state.isOpen, state.library)
+            }
+        }
     }
 
     /// WIIM-028. For outputs of this Mac, macOS sees to it.
@@ -595,9 +654,10 @@ final class SleepGuard {
 }
 
 extension AlbumListen {
-    init(_ listen: Listen) {
+    init(_ listen: Listen, isSuggested: Bool = false) {
         self.init(
-            id: listen.id, track: listen.track, startedAt: listen.startedAt, start: listen.start.rawValue,
+            id: listen.id, track: listen.track, startedAt: listen.startedAt,
+            start: isSuggested ? "home" : listen.start.rawValue,
             firstIndex: listen.firstIndex, trackCount: listen.trackCount, lastIndex: listen.lastIndex,
             finishedTracks: listen.finishedTracks, ending: listen.end?.rawValue)
     }

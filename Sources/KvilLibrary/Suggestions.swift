@@ -20,6 +20,9 @@ struct Suggestions: Sendable {
     static let forgotten = 4
     static let unheard = 4
     static let size = 20
+    /// An album seen on so many days without being played rests for this many (REC-012).
+    static let patience = 5
+    static let rest = 21.0
     /// Listens around an hour before habit counts as much as knowing nothing.
     static let doubt = 20.0
     private static let day = 86_400.0
@@ -117,6 +120,21 @@ struct Suggestions: Sendable {
             }
         }
         return result + kept[next...]
+    }
+
+    /// Albums that have been suggested long enough for now. Playing one, from anywhere, starts the count
+    /// anew, and so does a rest. `seen` has at most one time for each day, the oldest first.
+    static func resting(_ seen: [Int64: [Date]], _ history: [Heard], now: Date) -> Set<Int64> {
+        var last: [Int64: Date] = [:]
+        for heard in history { last[heard.album] = max(last[heard.album] ?? .distantPast, heard.date) }
+        return Set(seen.compactMap { album, dates in
+            let dates = dates.filter { $0 > last[album] ?? .distantPast }
+            // Nothing is shown during a rest, so every fifth time begins one.
+            guard dates.count >= patience, dates.count.isMultiple(of: patience), let date = dates.last,
+                now.timeIntervalSince(date) < rest * day
+            else { return nil }
+            return album
+        })
     }
 
     // MARK: - Scores
@@ -258,11 +276,25 @@ extension Library {
             var method = Suggestions(now: now)
             method.seed = seed
             method.history = try await store.history()
+            method.lessOften = try await store.suggestedLess()
+            method.resting = Suggestions.resting(try await store.suggestionsSeen(), method.history, now: now)
             method.unwantedArtists = Set(try await store.artists().filter(\.isNeverRecommended).map(\.id))
             let albums = try await store.albums(filter)
             row = await Self.row(method, albums, try await similarityIndex())
         }
         return row
+    }
+
+    /// Albums that the user wants suggested less often (REC-011).
+    public func suggestedLess() async throws -> Set<Int64> { try await store.suggestedLess() }
+
+    public func setSuggestedLess(_ album: Int64, _ isLess: Bool) async {
+        await attempt { try await store.setSuggestedLess(album, isLess) }
+    }
+
+    /// The user has seen these among the suggestions in Home (REC-012). Stays on this Mac.
+    public func suggestionsSeen(_ albums: Set<Int64>, at date: Date = .now) async {
+        await attempt { try await store.addSuggestionsSeen(albums, at: date) }
     }
 
     @concurrent
@@ -274,6 +306,41 @@ extension Library {
 }
 
 extension LibraryStore {
+    func suggestedLess() throws -> Set<Int64> {
+        Set(try db.query("SELECT album_id FROM suggested_less") { $0.int64(0) })
+    }
+
+    func setSuggestedLess(_ album: Int64, _ isLess: Bool) throws {
+        if isLess {
+            try db.run("INSERT OR IGNORE INTO suggested_less SELECT id FROM albums WHERE id = ?", album)
+        } else {
+            try db.run("DELETE FROM suggested_less WHERE album_id = ?", album)
+        }
+    }
+
+    /// The oldest first.
+    func suggestionsSeen() throws -> [Int64: [Date]] {
+        var result: [Int64: [Date]] = [:]
+        for (album, time) in try db.query(
+            "SELECT album_id, seen_at FROM suggestions_seen ORDER BY seen_at", row: { ($0.int64(0), $0.double(1)) })
+        { result[album, default: []].append(Date(timeIntervalSince1970: time)) }
+        return result
+    }
+
+    /// Only the first time each day is kept.
+    func addSuggestionsSeen(_ albums: Set<Int64>, at date: Date, calendar: Calendar = .current) throws {
+        let day = calendar.startOfDay(for: date).timeIntervalSince1970
+        try db.transaction {
+            for album in albums.sorted() {
+                try db.run(
+                    """
+                    INSERT INTO suggestions_seen SELECT id, ?2 FROM albums WHERE id = ?1
+                        AND NOT EXISTS (SELECT 1 FROM suggestions_seen WHERE album_id = ?1 AND seen_at >= ?3)
+                    """, album, date.timeIntervalSince1970, day)
+            }
+        }
+    }
+
     /// Everything heard, the oldest first. From before listens were kept, songs of the same album within
     /// an hour of each other are one.
     func history() throws -> [Heard] {

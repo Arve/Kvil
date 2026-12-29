@@ -249,6 +249,17 @@ actor LibraryStore {
         ) WITHOUT ROWID;
         CREATE INDEX listens_track ON listens(track_id, started_at);
         """,
+        // Albums to suggest less often (REC-011), and when the user has seen albums among the suggestions
+        // in Home, at most once a day (REC-012).
+        """
+        CREATE TABLE suggested_less (
+            album_id INTEGER PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE
+        );
+        CREATE TABLE suggestions_seen (
+            album_id INTEGER NOT NULL REFERENCES albums(id) ON DELETE CASCADE,
+            seen_at REAL NOT NULL, PRIMARY KEY (album_id, seen_at)
+        ) WITHOUT ROWID;
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {
@@ -597,7 +608,10 @@ actor LibraryStore {
             for id in Set(albums.keys).union(claimed).subtracting(used) {
                 // A merged album keeps what the user has set for its parts.
                 if let new = successor[id], new != id {
-                    for table in ["favorites", "ratings", "album_languages", "chosen_covers", "found_art"] {
+                    for table in [
+                        "favorites", "ratings", "album_languages", "chosen_covers", "found_art", "suggested_less",
+                        "suggestions_seen",
+                    ] {
                         try db.run("UPDATE OR IGNORE \(table) SET album_id = ? WHERE album_id = ?", new, id)
                     }
                     try mergeNotSimilar(id, into: new)

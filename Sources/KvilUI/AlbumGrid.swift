@@ -32,6 +32,8 @@ struct AlbumTile: View {
     let session: AppSession
     /// Set where the album is shown because it is similar to another (REC-005). That is in a list.
     var markNotSimilar: (() -> Void)?
+    /// Set in the row of suggestions in Home (REC-011).
+    var suggestLessOften: (() -> Void)?
     /// Runs before the album opens.
     var willOpen: () -> Void = {}
     @ViewState private var isHovered = false
@@ -44,7 +46,13 @@ struct AlbumTile: View {
                 AlbumCommands(album: album, session: session)
             }
         } else {
-            tile.contextMenu { AlbumCommands(album: album, session: session) }
+            tile.contextMenu {
+                if let suggestLessOften {
+                    Button("Suggest Less Often", action: suggestLessOften)
+                    Divider()
+                }
+                AlbumCommands(album: album, session: session, isSuggested: suggestLessOften != nil)
+            }
         }
     }
 
@@ -61,7 +69,7 @@ struct AlbumTile: View {
             .overlay(alignment: .bottomTrailing) {
                 if isHovered {
                     Button("Play", systemImage: "play.circle.fill") {
-                        Task { await session.play(album) }
+                        Task { await session.play(album, isSuggested: suggestLessOften != nil) }
                     }
                     .labelStyle(.iconOnly).font(.largeTitle).buttonStyle(.plain)
                     .symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.6))
@@ -85,11 +93,12 @@ struct AlbumTile: View {
 struct AlbumCommands: View {
     let album: LibraryAlbum
     let session: AppSession
+    var isSuggested = false
 
     var body: some View {
-        Button("Play") { Task { await session.play(album) } }
+        Button("Play") { Task { await session.play(album, isSuggested: isSuggested) } }
         if !album.isSingle {
-            Button("Add to Queue") { Task { await session.addToQueue(album) } }
+            Button("Add to Queue") { Task { await session.addToQueue(album, isSuggested: isSuggested) } }
         }
         Divider()
         Button(album.isFavorite ? "Remove from Favorites" : "Add to Favorites") {
