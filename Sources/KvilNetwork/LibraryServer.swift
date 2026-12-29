@@ -27,11 +27,9 @@ public protocol LibrarySharing: Sendable {
 }
 
 /// The UPnP Media Server (WIIM-001). Runs only on networks where the user turned it on (SRV-002).
-/// Every device there can see that Kvil exists. Only the WiiM devices that Kvil itself has found,
-/// and devices that the user has allowed, can see the library (SRV-003).
+/// Every device there can see that Kvil exists. Only devices that the user has allowed can see the
+/// library, and that goes for a WiiM too, because any device can call itself one (SRV-003).
 public final class LibraryServer: LibrarySharing {
-    /// The network addresses of the WiiM devices that Kvil can play to.
-    public typealias Players = @Sendable () async -> Set<String>
     private struct State {
         var policy: SharingPolicy
         /// Where the running server can be reached.
@@ -39,8 +37,6 @@ public final class LibraryServer: LibrarySharing {
         /// The network that the running server was started on.
         var startedAt: NetworkPlace?
         var hasFailed = false
-        var players: Set<String> = []
-        var askedAt: ContinuousClock.Instant?
     }
     private enum Key {
         static let networks = "sharingNetworks"
@@ -52,31 +48,26 @@ public final class LibraryServer: LibrarySharing {
     private let defaults: OSAllocatedUnfairLock<UserDefaults>
     private let networks: any NetworkSource
     private let searches: any SearchListener
-    private let players: Players
     private let isNear: @Sendable (_ host: String) -> Bool
-    /// The shortest time between two rounds of asking for the players' addresses.
-    private let patience: Duration
     /// Stays the same, so that players recognise the server.
     let id: String
     private let http: HTTPServer
     private let access: DeviceAccess
     private let stream = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
     private let work = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
-    private let questions = AsyncStream.makeStream(
-        of: Void.self, bufferingPolicy: .bufferingNewest(1))
 
-    public convenience init(defaults: UserDefaults = .standard, players: @escaping Players) {
+    public convenience init(defaults: UserDefaults = .standard) {
         self.init(
             defaults: defaults, networks: SystemNetwork(), searches: SearchSocket(),
             identify: { await Neighbours.id(of: $0) }, name: { await Neighbours.name(of: $0) },
-            isNear: { LocalNetwork.isNear($0) }, players: players)
+            isNear: { LocalNetwork.isNear($0) })
     }
 
     init(
         defaults: UserDefaults, networks: any NetworkSource, searches: any SearchListener,
-        patience: Duration = .seconds(5), holding: Duration = .seconds(30),
+        holding: Duration = .seconds(30),
         identify: @escaping DeviceAccess.Lookup, name: @escaping DeviceAccess.Lookup,
-        isNear: @escaping @Sendable (_ host: String) -> Bool, players: @escaping Players
+        isNear: @escaping @Sendable (_ host: String) -> Bool
     ) {
         let id = defaults.string(forKey: Key.server) ?? UUID().uuidString.lowercased()
         defaults.set(id, forKey: Key.server)
@@ -89,9 +80,7 @@ public final class LibraryServer: LibrarySharing {
         self.defaults = OSAllocatedUnfairLock(uncheckedState: defaults)
         self.networks = networks
         self.searches = searches
-        self.players = players
         self.isNear = isNear
-        self.patience = patience
         let changed = stream.continuation
         let access = DeviceAccess(
             defaults: defaults, holding: holding, identify: identify, name: name,
@@ -106,14 +95,8 @@ public final class LibraryServer: LibrarySharing {
                 return .silence
             }
             if !ServerDescription.isPublic(request) {
-                // An answer from the user counts first, also for a WiiM. Nobody is asked about one that
-                // Kvil just has not looked up yet.
                 let isAllowed = await access.isAllowed(
-                    host, asks: ServerDescription.isBrowsing(request),
-                    unless: {
-                        if locked.withLock({ $0.players.contains(host) }) { return true }
-                        return await players().contains(host)
-                    })
+                    host, asks: ServerDescription.isBrowsing(request))
                 guard isOpen() else { return .silence }
                 guard isAllowed else { return ServerDescription.accessDenied }
             }
@@ -121,19 +104,15 @@ public final class LibraryServer: LibrarySharing {
             return ServerDescription.answer(request, server: id)
         }
         networks.onChange { [weak self] in self?.moved() }
-        let (jobs, asked) = (work.stream, questions.stream)
+        let jobs = work.stream
         Task { [weak self] in
             for await _ in jobs { await self?.reconcile() }
-        }
-        Task { [weak self] in
-            for await _ in asked { await self?.findPlayers() }
         }
         moved()
         work.continuation.yield()
     }
     deinit {
         work.continuation.finish()
-        questions.continuation.finish()
         searches.stop()
         http.stop()
     }
@@ -179,11 +158,7 @@ public final class LibraryServer: LibrarySharing {
     /// The rules follow the network at once, before anything has been stopped.
     private func moved() {
         let place = networks.place
-        change {
-            // An address means something else on another network.
-            if $0.policy.place != place { ($0.players, $0.askedAt) = ([], nil) }
-            $0.policy.place = place
-        }
+        change { $0.policy.place = place }
     }
 
     /// Starts or stops what the rules ask for. One at a time.
@@ -205,7 +180,6 @@ public final class LibraryServer: LibrarySharing {
             locked.withLock { $0.port = port }
             try searches.start { [weak self] data, host, port in self?.heard(data, host, port) }
             locked.withLock { $0.startedAt = place }
-            questions.continuation.yield()
             Self.log.notice("sharing")
         } catch {
             http.stop()
@@ -220,7 +194,6 @@ public final class LibraryServer: LibrarySharing {
         guard isNear(host), let search = ServerSearch(data) else { return }
         let matches = search.matches(server: id)
         guard !matches.isEmpty else { return }
-        questions.continuation.yield()
         let server = locked.withLock { $0.policy.isOpen ? $0.port : nil }
         guard let server, let local = IPv4.localAddress(towards: host) else { return }
         Self.log.info("answered a search for \(search.target, privacy: .public)")
@@ -229,21 +202,6 @@ public final class LibraryServer: LibrarySharing {
                 ServerSearch.answer(
                     match, server: id, location: "http://\(local):\(server)/description.xml"),
                 to: host, port)
-        }
-    }
-
-    private func findPlayers() async {
-        let place = locked.withLock { state -> NetworkPlace? in
-            if let askedAt = state.askedAt, ContinuousClock.now - askedAt < patience { return nil }
-            state.askedAt = .now
-            return state.policy.isOpen ? state.policy.place : nil
-        }
-        guard let place else { return }
-        let found = await players()
-        locked.withLock { state in
-            // A WiiM that misses one question while it fetches music must not be cut off.
-            guard state.policy.place == place, !found.isEmpty else { return }
-            state.players = found
         }
     }
 }

@@ -45,9 +45,15 @@ final class SharingPrompt {
         let alert = NSAlert()
         alert.messageText = String(localized: "“\(question.name)” is trying to connect")
         alert.informativeText =
-            String(localized: "It wants to browse your music library. Kvil remembers your answer for this device.")
-        alert.addButton(withTitle: String(localized: "Allow"))
-        alert.addButton(withTitle: String(localized: "Don’t Allow")).keyEquivalent = "\u{1b}"
+            String(localized: """
+            It wants to browse your music library. The name comes from the network and can be false, \
+            so only allow a device that you are using right now. Kvil remembers your answer for this device.
+            """)
+        // The question can appear while the user types, so neither Return nor Space allows anything.
+        alert.addButton(withTitle: String(localized: "Allow")).keyEquivalent = ""
+        let refusal = alert.addButton(withTitle: String(localized: "Don’t Allow"))
+        refusal.keyEquivalent = "\u{1b}"
+        alert.window.initialFirstResponder = refusal
         return alert
     }
 }

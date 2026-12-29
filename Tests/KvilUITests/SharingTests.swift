@@ -21,6 +21,10 @@ struct SharingTests {
     func question() {
         let alert = SharingPrompt.alert(DeviceQuestion(id: "x", name: "iphone"))
         #expect(alert.messageText == "“iphone” is trying to connect")
+        #expect(alert.informativeText.contains("can be false"))
         #expect(alert.buttons.map(\.title) == ["Allow", "Don’t Allow"])
+        // The question can appear while the user types. Return and Space must not let anyone in.
+        #expect(alert.buttons.map(\.keyEquivalent) == ["", "\u{1b}"])
+        #expect(alert.window.initialFirstResponder === alert.buttons[1])
     }
 }

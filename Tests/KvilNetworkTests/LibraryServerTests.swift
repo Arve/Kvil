@@ -93,8 +93,6 @@ struct LibraryServerTests {
         let network = FakeNetwork()
         /// One for each server, because an old one stops its own when it goes away.
         private(set) var searches = FakeSearches()
-        /// The WiiM devices that Kvil has found.
-        let players = OSAllocatedUnfairLock<Set<String>>(initialState: ["127.0.0.1"])
         /// What this Mac is recognised as when it plays the part of another device.
         let device = OSAllocatedUnfairLock<String?>(initialState: "phone")
         /// The addresses that count as being on this Mac's networks.
@@ -102,25 +100,27 @@ struct LibraryServerTests {
         let suite = "kvil-test-\(UUID())"
         let defaults: UserDefaults
         private(set) var server: LibraryServer
-        init() {
+        /// - Parameter isAllowed: The user has allowed the device before.
+        init(isAllowed: Bool = false) {
             defaults = UserDefaults(suiteName: suite)!
-            server = Self.make(defaults, network, searches, players, device, near)
+            if isAllowed { defaults.set(["phone": true], forKey: "sharingAnswers") }
+            server = Self.make(defaults, network, searches, device, near)
         }
         deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
         func restart() {
             searches = FakeSearches()
-            server = Self.make(defaults, network, searches, players, device, near)
+            server = Self.make(defaults, network, searches, device, near)
         }
         private static func make(
             _ defaults: UserDefaults, _ network: FakeNetwork, _ searches: FakeSearches,
-            _ players: OSAllocatedUnfairLock<Set<String>>, _ device: OSAllocatedUnfairLock<String?>,
+            _ device: OSAllocatedUnfairLock<String?>,
             _ near: OSAllocatedUnfairLock<Set<String>>
         ) -> LibraryServer {
             LibraryServer(
-                defaults: defaults, networks: network, searches: searches, patience: .zero,
+                defaults: defaults, networks: network, searches: searches,
                 holding: .milliseconds(300), identify: { _ in device.withLock { $0 } },
                 name: { _ in "iphone" },
-                isNear: { host in near.withLock { $0.contains(host) } }, players: { players.withLock { $0 } })
+                isNear: { host in near.withLock { $0.contains(host) } })
         }
         /// Where the last answer says the server is.
         var location: URL? {
@@ -136,7 +136,7 @@ struct LibraryServerTests {
             }
         }
     }
-    @Test("SRV-002, SRV-003: nothing runs until turned on, and then a known WiiM just finds it")
+    @Test("SRV-002, SRV-003: nothing runs until turned on, and then a device just finds it")
     func opening() async throws {
         let s = Setup()
         try await Task.sleep(for: .milliseconds(50))
@@ -166,7 +166,6 @@ struct LibraryServerTests {
     @Test("SRV-003: a new device sees that Kvil exists, and browses only when the user allows it")
     func strangers() async throws {
         let s = Setup()
-        s.players.withLock { $0 = ["127.0.0.2"] }
         s.server.setOn(true)
         #expect(await s.isFound())
         let url = try #require(s.location)
@@ -190,48 +189,57 @@ struct LibraryServerTests {
         #expect(s.server.state.question == nil && s.server.state.answered == 1)
     }
 
-    @Test("SRV-003: a WiiM is never asked about, and a device that cannot be recognised is refused")
-    func withoutQuestion() async throws {
+    @Test("SRV-003: a device that cannot be recognised again is refused without a question")
+    func unrecognised() async throws {
         let s = Setup()
-        s.players.withLock { $0 = ["127.0.0.2"] }
         s.server.setOn(true)
         #expect(await s.isFound())
-        let url = try #require(s.location)
         s.device.withLock { $0 = nil }
-        #expect(try await Self.browse(url) == 500)
-        #expect(s.server.state.question == nil)
-        // Found by Kvil only now.
-        s.players.withLock { $0 = ["127.0.0.1"] }
-        #expect(try await Self.browse(url) == 200)
-        #expect(s.server.state.question == nil)
+        #expect(try await Self.browse(#require(s.location)) == 500)
+        #expect(s.server.state.question == nil && s.server.state.answered == 0)
     }
 
-    @Test("SRV-003: a device that was refused stays out, also when it calls itself a WiiM")
-    func refusedPlayer() async throws {
-        let s = Setup()
-        s.players.withLock { $0 = [] }
-        s.server.setOn(true)
-        #expect(await s.isFound())
-        let url = try #require(s.location)
-        #expect(try await Self.browse(url) == 500)
-        s.server.answer("phone", isAllowed: false)
-        s.players.withLock { $0 = ["127.0.0.1"] }
-        // A search makes Kvil look for WiiM devices, so that it knows this one before it browses.
-        #expect(await s.isFound())
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(try await Self.browse(url) == 500)
-        s.server.forgetAnswers()
-        #expect(try await Self.browse(url) == 200)
+    @Test("SRV-003: a question without an answer goes away, and the device must wait before it asks again")
+    func expiry() async throws {
+        let suite = "kvil-test-\(UUID())"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        func access(pause: Duration) -> DeviceAccess {
+            DeviceAccess(
+                defaults: UserDefaults(suiteName: suite)!, holding: .zero, lifetime: .milliseconds(400), pause: pause,
+                identify: { $0 }, name: { _ in "iphone" }, changed: {})
+        }
+        let strict = access(pause: .seconds(600))
+        #expect(await !strict.isAllowed("a", asks: true))
+        #expect(strict.state.question?.id == "a")
+        #expect(await eventually { strict.state.question == nil })
+        // Too late, and not a refusal either.
+        strict.answer("a", true)
+        #expect(strict.state.answered == 0)
+        #expect(await !strict.isAllowed("a", asks: true))
+        #expect(strict.state.question == nil)
+        // Another device is not affected, and "Ask Again" ends the wait.
+        #expect(await !strict.isAllowed("b", asks: true))
+        #expect(strict.state.question?.id == "b")
+        #expect(await eventually { strict.state.question == nil })
+        strict.forget()
+        #expect(await !strict.isAllowed("a", asks: true))
+        #expect(strict.state.question?.id == "a")
+        // When the wait is over, the device may ask again.
+        let patient = access(pause: .zero)
+        #expect(await !patient.isAllowed("a", asks: true))
+        #expect(await eventually { patient.state.question == nil })
+        #expect(await !patient.isAllowed("a", asks: true))
+        #expect(patient.state.question?.id == "a")
     }
 
     @Test("SRV-002, D-091: a device outside the network, such as on a VPN, gets no answer at all")
     func outside() async throws {
-        let s = Setup()
+        let s = Setup(isAllowed: true)
         s.server.setOn(true)
         #expect(await s.isFound())
         let url = try #require(s.location)
-        #expect(try await HTTPClient(timeout: 2).request(url).status == 200)
-        // It is a WiiM as far as Kvil knows, and that does not help.
+        #expect(try await Self.browse(url) == 200)
+        // The user has allowed it, and that does not help.
         s.near.withLock { $0 = [] }
         await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
         await #expect(throws: (any Error).self) { try await Self.browse(url) }
@@ -267,7 +275,6 @@ struct LibraryServerTests {
     @Test("SRV-003: a question goes away with the network, and an answer survives a restart")
     func questions() async throws {
         let s = Setup()
-        s.players.withLock { $0 = [] }
         s.server.setOn(true)
         #expect(await s.isFound())
         #expect(try await Self.browse(#require(s.location)) == 500)
@@ -295,7 +302,7 @@ struct LibraryServerTests {
             defaults: UserDefaults(suiteName: suite)!, holding: .zero,
             identify: { $0 }, name: { _ in nil }, changed: {})
         for number in 0..<20 {
-            #expect(await !access.isAllowed("\(number)", asks: true, unless: { false }))
+            #expect(await !access.isAllowed("\(number)", asks: true))
         }
         #expect(access.state.question?.name == "A device at 0")
         for number in 0..<20 { access.answer("\(number)", false) }
@@ -346,7 +353,7 @@ struct LibraryServerTests {
 
     @Test("WIIM-001: the description is complete, and the empty library can be browsed")
     func description() async throws {
-        let s = Setup()
+        let s = Setup(isAllowed: true)
         s.server.setOn(true)
         #expect(await s.isFound())
         let base = try #require(s.location)
