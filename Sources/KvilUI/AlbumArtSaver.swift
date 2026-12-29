@@ -100,7 +100,14 @@ final class AlbumArtSaver {
     /// Remembers what a search answered, for the list of albums without art.
     func note(_ album: LibraryAlbum, _ answer: AlbumArtLog.Answer?) {
         log.answers[album.id] = answer
-        if answer == nil { log.run?.withoutArt.removeAll { $0.id == album.id } }
+        if let answer, let index = log.run?.withoutArt.firstIndex(where: { $0.id == album.id }) {
+            // The user may have corrected the names since the list was made.
+            log.run?.withoutArt[index].artist = answer.artist
+            log.run?.withoutArt[index].title = answer.title
+            log.run?.withoutArt[index].name = PlaybackText.artistAndTitle(album)
+        } else if answer == nil {
+            log.run?.withoutArt.removeAll { $0.id == album.id }
+        }
         keep()
     }
 

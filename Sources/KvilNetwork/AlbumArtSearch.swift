@@ -195,7 +195,8 @@ public actor AlbumArtSearch {
 
     /// Where to look for the image, the best place first. Empty unless the match is clear
     /// (META-025): the artist and title are the same, everything that matches is one album, and an
-    /// edition of it has as many tracks. A single has to be one at MusicBrainz too.
+    /// edition of it has as many tracks. A single has to be one at MusicBrainz too, but the user may
+    /// have only one of its tracks.
     static func places(in releases: [Release], for query: AlbumArtQuery) -> [String] {
         let (artist, title) = (plain(query.artist), plain(query.title))
         let same = releases.filter { release in
@@ -208,7 +209,7 @@ public actor AlbumArtSearch {
         guard let group = same.first?.group?.id, same.allSatisfy({ $0.group?.id == group }),
             !query.isSingle || same.allSatisfy({ $0.group?.type == "Single" })
         else { return [] }
-        let editions = same.filter { $0.trackCount == query.trackCount }
+        let editions = query.isSingle ? same : same.filter { $0.trackCount == query.trackCount }
         guard !editions.isEmpty else { return [] }
         let official = editions.filter { $0.status == "Official" }
         let others = editions.filter { $0.status != "Official" }

@@ -268,10 +268,12 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Decided by the user (2026-12-27):** HTTP 503 is a deliberate refusal and is never asked again. The first one ends the search, and the result says how many albums were not searched. 429 is treated the same way. Each service is asked at most once a second.
   - **Checked:** Kvil's own request is refused with the limit "global", like requests that do not name Kvil, so Kvil is not singled out.
   - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, and the translations. **Tests:** `Scripts/test.sh`, 375 pass. The test "it waits between questions, and longer when asked to slow down" was changed with the user's approval, because it required asking again after a 503.
-- [x] **Album art cannot be searched for from a single.** Reported by the user (2026-12-29). Fixed (2026-12-29). Waits for the user's check.
+- [x] **Album art cannot be searched for from a single.** Reported by the user (2026-12-29). Fixed (2026-12-29). Checked by the user.
   - **Cause:** singles were left out on purpose, because a single often has the name of an album. The command was hidden, and nothing said why.
-  - **Now** (META-024, META-025): the command is there for singles too, and a search of a folder includes them. Only a single with one track at MusicBrainz matches, and only when no album has the same artist and title. Without an artist or an album tag the command is disabled, and says why.
-  - **The user's check so far (2026-12-29):** the search runs for a single, and found no image. A search that finds one has not been seen yet, because no single in the library fits.
+  - **Now** (META-024, META-025): the command is there for singles too, and a search of a folder includes them. Only a single at MusicBrainz matches, and only when no album has the same artist and title. Without an artist or an album tag the command is disabled, and says why.
+  - **The user's check (2026-12-29):** the search runs for a single, and gives sensible answers. One that finds an image has not been seen yet, because no single in the library fits.
+  - Changed afterwards, as agreed with the user: a single at MusicBrainz may have any number of tracks, and the list of albums without art follows a corrected title. One test from the same day was changed for the first.
+  - **Decided by the user:** Kvil only uses MusicBrainz in ways that are documented there. Several albums in one search are not.
   - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`, `LibraryModel.swift`, `AlbumView.swift`, `AlbumGrid.swift`, and the translations. **Tests:** 3 new. The end of the test that singles are not looked up was changed, because it required the old behaviour.
 - [x] **Save all album art in the music folders** (META-009, META-025, UI-022, D-089). Asked for by the user, who approved the plan (2026-12-29). Complete (2026-12-29). Checked by the user.
   - **Now:** one command for the whole library or for folders, with one question, and a log in Music Folders with what was not saved and what has no album art, and why.
