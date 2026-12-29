@@ -53,6 +53,7 @@ public final class LibraryServer: LibrarySharing {
     private let networks: any NetworkSource
     private let searches: any SearchListener
     private let players: Players
+    private let isNear: @Sendable (_ host: String) -> Bool
     /// The shortest time between two rounds of asking for the players' addresses.
     private let patience: Duration
     /// Stays the same, so that players recognise the server.
@@ -68,14 +69,14 @@ public final class LibraryServer: LibrarySharing {
         self.init(
             defaults: defaults, networks: SystemNetwork(), searches: SearchSocket(),
             identify: { await Neighbours.id(of: $0) }, name: { await Neighbours.name(of: $0) },
-            players: players)
+            isNear: { LocalNetwork.isNear($0) }, players: players)
     }
 
     init(
         defaults: UserDefaults, networks: any NetworkSource, searches: any SearchListener,
         patience: Duration = .seconds(5), holding: Duration = .seconds(30),
         identify: @escaping DeviceAccess.Lookup, name: @escaping DeviceAccess.Lookup,
-        players: @escaping Players
+        isNear: @escaping @Sendable (_ host: String) -> Bool, players: @escaping Players
     ) {
         let id = defaults.string(forKey: Key.server) ?? UUID().uuidString.lowercased()
         defaults.set(id, forKey: Key.server)
@@ -89,20 +90,30 @@ public final class LibraryServer: LibrarySharing {
         self.networks = networks
         self.searches = searches
         self.players = players
+        self.isNear = isNear
         self.patience = patience
         let changed = stream.continuation
         let access = DeviceAccess(
             defaults: defaults, holding: holding, identify: identify, name: name,
             changed: { changed.yield() })
         self.access = access
-        http = HTTPServer { request in
+        // Also a VPN leads to this Mac, but only the networks themselves are shared with (D-091).
+        http = HTTPServer(accepts: { $0.map(isNear) ?? false }) { request in
             let isOpen: @Sendable () -> Bool = { locked.withLock { $0.policy.isOpen } }
             guard let host = request.host, isOpen() else { return .silence }
-            if !ServerDescription.isPublic(request), !locked.withLock({ $0.players.contains(host) }) {
-                // Nobody is asked about a WiiM that Kvil just has not looked up yet.
+            guard request.isMeantForThisAddress else {
+                Self.log.notice("refused a request that was meant for another address")
+                return .silence
+            }
+            if !ServerDescription.isPublic(request) {
+                // An answer from the user counts first, also for a WiiM. Nobody is asked about one that
+                // Kvil just has not looked up yet.
                 let isAllowed = await access.isAllowed(
                     host, asks: ServerDescription.isBrowsing(request),
-                    unless: { await players().contains(host) })
+                    unless: {
+                        if locked.withLock({ $0.players.contains(host) }) { return true }
+                        return await players().contains(host)
+                    })
                 guard isOpen() else { return .silence }
                 guard isAllowed else { return ServerDescription.accessDenied }
             }
@@ -206,7 +217,7 @@ public final class LibraryServer: LibrarySharing {
 
     /// Every device on an open network gets an answer (D-069).
     private func heard(_ data: Data, _ host: String, _ port: UInt16) {
-        guard let search = ServerSearch(data) else { return }
+        guard isNear(host), let search = ServerSearch(data) else { return }
         let matches = search.matches(server: id)
         guard !matches.isEmpty else { return }
         questions.continuation.yield()

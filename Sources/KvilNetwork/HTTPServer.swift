@@ -10,6 +10,17 @@ public struct HTTPRequest: Sendable {
     public var body: Data
     /// The IPv4 address of the other side.
     var host: String?
+    /// The IPv4 address and port of this Mac that the request came to.
+    var local: (address: String, port: UInt16)?
+
+    /// Whether the request was meant for the address it came to. A web page can make a browser on the
+    /// network ask Kvil on its behalf, but then the browser names the site of that page. Some
+    /// players leave out the port or the whole field, which browsers never do.
+    var isMeantForThisAddress: Bool {
+        guard let field = fields["host"] else { return true }
+        guard let local else { return false }
+        return field == local.address || field == "\(local.address):\(local.port)"
+    }
 }
 
 public struct HTTPResponse: Sendable {
@@ -40,6 +51,7 @@ public final class HTTPServer: Sendable {
     private static let step = 262_144
 
     private let handler: Handler
+    private let accepts: @Sendable (_ host: String?) -> Bool
     private let queue = DispatchQueue(label: "io.github.arve.kvil.http.server")
     private struct State {
         var listener: NWListener?
@@ -48,7 +60,15 @@ public final class HTTPServer: Sendable {
     }
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
 
-    public init(handler: @escaping Handler) { self.handler = handler }
+    public convenience init(handler: @escaping Handler) {
+        self.init(accepts: { _ in true }, handler: handler)
+    }
+    /// - Parameter accepts: Whether a device at an IPv4 address gets any answer. Asked before anything
+    ///   is read.
+    init(accepts: @escaping @Sendable (_ host: String?) -> Bool, handler: @escaping Handler) {
+        self.accepts = accepts
+        self.handler = handler
+    }
     deinit { stop() }
 
     /// Returns the port, chosen by the system.
@@ -92,6 +112,7 @@ public final class HTTPServer: Sendable {
     }
 
     private func accept(_ raw: NWConnection) {
+        guard accepts(Self.host(raw.endpoint)) else { return raw.cancel() }
         let connection = Connection(raw)
         state.withLockUnchecked { $0.connections[ObjectIdentifier(connection)] = connection }
         Task { [weak self] in
@@ -130,9 +151,15 @@ public final class HTTPServer: Sendable {
                 guard let more = try await connection.receive() else { return nil }
                 data += more
             }
+            var local: (address: String, port: UInt16)?
+            if let end = connection.raw.currentPath?.localEndpoint, let address = host(end),
+                case .hostPort(_, let port) = end
+            {
+                local = (address, port.rawValue)
+            }
             return HTTPRequest(
                 method: head.line[0], path: head.line[1], fields: head.fields,
-                body: data.prefix(length), host: host(connection.raw.endpoint))
+                body: data.prefix(length), host: host(connection.raw.endpoint), local: local)
         }
     }
 

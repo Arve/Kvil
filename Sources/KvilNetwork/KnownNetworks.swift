@@ -12,6 +12,10 @@ public enum NetworkPlace: Equatable, Sendable {
     /// count.
     case networks(Set<String>)
 
+    static func isTunnel(_ interface: String) -> Bool {
+        ["utun", "ipsec", "ppp", "lo"].contains(where: interface.hasPrefix)
+    }
+
     /// - Parameter services: The IPv4 state of each network service in macOS.
     init(services: [[String: Any]]) {
         var found: Set<String> = []
@@ -19,7 +23,7 @@ public enum NetworkPlace: Equatable, Sendable {
         for service in services {
             // Tunnels run on top of a network that is judged by itself.
             let interface = service["InterfaceName"] as? String ?? ""
-            guard !["utun", "ipsec", "ppp", "lo"].contains(where: interface.hasPrefix) else { continue }
+            guard !Self.isTunnel(interface) else { continue }
             let addresses = service["Addresses"] as? [String] ?? []
             guard addresses.contains(where: { !$0.hasPrefix("169.254.") }) else { continue }
             if let router = service["ARPResolvedHardwareAddress"] as? String, !router.isEmpty {
@@ -78,6 +82,17 @@ public final class SystemNetwork: NetworkSource {
             return NetworkPlace(
                 services: (values as? [String: [String: Any]] ?? [:]).values.map { $0 })
         }
+    }
+
+    /// The interfaces that `place` is about, such as "en0". Those of virtual machines are not among
+    /// them.
+    static func interfaces() -> Set<String> {
+        guard let store = SCDynamicStoreCreate(nil, "Kvil" as CFString, nil, nil),
+            let values = SCDynamicStoreCopyMultiple(store, nil, [pattern] as CFArray)
+        else { return [] }
+        let names = (values as? [String: [String: Any]] ?? [:]).values
+            .compactMap { $0["InterfaceName"] as? String }
+        return Set(names.filter { !NetworkPlace.isTunnel($0) })
     }
 
     public func onChange(_ handler: @escaping @Sendable () -> Void) {
