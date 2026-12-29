@@ -320,6 +320,14 @@ struct AlbumArtFinderTests {
         #expect(await eventually { isWaiting(fourth) })
         fourth.stop()
         #expect(await eventually { !FileManager.default.fileExists(atPath: file.path) && !isWaiting(fourth) })
+        // A search that is started before Kvil has gone on with the old one joins it, and its wait.
+        kept.write(file)
+        let early = launch()
+        early.find(in: folders(["A"]))
+        #expect(await eventually { isWaiting(early) })
+        #expect(service.queries.count == 3 && AlbumArtQueue.read(file)?.items.map(\.query.title) == ["B", "A"])
+        early.stop()
+        #expect(await eventually { !FileManager.default.fileExists(atPath: file.path) })
         kept.write(file)
         fourth.isAllowed = false
         let fifth = launch()
