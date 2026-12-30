@@ -57,7 +57,7 @@ Refer to SRCH-001 to SRCH-022 of `../SPECIFICATION.md`, D-085, D-086 and D-087. 
 - Copy All, and Copy All Search Results (⌥⇧⌘C) in the Edit menu, run the search once more without the limits of the page. The table is made off the main thread.
 - The table is plain text, with tabs between the columns and a row of headings. The values are those that the page shows, under the names of their operators. Artists and genres have none, but their number of albums.
 - Without `kind`, tracks, albums and artists are a table each, with an empty line between them, and the number counts for each.
-- Decimals have a point, as in the rest of Kvil, also where the Mac uses a comma. The user may want to change this later.
+- Decimals have a point in every region (UI-042). Thousands are not grouped, because a spreadsheet does not read a number with a space in it.
 - Tabs and line breaks in tags become spaces.
 
 ## Saved searches
