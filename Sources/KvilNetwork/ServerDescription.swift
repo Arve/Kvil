@@ -1,9 +1,33 @@
 import Foundation
 
-/// The documents that tell a player what the media server can do, and its answers. The library
-/// itself is added in the next step, so the only folder is empty.
+/// The documents that tell a player what the media server can do, and its answers.
 enum ServerDescription {
-    static func answer(_ request: HTTPRequest, server: String) -> HTTPResponse {
+    /// What the library holds for one question.
+    struct Found {
+        var version: UInt32 = 1
+        /// Nil if there is no such entry.
+        var page: ServedPage?
+    }
+
+    /// - Parameter library: Nil for a device that may not see it. The only folder is empty then.
+    static func answer(
+        _ request: HTTPRequest, server: String, library: (any ServedLibrary)?
+    ) async -> HTTPResponse {
+        guard let library else { return answer(request, server: server) }
+        if let item = ServedItem(request) { return await item.answer(from: library) }
+        guard isAskingForVersion(request) || isBrowsing(request) else {
+            return answer(request, server: server)
+        }
+        // First, so that a change during the answer makes the player ask again.
+        var found = Found(version: await library.version())
+        if let question = arguments(request).flatMap(Question.init) {
+            found.page = await question.look(in: library)
+        }
+        return answer(request, server: server, found: found)
+    }
+
+    /// Without `found`, the library is empty.
+    static func answer(_ request: HTTPRequest, server: String, found: Found? = nil) -> HTTPResponse {
         let isQuestion = ["GET", "HEAD"].contains(request.method)
         switch request.path {
         case "/description.xml" where isQuestion: return xml(device(server))
@@ -11,7 +35,10 @@ enum ServerDescription {
         case "/connections.xml" where isQuestion:
             return xml(service(connections, states: connectionStates))
         case "/directory" where request.method == "POST":
-            return act(request, ServerSearch.serviceTypes[0], browse)
+            
+            return act(request, ServerSearch.serviceTypes[0]) { action, value throws(Refusal) in
+                try browse(action, value, found, request.local)
+            }
         case "/connections" where request.method == "POST":
             return act(request, ServerSearch.serviceTypes[1], connect)
         default: return HTTPResponse(404)
@@ -30,6 +57,22 @@ enum ServerDescription {
     }
     static func isBrowsing(_ request: HTTPRequest) -> Bool {
         request.method == "POST" && request.path == "/directory" && action(request)?.name == "Browse"
+    }
+    /// The answer grows with the library, so only allowed devices get the real number.
+    static func isAskingForVersion(_ request: HTTPRequest) -> Bool {
+        request.path == "/directory" && action(request)?.name == "GetSystemUpdateID"
+    }
+    /// Whether the user may be asked about a new device. The WiiM fetches what the phone has found.
+    static func isWorthAsking(_ request: HTTPRequest) -> Bool {
+        isBrowsing(request) || ServedItem(request) != nil
+    }
+    /// For the log, which must not repeat what another device has made up.
+    static func kind(_ request: HTTPRequest) -> String {
+        switch ServedItem(request) {
+        case .track: "a track"
+        case .cover: "album art"
+        case nil: isBrowsing(request) ? "a list" : "a description"
+        }
     }
     static let accessDenied = fault(Refusal(code: 801, text: "Access denied"))
 
@@ -141,25 +184,72 @@ enum ServerDescription {
         static let unknownAction = Refusal(code: 401, text: "Invalid Action")
         static let badArguments = Refusal(code: 402, text: "Invalid Args")
         static let noObject = Refusal(code: 701, text: "No such object")
+        static let failed = Refusal(code: 501, text: "Action Failed")
         static let noConnection = Refusal(code: 706, text: "Invalid connection reference")
     }
     private typealias Values = [(name: String, value: String)]
 
+    private typealias Arguments = (String) -> String?
+    /// Nil for a document that cannot be read.
+    private static func arguments(_ request: HTTPRequest) -> Arguments? {
+        // Never fetches anything that the document points to.
+        guard let body = try? XMLDocument(data: request.body, options: .nodeLoadExternalEntitiesNever)
+        else { return nil }
+        return { name in try? body.nodes(forXPath: "//*[local-name()='\(name)']").first?.stringValue }
+    }
+
+    /// Which part of the library a device wants to see.
+    private struct Question {
+        var object: String
+        var isAboutEntry: Bool
+        var start: Int
+        var count: Int
+
+        init?(_ value: Arguments) {
+            /// Left out counts as zero. Nil for anything that UPnP does not allow.
+            func number(_ name: String) -> Int? {
+                guard let text = value(name), !text.isEmpty else { return 0 }
+                return UInt32(text).map(Int.init)
+            }
+            guard let object = value("ObjectID"), let start = number("StartingIndex"),
+                let count = number("RequestedCount")
+            else { return nil }
+            switch value("BrowseFlag") {
+            case "BrowseMetadata": isAboutEntry = true
+            case "BrowseDirectChildren": isAboutEntry = false
+            default: return nil
+            }
+            (self.object, self.start) = (object, start)
+            // Zero asks for all of them.
+            self.count = count == 0 ? ServedList.limit : min(count, ServedList.limit)
+        }
+
+        func look(in library: any ServedLibrary) async -> ServedPage? {
+            guard isAboutEntry else { return await library.page(of: object, from: start, count: count) }
+            if object == "0" { return Self.top(await library.page(of: "0", from: 0, count: 0)?.total ?? 0) }
+            return await library.entry(object).map { ServedPage(entries: [$0], total: 1) }
+        }
+        var empty: ServedPage? {
+            guard object == "0" else { return nil }
+            return isAboutEntry ? Self.top(0) : ServedPage(entries: [], total: 0)
+        }
+        private static func top(_ count: Int) -> ServedPage {
+            var entry = ServedEntry(id: "0", parent: "-1", kind: .folder, title: "Kvil")
+            entry.count = count
+            return ServedPage(entries: [entry], total: 1)
+        }
+    }
+
     private static func act(
         _ request: HTTPRequest, _ service: String,
-        _ perform: (String, (String) -> String?) throws(Refusal) -> Values
+        _ perform: (String, Arguments) throws(Refusal) -> Values
     ) -> HTTPResponse {
         do throws(Refusal) {
             guard let (wanted, action) = action(request), wanted == service else {
                 throw .unknownAction
             }
-            // Never fetches anything that the document points to.
-            guard let body = try? XMLDocument(
-                data: request.body, options: .nodeLoadExternalEntitiesNever)
-            else { throw .badArguments }
-            let values = try perform(action) { name in
-                try? body.nodes(forXPath: "//*[local-name()='\(name)']").first?.stringValue
-            }
+            guard let arguments = arguments(request) else { throw .badArguments }
+            let values = try perform(action, arguments)
             let result = values.map { "<\($0.name)>\(escaped($0.value))</\($0.name)>" }.joined()
             return envelope("<u:\(action)Response xmlns:u=\"\(service)\">\(result)</u:\(action)Response>")
         } catch {
@@ -189,33 +279,21 @@ enum ServerDescription {
     }
 
     private static func browse(
-        _ action: String, _ value: (String) -> String?
+        _ action: String, _ value: Arguments, _ found: Found?, _ local: (address: String, port: UInt16)?
     ) throws(Refusal) -> Values {
         switch action {
         case "GetSearchCapabilities": return [("SearchCaps", "")]
         case "GetSortCapabilities": return [("SortCaps", "")]
-        case "GetSystemUpdateID": return [("Id", "1")]
+        case "GetSystemUpdateID": return [("Id", "\(found?.version ?? 1)")]
         case "Browse":
-            guard let object = value("ObjectID") else { throw .badArguments }
-            guard object == "0" else { throw .noObject }
-            let content: String
-            switch value("BrowseFlag") {
-            case "BrowseMetadata":
-                content = """
-                    <container id="0" parentID="-1" restricted="1" childCount="0">\
-                    <dc:title>Kvil</dc:title><upnp:class>object.container</upnp:class></container>
-                    """
-            case "BrowseDirectChildren": content = ""
-            default: throw .badArguments
-            }
-            let count = content.isEmpty ? "0" : "1"
+            guard let question = Question(value) else { throw .badArguments }
+            guard let page = found.map(\.page) ?? question.empty else { throw .noObject }
+            // Addresses in the list are those the player reached Kvil at.
+            guard let local else { throw .failed }
             return [
-                ("Result", """
-                    <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" \
-                    xmlns:dc="http://purl.org/dc/elements/1.1/" \
-                    xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">\(content)</DIDL-Lite>
-                    """),
-                ("NumberReturned", count), ("TotalMatches", count), ("UpdateID", "1"),
+                ("Result", ServedList.document(page.entries, base: "http://\(local.address):\(local.port)")),
+                ("NumberReturned", "\(page.entries.count)"), ("TotalMatches", "\(page.total)"),
+                ("UpdateID", "\(found?.version ?? 1)"),
             ]
         default: throw .unknownAction
         }

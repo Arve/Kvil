@@ -47,12 +47,7 @@ public final class MediaServer: Sendable {
                 let range = request.fields["range"] ?? "whole"
                 Self.log.notice("fetch \(name, privacy: .public) \(request.method, privacy: .public) \(range, privacy: .public)")
                 fetches.withLock { $0[token, default: 0] += 1 }
-                var response = HTTPResponse(
-                    fields: [
-                        "Content-Type": AudioType.of(url),
-                        "transferMode.dlna.org": "Streaming",
-                        "contentFeatures.dlna.org": AudioType.features,
-                    ], body: .file(url))
+                var response = HTTPResponse.lending(url)
                 response.onEnd = { sent in
                     fetches.withLock { $0[token] = $0[token].flatMap { $0 > 1 ? $0 - 1 : nil } }
                     Self.log.notice("fetch \(name, privacy: .public) ended after \(sent) bytes")
@@ -60,9 +55,7 @@ public final class MediaServer: Sendable {
                 return response
             case .cover(let cover):
                 guard let data = await cover() else { return HTTPResponse(404) }
-                let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
-                return HTTPResponse(
-                    fields: ["Content-Type": isPNG ? "image/png" : "image/jpeg"], body: .data(data))
+                return .image(data)
             }
         }
     }

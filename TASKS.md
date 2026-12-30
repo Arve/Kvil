@@ -216,10 +216,12 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
   - **Tests:** `ServerLimitTests.swift` and `WiiMServerLossTests.swift` (new), and two more in `LibraryServerTests.swift`. No existing test was changed.
   - [ ] The user checks that music goes on after a pause of at least 15 minutes on the WiiM.
   - Settings now says "Sharing is not working right now. Kvil keeps trying.", because Kvil tries again by itself. With the user's approval, the two tests that expected the old words were changed (2026-12-30).
-- [ ] **Step 3, `server-browse`** (WIIM-001, SRV-004). Artists, albums, genres, favorites and recently added, with covers. Original files, never converted. Follows the filters for lossy music and singles, does not count towards the play history, and is read-only.
-  - `ServerDescription.browse` answers for the empty library today, and has to handle paging (`StartingIndex`, `RequestedCount`).
-  - Files and covers must pass the same check as browsing. `ServerDescription.isPublic` lists what everyone may fetch, and everything else is refused already. The WiiM probably fetches the music and the phone the covers. A WiiM that has not been allowed must bring up a question when it fetches, which only browsing does today.
-  - Needs the user's test on the real devices.
+- [ ] **Step 3, `server-browse`** (WIIM-001, SRV-003, SRV-004). Built (2026-12-30), waiting for the user's test on the real devices. Artists, albums, genres, favorites and recently added, with covers. Original files, never converted. Follows the filters for lossy music and singles, does not count towards the play history, and is read-only. See `Specs/UPnP.md`.
+  - **Access:** fetching a track or album art brings up the question for a new device too (D-069). Approved by the user.
+  - **Files:** `ServedLibrary.swift` and `LibraryShelf.swift` (new), `ServerDescription.swift`, `LibraryServer.swift`, `MediaServer.swift` and `AppSession.swift`. The database is unchanged.
+  - **Tests:** `LibraryShelfTests.swift` (new), and three more in `LibraryServerTests.swift`, whose helper can now hold a library. No existing test was changed.
+  - **Performance:** with 8,000 albums, making the lists takes 0.05 seconds outside the main thread, and only when a device browses after a change. Nothing at rest.
+  - **Not known until the test:** how the WiiM Home app shows the lists, whether it asks for more than the first 200 entries, and whether 12 connections from one device are enough for its album art.
 - [ ] **Step 4, `server-background`** (SRV-001). Sharing stops when the last window closes, with an option, off by default, to keep it running. Today it goes on without a window, and a question about a new device is then not seen before it goes away.
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
