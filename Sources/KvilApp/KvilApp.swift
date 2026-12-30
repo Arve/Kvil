@@ -13,6 +13,6 @@ struct KvilApp: App {
         .defaultSize(width: 1100, height: 720)
         .commands { PlaybackCommands(session: session) }
 
-        Settings { SettingsView(session: session) }
+        Settings { SettingsWindow(session: session) }
     }
 }

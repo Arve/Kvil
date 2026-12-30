@@ -364,6 +364,59 @@ struct LibraryServerTests {
         #expect(await s.isFound())
     }
 
+    @Test("SRV-001: a pause stops everything but keeps the choice, and the address works again afterwards")
+    func pause() async throws {
+        let s = Setup()
+        s.server.setOn(true)
+        #expect(await s.isFound())
+        let url = try #require(s.location)
+        #expect(try await Self.browse(url) == 500)
+        #expect(s.server.state.question != nil)
+        s.server.setPaused(true)
+        #expect(s.server.state.isOn && s.server.state.question == nil)
+        // At once, before the server has been stopped, and after it.
+        let answers = s.searches.answers.count
+        s.searches.search()
+        #expect(s.searches.answers.count == answers)
+        await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
+        #expect(await eventually { !s.searches.isListening && s.server.http.listener == nil })
+        await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
+        #expect(!s.server.state.hasFailed)
+
+        s.server.setPaused(false)
+        #expect(await s.isFound())
+        #expect(s.location == url)
+        #expect(try await HTTPClient(timeout: 2).request(url).status == 200)
+
+        // Coming home and turning it on change nothing during a pause, and turning it off is remembered.
+        s.server.setPaused(true)
+        #expect(await eventually { !s.searches.isListening })
+        s.network.move(to: .networks(["cafe"]))
+        s.network.move(to: .networks(["home"]))
+        s.server.setOn(false)
+        s.server.setOn(true)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!s.searches.isListening && s.server.http.listener == nil)
+        s.server.setOn(false)
+        s.server.setPaused(false)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!s.searches.isListening && !s.server.state.isOn)
+    }
+
+    @Test("SRV-001: a server that starts paused does nothing until a window opens")
+    func startsPaused() async throws {
+        let s = Setup()
+        s.defaults.set(["home"], forKey: "sharingNetworks")
+        let searches = FakeSearches()
+        let server = LibraryServer(
+            defaults: s.defaults, isPaused: true, networks: s.network, searches: searches,
+            identify: { _ in nil }, name: { _ in nil }, isNear: { _ in true })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(server.state.isOn && !searches.isListening && server.http.listener == nil)
+        server.setPaused(false)
+        #expect(await eventually { searches.isListening })
+    }
+
     @Test("SRV-002: the choice and the identity of the server survive a restart")
     func restart() async throws {
         let s = Setup()

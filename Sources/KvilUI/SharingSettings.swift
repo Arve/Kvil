@@ -3,17 +3,34 @@ import KvilNetwork
 import Observation
 import SwiftUI
 
-/// Whether other devices can browse the library (SRV-002, SRV-003).
+/// Whether other devices can browse the library (SRV-001 to SRV-003).
 @MainActor
 @Observable
 final class SharingModel {
     private(set) var state: SharingState
     @ObservationIgnored private let server: any LibrarySharing
-    @ObservationIgnored private let prompt = SharingPrompt()
+    @ObservationIgnored private let prompt: SharingPrompt
+    @ObservationIgnored private let defaults: UserDefaults?
+    /// Those that are open, also when minimized or covered.
+    @ObservationIgnored private var windows: [WindowKind: NSWindow] = [:]
+    private static let key = "sharesWithoutWindow"
+    /// SRV-001. Off by default.
+    var keepsSharing: Bool {
+        didSet {
+            defaults?.set(keepsSharing, forKey: Self.key)
+            pauseOrResume()
+        }
+    }
+    enum WindowKind { case main, settings }
 
-    init(server: any LibrarySharing) {
+    /// Without `defaults`, nothing is kept between launches.
+    init(server: any LibrarySharing, defaults: UserDefaults? = nil, prompt: SharingPrompt = SharingPrompt()) {
         self.server = server
+        self.defaults = defaults
+        self.prompt = prompt
+        keepsSharing = defaults?.bool(forKey: Self.key) == true
         state = server.state
+        pauseOrResume()
         let changes = server.changes()
         Task { [weak self] in
             for await _ in changes {
@@ -23,11 +40,15 @@ final class SharingModel {
         }
     }
 
-    /// The window that questions are shown in.
-    func attach(_ window: NSWindow?) {
-        prompt.window = window
+    /// Called when a window opens, and with nil when it closes. Questions are shown in the main window
+    /// if it is open.
+    func attach(_ window: NSWindow?, as kind: WindowKind = .main) {
+        windows[kind] = window
+        prompt.window = windows[.main] ?? windows[.settings]
+        pauseOrResume()
         ask()
     }
+    private func pauseOrResume() { server.setPaused(windows.isEmpty && !keepsSharing) }
     private func refresh() {
         if state != server.state { state = server.state }
         ask()
@@ -61,6 +82,12 @@ struct SharingSettings: View {
             isOn: Binding { state.isOn } set: { sharing.setOn($0) })
             .disabled(!state.isPossible)
         Text(Self.explanation(state)).font(.caption).foregroundStyle(.secondary)
+        if state.isOn {
+            @Bindable var sharing = sharing
+            Toggle("Keep sharing when all windows are closed", isOn: $sharing.keepsSharing)
+            Text("Otherwise sharing stops with the last window, and so does music that was started from the WiiM Home app.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
         if state.answered > 0 {
             LabeledContent(Self.remembered(state.answered)) {
                 Button("Ask Again") { sharing.forgetAnswers() }

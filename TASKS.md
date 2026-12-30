@@ -222,7 +222,14 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
   - **Tests:** `LibraryShelfTests.swift` (new), and three more in `LibraryServerTests.swift`, whose helper can now hold a library. No existing test was changed.
   - **Performance:** with 8,000 albums, making the lists takes 0.05 seconds outside the main thread, and only when a device browses after a change. Nothing at rest.
   - [x] Checked by the user on the real devices (2026-12-30): the five lists, album art, the order of tracks, the question for the WiiM, jumping within a track, playback into the next track, and the filter for lossy music. The WiiM Home app asks for long lists in parts: Albums reached the last of 914, and the last of 467 with lossy music hidden.
-- [ ] **Step 4, `server-background`** (SRV-001). Sharing stops when the last window closes, with an option, off by default, to keep it running. Today it goes on without a window, and a question about a new device is then not seen before it goes away.
+- [ ] **Step 4, `server-background`** (SRV-001, SRV-003, D-092). Approved and built (2026-12-30), waiting for the user's test on the real devices. Sharing stops when the last window closes, with an option, off by default, to keep it running.
+  - [x] The server can be paused. Nothing is answered then, and the choice for the network is kept. It starts again on the same port if possible, so that addresses a WiiM already has go on working.
+  - [x] The main window and Settings both count as windows, also when minimized. Nothing is shared before the first one opens.
+  - [x] "Keep sharing when all windows are closed" in Settings, shown while sharing is on.
+  - [x] Without a window, a question from a new device makes the icon in the Dock bounce until the user comes to Kvil or the question goes away. It is shown when a window opens. With only Settings open, it is shown there.
+  - **Files:** `HTTPServer.swift`, `LibraryServer.swift`, `SharingSettings.swift`, `SharingPrompt.swift`, `SettingsView.swift`, `AppSession.swift` and `KvilApp.swift`. `SharingPolicy`, `DeviceAccess` and `isPublic` are unchanged, and so is the database.
+  - **Tests:** two more in `LibraryServerTests.swift` and two in `SettingsPageTests.swift`. No existing test was changed.
+  - **Not known until the test:** whether macOS slows Kvil down (App Nap) when it shares for a long time without a window.
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
 ## Navigation

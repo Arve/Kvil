@@ -143,6 +143,77 @@ struct SettingsPageTests {
         #expect(await soon { session.sharing?.state.question == nil })
     }
 
+    @Test("SRV-001: sharing stops with the last window, unless the user has chosen to keep it")
+    func sharingWithoutWindow() async throws {
+        let rig = try Rig()
+        defer { forget(rig) }
+        let name = "kvil-test-windows-\(rig.folder.lastPathComponent)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
+        var state = SharingState()
+        state.isPossible = true
+        let server = PretendSharing(state)
+        let model = SharingModel(server: server, defaults: defaults)
+        let session = AppSession(
+            model: rig.model, player: player(rig, PretendNetwork { $0.outputs = [Self.wiim] }),
+            media: SilentMedia(), sleep: SleepGuard(), sharing: model)
+        func window() -> NSWindow {
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 100, height: 100),
+                styleMask: [.titled, .closable], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            return window
+        }
+        let (main, settingsWindow) = (window(), window())
+        #expect(server.isPaused, "No window has opened yet")
+        session.attach(main)
+        #expect(!server.isPaused)
+        session.attachSettings(settingsWindow)
+        main.close()
+        #expect(!server.isPaused, "Settings is still open")
+        settingsWindow.close()
+        #expect(server.isPaused)
+        // macOS shows the same window again.
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: settingsWindow)
+        #expect(!server.isPaused)
+
+        let screen = settings(session)
+        await screen.waitFor("Let WiiM browse the library on this network")
+        #expect(!screen.shows("Keep sharing when all windows are closed"))
+        try await flip("Let WiiM browse the library on this network", on: screen)
+        try await flip("Keep sharing when all windows are closed", on: screen)
+        #expect(await soon { model.keepsSharing })
+        // It was never really on the screen, so closing it once more would not be reported.
+        NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: settingsWindow)
+        #expect(!server.isPaused)
+        // It is remembered, and turning it off without a window stops sharing.
+        let next = PretendSharing(state)
+        #expect(SharingModel(server: next, defaults: defaults).keepsSharing && !next.isPaused)
+        model.keepsSharing = false
+        #expect(server.isPaused)
+        #expect(!SharingModel(server: next, defaults: defaults).keepsSharing && next.isPaused)
+    }
+
+    @Test("SRV-001, SRV-003: without a window, a question makes the icon in the Dock bounce until it is gone")
+    func questionWithoutWindow() async throws {
+        var (started, stopped) = (0, [Int]())
+        let prompt = SharingPrompt(startCalling: { started += 1; return started }, stopCalling: { stopped.append($0) })
+        let server = PretendSharing(SharingState())
+        let model = SharingModel(server: server, prompt: prompt)
+        model.keepsSharing = true
+        server.set { $0.question = DeviceQuestion(id: "a", name: "phone") }
+        #expect(await soon { started == 1 })
+        // News about something else does not call again.
+        server.set { $0.answered = 3 }
+        #expect(await soon { model.state.answered == 3 })
+        #expect(started == 1 && stopped.isEmpty)
+        server.set { $0.question = DeviceQuestion(id: "b", name: "tablet") }
+        #expect(await soon { started == 2 && stopped == [1] })
+        server.set { $0.question = nil }
+        #expect(await soon { stopped == [1, 2] })
+        #expect(started == 2)
+    }
+
     @Test("AUD-006, AUD-009, WIIM-030: the output menu chooses outputs, and offers what each network allows")
     func outputs() async throws {
         let rig = try Rig()

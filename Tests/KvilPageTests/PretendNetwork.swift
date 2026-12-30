@@ -58,6 +58,7 @@ final class PretendNetwork: NetworkOutput, @unchecked Sendable {
 /// Sharing that only remembers what it was told.
 final class PretendSharing: LibrarySharing, Sendable {
     private let now: OSAllocatedUnfairLock<SharingState>
+    private let paused = OSAllocatedUnfairLock(initialState: false)
     private let stream = AsyncStream.makeStream(of: Void.self)
     init(_ state: SharingState) { now = OSAllocatedUnfairLock(initialState: state) }
     var state: SharingState { now.withLock { $0 } }
@@ -67,6 +68,8 @@ final class PretendSharing: LibrarySharing, Sendable {
     }
     func changes() -> AsyncStream<Void> { stream.stream }
     func setOn(_ isOn: Bool) { now.withLock { $0.isOn = isOn } }
+    func setPaused(_ isPaused: Bool) { paused.withLock { $0 = isPaused } }
+    var isPaused: Bool { paused.withLock { $0 } }
     func answer(_ device: DeviceQuestion.ID, isAllowed: Bool) { now.withLock { $0.answered += 1 } }
     func forgetAnswers() { now.withLock { $0.answered = 0 } }
 }
