@@ -138,12 +138,13 @@ enum Search {
     /// Shown when the search asks for one kind.
     static let kindLimit = 1_000
 
-    /// `target` is the loudness that Kvil turns albums down to, for `attenuation`.
+    /// `target` is the loudness that Kvil turns albums down to, for `attenuation`. `isLimited` is false
+    /// for everything that is found, and not only what is shown.
     @concurrent
     static func run(
         _ text: String, usesRegex: Bool = false, in index: SearchIndex, choices: [SearchChoice],
         measurements: [Int64: TrackMeasurements] = [:], target: Double = -16, now: Date = .now,
-        saved: [SavedSearch] = [], suggested: SuggestedOrder? = nil
+        saved: [SavedSearch] = [], suggested: SuggestedOrder? = nil, isLimited: Bool = true
     ) async throws -> SearchResults {
         guard !text.allSatisfy(\.isWhitespace) else { return SearchResults() }
         var query = SearchQuery()
@@ -159,7 +160,7 @@ enum Search {
             query: query, text: fold(text), index: index, choices: choices, measurements: measurements,
             target: target, now: now,
             suggested: query.sort?.field == .suggested ? suggested ?? SuggestedOrder(now: now) : nil
-        ).results()
+        ).results(isLimited: isLimited)
     }
 
     static func contains(_ text: [UInt8], _ part: ArraySlice<UInt8>) -> Bool {

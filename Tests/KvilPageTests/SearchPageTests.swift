@@ -195,6 +195,37 @@ struct SearchPageTests {
         #expect(open().copiedResults == ResultsTable.usualCount)
     }
 
+    @Test("SRCH-022: all results can be copied, also those that are not shown")
+    func copyingAll() async throws {
+        let shop = try await Shop { rig in
+            for number in 1...55 { try rig.level("Delta/\(number).aiff", 0.05, tags("Delta", number, title: "Moon \(number)")) }
+        }
+        var copied: [String] = []
+        let session = AppSession(
+            model: shop.rig.model, player: shop.rig.player, media: SilentMedia(), sleep: SleepGuard(),
+            copy: { copied.append($0) })
+        session.copiedResults = 2
+        await session.copyAllResults()
+        #expect(copied.isEmpty)
+        session.browser.section = .search
+        let screen = Screen(RootView(session: session))
+        session.search("moon sort:title")
+        #expect(await soon { session.canCopyResults })
+        #expect(session.shownResults?.results.tracks.count == 50)
+        await screen.waitFor("Copy top")
+        try await screen.press("Copy All")
+        #expect(await soon { copied.count == 1 })
+        let lines = try #require(copied.first).components(separatedBy: "\n")
+        #expect(lines.filter { $0.hasPrefix("Moon ") }.count == 55)
+        #expect(lines.prefix(3).map { $0.components(separatedBy: "\t")[0] } == ["Title", "Moon 1", "Moon 2"])
+        // The number is for the other button, and is not changed.
+        #expect(session.copiedResults == 2 && !session.isCopyingAll)
+        session.search("kind:artist")
+        #expect(await soon { session.shownResults?.text == "kind:artist" })
+        await session.copyAllResults()
+        #expect(copied.last == "Artist\tAlbums\nEva\t1\nJan\t3\n")
+    }
+
     @Test("SRCH-002: what each kind of result opens, and its menu")
     func choosing() async throws {
         let shop = try await Shop()

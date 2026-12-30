@@ -278,8 +278,9 @@ public actor Library {
     // MARK: Search
 
     /// Throws `SearchError` for what cannot be understood. `target` is for `attenuation`.
+    /// `isLimited` is false for everything that is found, and not only what is shown.
     public func search(
-        _ text: String, _ filter: LibraryFilter = LibraryFilter(), target: Double = -16
+        _ text: String, _ filter: LibraryFilter = LibraryFilter(), target: Double = -16, isLimited: Bool = true
     ) async throws -> SearchResults {
         let saved = text.lowercased().contains("saved:") ? try await store.savedSearches() : []
         let query = try SearchQuery(text, saved: saved)
@@ -301,7 +302,7 @@ public actor Library {
         return try await Search.run(
             text, in: index, choices: try await store.searchChoices(),
             measurements: query.needsMeasurements ? try await searchMeasurements() : [:], target: target,
-            saved: saved, suggested: suggested)
+            saved: saved, suggested: suggested, isLimited: isLimited)
     }
 
     public func savedSearches() async throws -> [SavedSearch] { try await store.savedSearches() }

@@ -297,8 +297,8 @@ public final class LibraryModel {
 
     // MARK: - Search
 
-    func search(_ text: String) async throws -> SearchResults {
-        try await library?.search(text, filter, target: loudnessTarget()) ?? SearchResults()
+    func search(_ text: String, isLimited: Bool = true) async throws -> SearchResults {
+        try await library?.search(text, filter, target: loudnessTarget(), isLimited: isLimited) ?? SearchResults()
     }
 
     private func reloadSavedSearches() async {
