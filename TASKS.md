@@ -20,6 +20,7 @@
   - **To check in the documentation of Hue:** rooms, scenes, slow fades, how to read and restore the state of the lights, and how often changes may be sent.
 - [x] P13 — Album art (META-023 to META-025, UI-021, UI-043, D-078): any image format in folders, and a search for missing album art that the user starts, for an album or for folders.
 - [x] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). In Bokmål and Nynorsk.
+- [ ] P15 — Visualizers, chosen for an album, an artist or as the default. Only discussed so far (`Specs/VISUALIZERS.md`). Decide with the user first (TBD-026).
 
 ### P7 — Recommendations
 - **Status:** in progress. The method for similarity is tested and chosen. The full pass analyses the sound, and album pages show similar albums.
