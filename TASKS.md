@@ -170,6 +170,11 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
 Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
 - [x] **Stricter access** (SRV-002, SRV-003, D-069, D-091), 2026-12-30. No answers over a VPN or to requests meant for another address, and a WiiM is asked about like other devices. A question goes away after 2 minutes. Messages on the network that are not searches for Kvil cost no look at the Mac's networks (PERF-004).
   - [x] Checked by the user on the real devices (2026-12-30): the WiiM Home app finds Kvil and opens it after a question for the phone, and a restart brings up no new question. Playback to the WiiM works without one. The first time, Kvil had to be forgotten in the app and the app restarted before the question came.
+- [x] **Steady servers** (SRV-002, WIIM-008), 2026-12-30. Each of Kvil's two servers takes at most 48 connections, 12 from one device. A server that the system ends is started again, and playback keeps its addresses.
+  - **Files:** `HTTPServer.swift`, `MediaServer.swift`, `LibraryServer.swift`, `WiiMSink.swift`.
+  - **Tests:** `ServerLimitTests.swift` and `WiiMServerLossTests.swift` (new), and two more in `LibraryServerTests.swift`. No existing test was changed.
+  - [ ] The user checks that music goes on after a pause of at least 15 minutes on the WiiM.
+  - Settings still says "Sharing could not be started. Turn it off and on to try again.", although Kvil now tries again by itself. New words need changes in two existing tests, so the user decides.
 - [ ] **Step 3, `server-browse`** (WIIM-001, SRV-004). Artists, albums, genres, favorites and recently added, with covers. Original files, never converted. Follows the filters for lossy music and singles, does not count towards the play history, and is read-only.
   - `ServerDescription.browse` answers for the empty library today, and has to handle paging (`StartingIndex`, `RequestedCount`).
   - Files and covers must pass the same check as browsing. `ServerDescription.isPublic` lists what everyone may fetch, and everything else is refused already. The WiiM probably fetches the music and the phone the covers. A WiiM that has not been allowed must bring up a question when it fetches, which only browsing does today.
