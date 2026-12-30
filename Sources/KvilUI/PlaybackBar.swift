@@ -213,6 +213,7 @@ public struct PlaybackCommands: Commands {
     static let fullScreen = KeyboardShortcut("f", modifiers: [.command, .control])  // KEY-006
     /// Without Shift it copies text, as everywhere.
     static let copyResults = KeyboardShortcut("c", modifiers: [.command, .shift])
+    static let copyAllResults = KeyboardShortcut("c", modifiers: [.command, .shift, .option])
     public init(session: AppSession) { self.session = session }
 
     public var body: some Commands {
@@ -225,6 +226,9 @@ public struct PlaybackCommands: Commands {
             Button("Copy Search Results") { session.copyResults() }
                 .keyboardShortcut(Self.copyResults)
                 .disabled(!session.canCopyResults)
+            Button("Copy All Search Results") { Task { await session.copyAllResults() } }
+                .keyboardShortcut(Self.copyAllResults)
+                .disabled(!session.canCopyResults || session.isCopyingAll)
         }
         CommandGroup(after: .textEditing) {
             Button("Find") {

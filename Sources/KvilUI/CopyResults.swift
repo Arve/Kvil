@@ -19,6 +19,12 @@ enum ResultsTable {
         }.joined(separator: "\n")
     }
 
+    /// All that was found, which can be the whole library, so it is not made on the main thread.
+    /// - Parameter albums: How many albums each artist and genre has.
+    @concurrent static func all(_ results: SearchResults, albums: [String: Int]) async -> String {
+        text(results, top: .max) { albums[$0.id] ?? 0 }
+    }
+
     private static func headings(_ kind: SearchKind, _ fields: [SearchField]) -> [String] {
         let own: [String] =
             switch kind {
@@ -63,7 +69,7 @@ enum ResultsTable {
     }
 }
 
-/// "Copy top [100] results". The number is kept between searches.
+/// "Copy top [100] results", or all of them. The number is kept between searches.
 struct CopyResults: View {
     let session: AppSession
     /// Nil unless the user is changing it.
@@ -87,6 +93,8 @@ struct CopyResults: View {
                     .frame(width: 16)
             }
             .labelStyle(.iconOnly).help("Copy").disabled(!session.canCopyResults)
+            Button("Copy All") { Task { await session.copyAllResults() } }
+                .disabled(!session.canCopyResults || session.isCopyingAll)
         }
         .font(.callout).fixedSize()
         .onChange(of: session.copies) { hasCopied = true }

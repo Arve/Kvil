@@ -71,7 +71,7 @@ final class SearchRun {
         }
     }
 
-    func results() throws -> SearchResults {
+    func results(isLimited: Bool = true) throws -> SearchResults {
         var results = SearchResults()
         (results.kind, results.isSorted, results.fields) = (query.kind, query.sort != nil, query.shownFields)
 
@@ -98,7 +98,7 @@ final class SearchRun {
             let sorted = query.sort == nil ? found.sorted() : inOrder(found, fitting)
             if let first = sorted.first { best.append(first) }
             results.counts[kind] = found.count
-            let limit = query.kind == nil ? Search.limit : Search.kindLimit
+            let limit = !isLimited ? .max : query.kind == nil ? Search.limit : Search.kindLimit
             let hits =
                 query.sort?.field == .suggested
                 ? SuggestedOrder.spread(sorted.map(\.hit), limit: limit, artist: artist)

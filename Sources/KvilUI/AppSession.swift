@@ -103,6 +103,7 @@ public final class AppSession {
     var shownResults: (text: String, results: SearchResults)?
     /// Counts up each time something is copied.
     private(set) var copies = 0
+    private(set) var isCopyingAll = false
     @ObservationIgnored private let copy: @MainActor (String) -> Void
     private enum Key {
         static let copiedResults = "copiedResults"
@@ -450,6 +451,19 @@ public final class AppSession {
     func copyResults() {
         guard canCopyResults, let results = shownResults?.results else { return }
         copy(ResultsTable.text(results, top: copiedResults) { [model] in model.albums(of: $0).count })
+        copies += 1
+    }
+
+    /// Also what is not shown (SRCH-022).
+    func copyAllResults() async {
+        guard canCopyResults, !isCopyingAll else { return }
+        isCopyingAll = true
+        defer { isCopyingAll = false }
+        guard let results = try? await model.search(browser.searchText, isLimited: false), !results.isEmpty
+        else { return }
+        var albums: [String: Int] = [:]
+        for hit in results.artists + results.genres { albums[hit.id] = model.albums(of: hit).count }
+        copy(await ResultsTable.all(results, albums: albums))
         copies += 1
     }
 
