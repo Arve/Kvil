@@ -9,14 +9,6 @@ struct AlbumView: View {
     @ViewState private var tracks: [LibraryTrack] = []
     @ViewState private var selection: Set<Int64>
     @ViewState private var width: CGFloat = 0
-    @ViewState private var isChoosingCover = false
-    @ViewState private var hasChosenCover = false
-    @ViewState private var hasFoundArt = false
-    @ViewState private var coverProblem = false
-    @ViewState private var isDropTarget = false
-    @ViewState private var droppedArt: DroppedArt?
-    @ViewState private var currentArt: NSImage?
-    @ViewState private var loudness: AlbumLoudness?
     @ViewState private var similar = SimilarAlbums()
 
     private var model: LibraryModel { session.model }
@@ -31,7 +23,7 @@ struct AlbumView: View {
     var body: some View {
         ScrollViewReader { scroll in
             List(selection: $selection) {
-                header
+                AlbumHeader(album: album, session: session, formats: formats, hasTracks: !tracks.isEmpty, width: width)
                     .padding(.vertical, 20)
                     .listRowInsets(Self.insets)
                     .listRowSeparator(.hidden)
@@ -71,27 +63,12 @@ struct AlbumView: View {
         .task(id: Reload(revision: model.revision, filter: model.filter)) {
             tracks = await model.tracks(album)
         }
-        .task(id: model.snapshot.loudness.failureCount) { loudness = await model.loudness(album.id) }
         .task {
-            hasChosenCover = await model.hasChosenCover(album.id)
             model.opened(await model.tracks(album))
             await model.refreshCover(album.id)
         }
         // Once for each visit, so that the row stays still while tracks are being analysed.
         .task { if !album.isSingle { similar = await model.similarAlbums(to: album) } }
-        .task(id: model.coverRevision[album.id]) { hasFoundArt = await model.hasFoundArt(album.id) }
-        .fileImporter(isPresented: $isChoosingCover, allowedContentTypes: [.image]) { result in
-            guard case .success(let url) = result else { return }
-            Task { await setCover(url) }
-        }
-        .sheet(item: $droppedArt) { art in
-            ArtQuestion(art: art, current: currentArt) {
-                Task {
-                    coverProblem = !(await model.chooseCover(art.data, for: album.id))
-                    hasChosenCover = await model.hasChosenCover(album.id)
-                }
-            }
-        }
     }
 
     private struct Reload: Equatable {
@@ -100,108 +77,7 @@ struct AlbumView: View {
     }
 
     private var formats: [String] { PlaybackText.formats(tracks) }
-    private var isPlayingAlbum: Bool {
-        player.state != .stopped && player.queue.current?.album.id == album.id
-    }
-
     private static let insets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
-
-    private var header: some View {
-        HStack(alignment: .center, spacing: 32) {
-            CoverView(album, .large, model: model)
-                .overlay {
-                    if isDropTarget { RoundedRectangle(cornerRadius: 8).stroke(.tint, lineWidth: 4) }
-                }
-                .overlay { ArtDropArea(isTargeted: $isDropTarget) { ask(about: $0) } }
-                .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
-                .frame(width: min(270, max(170, width * 0.36)))
-                .contextMenu { coverCommands }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(PlaybackText.title(album)).font(.title.bold()).lineLimit(3)
-                Button(PlaybackText.artist(album)) {
-                    if let route = Route.artist(of: album) { session.browser.open(route) }
-                }
-                .buttonStyle(.plain).font(.title2).foregroundStyle(.tint)
-                .disabled(album.artist == nil)
-                Text(PlaybackText.details(album, formats: formats))
-                    .font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                ForEach(
-                    PlaybackText.remarks(album) + [PlaybackText.remark(loudness)].compactMap { $0 },
-                    id: \.self
-                ) {
-                    Text($0).font(.caption).foregroundStyle(.secondary)
-                }
-                RatingStars(album: album, model: model).padding(.top, 6)
-                // Controls for what is playing belong here only if that is this album (UI-027).
-                if isPlayingAlbum { LargeControls(player: player).padding(.top, 12) }
-                actions.padding(.top, 16)
-                if coverProblem {
-                    Label("That file could not be used as album art.", systemImage: "exclamationmark.triangle")
-                        .font(.caption)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var actions: some View {
-        HStack(spacing: 12) {
-            if !isPlayingAlbum {
-                Button { play(from: nil) } label: {
-                    Label("Play", systemImage: "play.fill")
-                        .font(.title3.weight(.semibold)).frame(width: 110)
-                }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-                .disabled(tracks.isEmpty)
-            }
-            Group {
-                if !album.isSingle {
-                    Button("Add to Queue", systemImage: "text.append") {
-                        Task { await session.addToQueue(album) }
-                    }
-                    .help("Add to Queue").disabled(tracks.isEmpty)
-                }
-                Button(
-                    album.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                    systemImage: album.isFavorite ? "heart.fill" : "heart"
-                ) { model.setFavorite(album, !album.isFavorite) }
-                .help(album.isFavorite ? "Remove from Favorites" : "Add to Favorites")
-                Menu("Album Art", systemImage: "photo") { coverCommands }
-                    .menuIndicator(.hidden).help("Album Art")
-                Menu("More", systemImage: "ellipsis") {
-                    AlbumOrganisingCommands(album: album, session: session)
-                }
-                .menuIndicator(.hidden).help("More")
-            }
-            .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
-        }
-        .controlSize(.extraLarge)
-    }
-
-    @ViewBuilder private var coverCommands: some View {
-        Button("Choose Album Art…") { isChoosingCover = true }
-        WebArtMenu(album: album, search: session.webArt)
-        Button("Remove Chosen Album Art") { Task { await setCover(nil) } }.disabled(!hasChosenCover)
-        Divider()
-        FindAlbumArtButton(album: album, finder: session.artFinder)
-        Button("Remove Found Album Art") { Task { await model.removeFoundArt(album.id) } }
-            .disabled(!hasFoundArt)
-    }
-
-    private func ask(about dropped: NSPasteboard) {
-        let image = ArtDrop.image(from: dropped)
-        Task {
-            let art = await DroppedArt.read(await image.value)
-            coverProblem = art == nil
-            currentArt = await model.cover(album.id, .large)
-            droppedArt = art
-        }
-    }
-
-    private func setCover(_ image: URL?) async {
-        coverProblem = !(await model.chooseCover(image, for: album.id))
-        hasChosenCover = await model.hasChosenCover(album.id)
-    }
 
     private func isCurrent(_ track: LibraryTrack) -> Bool {
         player.queue.current?.album.id == album.id && player.queue.currentTrack?.id == track.id

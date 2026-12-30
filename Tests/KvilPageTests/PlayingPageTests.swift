@@ -107,6 +107,34 @@ struct PlayingPageTests {
         await screen.waitFor("AAC")
     }
 
+    @Test("UI-038: the playing album has the same buttons in Now Playing as on its own page, and queued ones have none")
+    func sameHeader() async throws {
+        let shop = try await playing("Alpha", "Beta")
+        let names = ["Add to Queue", "Add to Favorites", "Album Art", "4 stars", "Previous", "Pause", "Next"]
+        func count(_ screen: Screen, _ name: String) -> Int {
+            screen.elements.count {
+                // Menus have their name only as a tooltip.
+                $0.role == "AXButton" && $0.label == name || $0.role == "AXMenuButton" && $0.help == name
+            }
+        }
+        let own = Screen(AlbumView(album: try shop.album("Alpha"), session: shop.session))
+        let page = Screen(PlayingView(session: shop.session))
+        await page.waitFor("Two 1")
+        for name in names {
+            #expect(await soon { count(own, name) == 1 && count(page, name) == 1 }, "\(name): \(count(own, name)), \(count(page, name))")
+        }
+        // Each track has one too: three here, and two of the queued album.
+        #expect(await soon { count(own, "More") == 1 + 3 && count(page, "More") == 1 + 3 + 2 })
+        try await page.press("Add to Favorites")
+        #expect(await soon { (try? shop.album("Alpha").isFavorite) == true })
+        try await page.press("4 stars")
+        #expect(await soon { (try? shop.album("Alpha").rating) == 4 })
+        try await page.press("Add to Queue")
+        #expect(await soon { shop.rig.player.queue.upcoming.map(\.album.title) == ["Beta", "Alpha"] })
+        try await page.press("Alpha")
+        #expect(shop.session.browser.path.last == .album(try shop.album("Alpha").id))
+    }
+
     @Test("UI-008, META-017: the full window player tells the year, and the format of the track that plays")
     func fullWindowFacts() async throws {
         let shop = try await dated()

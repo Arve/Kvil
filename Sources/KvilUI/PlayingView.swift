@@ -50,7 +50,13 @@ struct PlayingView: View {
                 ForEach(entries) { entry in
                     let isCurrent = entry.id == player.queue.current?.id
                     Group {
-                        if isCurrent {
+                        if isCurrent, let album = model.albums.first(where: { $0.id == entry.album.id }) {
+                            AlbumHeader(
+                                album: album, session: session, formats: formats(entry),
+                                hasTracks: tracks[album.id]?.isEmpty == false, width: width, isNowPlaying: true
+                            )
+                            .padding(.vertical, 20)
+                        } else if isCurrent {
                             header(entry, isCurrent: true).padding(.vertical, 20)
                         } else {
                             VStack(spacing: 28) {
@@ -130,6 +136,7 @@ struct PlayingView: View {
         return tracks[album.id]?[album.tracks[row.index].id]
     }
 
+    /// For queued albums, which cannot be changed here, and for an album that the library does not show.
     private func header(_ entry: PlaybackQueue.Entry, isCurrent: Bool) -> some View {
         HStack(alignment: .center, spacing: 32) {
             CoverView(entry.album, .large, model: model)
