@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import KvilLibrary
 import KvilPlayback
@@ -64,6 +65,59 @@ struct PlayingPageTests {
         try await screen.press("Close Full Window Player")
         #expect(!session.browser.isNowPlaying)
         #expect(await soon { !screen.window.titlebarAppearsTransparent })
+    }
+
+    /// Two albums of a known year, and one with files in different formats.
+    private func dated() async throws -> Shop {
+        let shop = try await Shop { rig in
+            for (album, year) in [("Old", "1959"), ("Newer", "1971")] {
+                // Singles cannot be queued (QUE-001).
+                for number in 1...2 {
+                    try rig.level("\(album)/\(number).aiff", 0.1, tags(album, number, title: "\(album) \(number)").merging(["TCON": "Jazz", "TDRC": year]) { $1 })
+                }
+            }
+        }
+        shop.rig.output.hold(at: 4_000)
+        try shop.rig.tone("Mixed/1.wav", [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 2], 0..<44_100)
+        try shop.rig.tone("Mixed/2.m4a", [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 2], 0..<44_100)
+        shop.rig.model.rescan()
+        #expect(await soon { shop.rig.model.snapshot.trackCount == 12 && shop.rig.model.snapshot.scan == nil })
+        return shop
+    }
+    private func mixed(_ shop: Shop) async throws -> PlayableAlbum {
+        #expect(await soon { shop.rig.model.albums.count == 6 })
+        let known = ["Alpha", "Beta", "Gamma", "Old", "Newer"]
+        let album = try #require(shop.rig.model.albums.first { !known.contains($0.title ?? "") })
+        return PlaybackText.playable(album, await shop.rig.model.tracks(album), picked: nil)
+    }
+
+    @Test("UI-038, META-017: Now Playing tells genre, year and format, as the page of the album does")
+    func facts() async throws {
+        let shop = try await dated()
+        shop.rig.player.play(try await shop.rig.playable("Old"))
+        shop.rig.player.addToQueue(try await shop.rig.playable("Newer"))
+        shop.session.browser.showPlaying()
+        let screen = Screen(PlayingView(session: shop.session))
+        await screen.waitFor("Jazz · 1959 · PCM")
+        await screen.waitFor("Jazz · 1971 · PCM")
+
+        // Formats that differ are on each track.
+        shop.rig.player.play(try await mixed(shop))
+        await screen.waitFor("PCM")
+        await screen.waitFor("AAC")
+    }
+
+    @Test("UI-008, META-017: the full window player tells the year, and the format of the track that plays")
+    func fullWindowFacts() async throws {
+        let shop = try await dated()
+        shop.rig.player.play(try await shop.rig.playable("Old"))
+        let screen = Screen(NowPlayingView(session: shop.session))
+        await screen.waitFor("1959 · PCM")
+        shop.rig.player.play(try await mixed(shop))
+        await screen.waitUntilGone("1959 · PCM")
+        await screen.waitFor("PCM")
+        shop.rig.player.next()
+        await screen.waitFor("AAC")
     }
 
     @Test("UI-008: without music the full window player says so")

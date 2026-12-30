@@ -208,6 +208,9 @@ enum NetworkPermission {
 public struct PlaybackCommands: Commands {
     private let session: AppSession
     private var player: Player { session.player }
+    /// KEY-007, as in Apple Music.
+    static let fullWindowPlayer = KeyboardShortcut("f", modifiers: [.command, .shift])
+    static let fullScreen = KeyboardShortcut("f", modifiers: [.command, .control])  // KEY-006
     public init(session: AppSession) { self.session = session }
 
     public var body: some Commands {
@@ -224,11 +227,11 @@ public struct PlaybackCommands: Commands {
             Button(session.browser.isNowPlaying ? "Hide Full Window Player" : "Show Full Window Player") {
                 session.browser.isNowPlaying.toggle()
             }
-            .keyboardShortcut("n", modifiers: [.command, .shift])
+            .keyboardShortcut(Self.fullWindowPlayer)
             Button(session.isFullScreen ? "Exit Full Screen" : "Enter Full Screen") {
                 session.toggleFullScreen()
             }
-            .keyboardShortcut("f", modifiers: [.command, .control])  // KEY-006
+            .keyboardShortcut(Self.fullScreen)
         }
         CommandMenu("Playback") {
             // Space works too. As a menu shortcut it would block spaces in the search field.

@@ -421,7 +421,7 @@ Any loudness-dependent groove modulation is an artistic approximation, not an ac
 | UI-005 | Recommendations MUST learn from local listening behaviour. |
 | UI-006 | Recommendation calculations and listening profiles MUST remain local. |
 | UI-007 | Listening time-of-day MAY be used as a recommendation feature. |
-| UI-008 | Now Playing MUST be able to fill the application window. |
+| UI-008 | Now Playing MUST be able to fill the application window. It MUST tell the year of the album, and the format of the track that plays. |
 | UI-009 | Native macOS fullscreen MUST be supported. |
 | UI-010 | Virtual vinyl display MUST be optional. |
 | UI-011 | The application MUST offer a file browser showing the folders selected for scanning (LIB-001). |
@@ -564,7 +564,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | UI-035 | Automatic grouping MUST undo the user's decisions about the chosen folders. Other folders of a shared decision keep it, and rejected suggestions may be asked again. |
 | UI-036 | Track and album menus MUST offer Edit Info, for one track, several tracks or a whole album. Album menus MUST lead to the album's folders in the file browser. |
 | UI-037 | Controls that are used often, such as the playback controls, MUST stay in a fixed place in the window, whatever a page contains. |
-| UI-038 | The cover in the playback controls MUST open a page titled "Now Playing". It shows the playing album with its controls and tracks. After its last track, each queued album follows below a divider, with its own cover and tracks. The page moves on when the next album starts. Queued albums cannot be changed or started from there (QUE-002, QUE-003). The view that fills the window (UI-008, UI-026, UI-027, AUD-012), called Now Playing in those requirements, is named "Full Window Player" in the application. |
+| UI-038 | The cover in the playback controls MUST open a page titled "Now Playing". It shows the playing album with its controls and tracks, and the same line with genre, year and format as the page of the album. After its last track, each queued album follows below a divider, with its own cover and tracks. The page moves on when the next album starts. Queued albums cannot be changed or started from there (QUE-002, QUE-003). The view that fills the window (UI-008, UI-026, UI-027, AUD-012), called Now Playing in those requirements, is named "Full Window Player" in the application. |
 | UI-039 | The volume and position sliders MUST be monochrome, without the accent colour. The knob is enough to show that they can be moved. |
 | UI-040 | The application MUST support translation of its interface. If there is a translation that matches the user's language preferences in macOS, it MUST be used by default. |
 | UI-041 | Preferences MUST let the user choose another of the available languages, regardless of the system setting. |
@@ -588,7 +588,8 @@ A requirement change MUST be reflected here before the corresponding implementat
 | KEY-003 | Media playback keys MUST work while the app runs, even with no window. |
 | KEY-004 | macOS volume keys MUST NOT change WiiM volume. |
 | KEY-005 | Playback shortcuts MUST be the media keys, the volume shortcuts in KEY-002, Cmd-Left and Cmd-Right for the previous and next track, and Space for play and pause. While text is being edited, Cmd with an arrow MUST keep its text meaning. |
-| KEY-006 | Full screen MUST have the standard macOS keyboard shortcut. |
+| KEY-006 | Full screen MUST have the keyboard shortcut Ctrl-Cmd-F, and one item in the View menu. |
+| KEY-007 | The full window player MUST have the keyboard shortcut Cmd-Shift-F, as in Apple Music. |
 | WIIM-015 | The WiiM volume control MUST be unavailable until the volume has been read from the device. |
 | WIIM-016 | When a WiiM is the selected output, the app MUST show what it is playing. |
 | SRV-001 | An option, off by default, MUST let the UPnP Media Server keep running after the last window closes, discoverable by compatible streamers. Devices going offline is acceptable. |
