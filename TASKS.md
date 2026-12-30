@@ -390,7 +390,13 @@ In the specification, or mentioned by the user, but not planned. Discuss with th
 - [ ] **Mixtapes** (QUE-004, NORM-031, NORM-033): a separate feature in the browser, with deliberate friction, and normalization of each track.
 - [ ] **An application lock** (SEC-004). Optional.
 - [ ] **Encryption of the database** (SEC-005, SEC-006, TBD-009). Optional, and off by default. The method is open.
-- [ ] **Automatic tests on GitHub** (remote CI). A way to build the documentation for users comes after it.
+- [ ] **Automatic tests on GitHub** (remote CI), and building the files for a release. A way to build the documentation for users comes after it. Deferred by the user (2026-12-30), who will bring it up again.
+- [ ] **Performance, from a review of the source code** (2026-12-30). Deferred by the user, who will bring it up again. Only read, not measured:
+  - Up to six whole audio files can be in memory while Kvil measures (`AudioMeasurer`).
+  - The album art is prepared one at a time the first time it is shown (`CoverStore`).
+  - The search for album art saves its whole queue at every step, on the main thread (`AlbumArtFinder`).
+  - Kvil opens a new encrypted connection to the WiiM about every second (`WiiMSink`). Needs the user's test on the real device.
+  - Measured and left as they are, because they cost little: the album gains of the whole library are calculated after each batch (12 ms), tracks are counted for each measured file (2.3 ms), and the page of an album reads the whole track table (1.8 ms).
 
 ## Checks for later
 Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9 at the latest.
