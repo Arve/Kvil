@@ -273,6 +273,9 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Tests:** `Scripts/test.sh`, 447 pass (9 new). No existing test was changed.
   - **Checked:** four weeks of one search with a copy of the library, and the window for saving.
   - **Performance:** with 100,000 tracks, a search with words takes as long as before in an optimised build (17.5 ms, against 17.6; 6 rounds of 60 searches). The debug build is 3 % slower, without any change in what such a search does.
+- [ ] **Step 5, copying results** (SRCH-022). Approved and built (2026-12-30), waiting for the user's check. The number of results is kept between searches. Decimals have a point for now, and the user may want to change that.
+  - **Files:** `CopyResults.swift` (new), `KindResults.swift`, `SearchView.swift`, `PlaybackBar.swift`, `AppSession.swift`, `MeasuredValue.swift`, and the translations.
+  - **Tests:** `ResultsTableTests.swift` (new), and one more in `SearchPageTests.swift`. No existing test was changed.
 - **Later, with Home:** the suggestions in Home are kept apart from saved searches for now (D-087).
 - Each step has its own branch. Remove what is finished from the note at the top of `Documentation/User/Search.md`.
 - **Later, documentation:** the developer documents could move to `Documentation/Developer`. A way to build the documentation for users comes after remote CI is set up.

@@ -1,6 +1,6 @@
 # Search subsystem specification
 
-Refer to SRCH-001 to SRCH-020 of `../SPECIFICATION.md`, D-085, D-086 and D-087. The documentation for users is `../Documentation/User/Search.md`, and MUST be kept in step with this file.
+Refer to SRCH-001 to SRCH-022 of `../SPECIFICATION.md`, D-085, D-086 and D-087. The documentation for users is `../Documentation/User/Search.md`, and MUST be kept in step with this file.
 
 **Status:** built.
 
@@ -49,6 +49,13 @@ Refer to SRCH-001 to SRCH-020 of `../SPECIFICATION.md`, D-085, D-086 and D-087. 
 ## Presentation
 - Without `kind`: the page with the best match, tracks, albums and artists. With `sort`, each group is sorted by itself, and there is no best match. There is none for a search without words either, because nothing makes one result better than another.
 - With `kind`: one kind only, sorted or not, and at most 1,000. The user can switch between a list and a view with album art. It starts with album art, and the last choice is remembered. The list has small album art. Both show the values that were searched for or sorted by.
+
+## Copying
+- "Copy top [n] results" is at the top of the results, and Copy Search Results (⇧⌘C) in the Edit menu does the same (SRCH-022). The number is from 1 to 1,000, 100 at first, and is kept in the preferences of the app.
+- The table is plain text, with tabs between the columns and a row of headings. The values are those that the page shows, under the names of their operators. Artists and genres have none, but their number of albums.
+- Without `kind`, tracks, albums and artists are a table each, with an empty line between them, and the number counts for each.
+- Decimals have a point, as in the rest of Kvil, also where the Mac uses a comma. The user may want to change this later.
+- Tabs and line breaks in tags become spaces.
 
 ## Saved searches
 - They are kept in the library database, in `saved_searches`, and sorted by name. Two names that differ only in case, accents or punctuation are the same name.

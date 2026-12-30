@@ -222,6 +222,11 @@ private struct SearchResultsView: View {
                         if let kind = results.kind {
                             KindResults(kind: kind, results: results, session: session)
                         } else {
+                            HStack {
+                                Spacer()
+                                CopyResults(session: session)
+                            }
+                            .padding(.horizontal, 28)
                             page(results)
                         }
                         unknown(results).padding(.horizontal, 28)
@@ -241,7 +246,9 @@ private struct SearchResultsView: View {
                 let found = try await session.model.search(query.text)
                 guard !Task.isCancelled else { return }
                 (results, problem) = (found, nil)
+                session.shownResults = (query.text, found)
             } catch let error as SearchError {
+                session.shownResults = nil
                 problem = StoredText.translated(error.message)
             } catch {}
         }

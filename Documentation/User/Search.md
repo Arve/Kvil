@@ -83,6 +83,13 @@ When you save a search, **Vary the order** adds this for you. Take it away if yo
 ### One kind of result
 `kind:` shows only one kind: `kind:artist`, `kind:album`, `kind:track` or `kind:genre`. For example, `kind:album genre:rock sort:dynamics` lists rock albums, most dynamic first. You can switch between a view with album art and a list, and Kvil remembers which you used last. Both show the numbers you searched for or sorted by. The first 1,000 results are shown.
 
+### Copy the results
+**Copy top [100] results**, above the results, copies a list that you can paste into a spreadsheet or a text. Type another number if you want more or fewer, up to 1,000. Kvil remembers it for your next search. **Copy Search Results** in the Edit menu (⇧⌘C) does the same.
+
+- The list has the numbers you searched for or sorted by, each in a column of its own. `kind:album genre:rock sort:dynamics` gives album, artist and dynamics.
+- Without `kind:`, you get one list each for tracks, albums and artists, with up to 50 of each.
+- Decimals are written with a point. If your spreadsheet expects a comma, it may misread them.
+
 ### From the tags in your files
 | Operator | Searches in | Example |
 |---|---|---|
