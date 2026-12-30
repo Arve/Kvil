@@ -245,7 +245,7 @@
 "Searching for album art: %@ of %@" = "Søkjer etter omslagsbilete: %@ av %@";
 "Separate Albums" = "Separate album";
 "Several values" = "Fleire verdiar";
-"Sharing could not be started. Turn it off and on to try again." = "Delinga kunne ikkje startast. Slå ho av og på for å prøve igjen.";
+"Sharing is not working right now. Kvil keeps trying." = "Delinga fungerer ikkje akkurat no. Kvil held fram med å prøve.";
 "Show Album Art" = "Vis omslagsbilete";
 "Show Full Window Player" = "Vis fullvindaugsspelaren";
 "Show Now Playing" = "Vis det som blir spelt no";

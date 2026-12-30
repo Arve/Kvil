@@ -6,7 +6,7 @@ public struct SharingState: Equatable, Sendable {
     public var isPossible = false
     /// The user has turned sharing on here.
     public var isOn = false
-    /// It is on, but could not be started.
+    /// It is on, but not working right now. Kvil tries again by itself.
     public var hasFailed = false
     /// A device that waits for the user's answer.
     public var question: DeviceQuestion?
