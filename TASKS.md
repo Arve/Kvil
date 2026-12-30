@@ -149,6 +149,7 @@ Added on 2026-12-26 at the user's request.
 - [x] **H4 — Approve the plan for album art** (P13). Approved by the user (2026-12-27), including the exception in SEC-001.
 - [ ] **H5 — Search the trademark registers** for "Kvil" in class 9 (software): Patentstyret (Norway), EUIPO (EU) and USPTO (US).
 - [x] **H6 — Read through both Norwegian translations.** Done (2026-12-27).
+- [ ] **H7 — Turn on private vulnerability reporting on GitHub**, before `SECURITY.md` is uploaded. It leads there.
 
 ## P8 — Vinyl
 Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-074.
@@ -377,6 +378,7 @@ Asked for by the user (2026-12-27), D-082. Two small branches.
 ## Before the public alpha
 Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
 - [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
+- [ ] **Security review** of the whole app: everything that Kvil reads from files, devices and websites, and everything that it offers on the network. Asked for by the user (2026-12-30). No release while a finding is open (`AGENTS.md`).
 - [ ] **Accessibility review.** Tooltips and names for VoiceOver on controls that are only symbols are done (UI-049).
 - [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Kvil stops, and the user has to choose the WiiM and press Play again. This matters most if Kvil comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
 - [ ] **"Tune my recommendations"**: a feature that lets users make recommendations specific to their own collection. The method has only been tested with one listener and one collection. A starting point is the third test in `Specs/RECOMMENDATIONS.md`: Kvil shows artists from the user's own library, the user says what fits, and Kvil adapts. Everything stays on the Mac. Needs a design with the user first. Let a few people with other collections try it.
