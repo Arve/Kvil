@@ -273,7 +273,7 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Tests:** `Scripts/test.sh`, 447 pass (9 new). No existing test was changed.
   - **Checked:** four weeks of one search with a copy of the library, and the window for saving.
   - **Performance:** with 100,000 tracks, a search with words takes as long as before in an optimised build (17.5 ms, against 17.6; 6 rounds of 60 searches). The debug build is 3 % slower, without any change in what such a search does.
-- [x] **Step 5, copying results** (SRCH-022), 2026-12-30. Checked by the user: copying a number of results, and Copy All with about 12,000 tracks, pasted into Numbers. The number of results is kept between searches. Decimals have a point (UI-042).
+- [x] **Step 5, copying results** (SRCH-022), 2026-12-30. Checked by the user: copying a number of results, and Copy All with about 12,000 tracks, pasted into Numbers. Two decimals for measured values were asked for after that. The number of results is kept between searches. Decimals have a point (UI-042).
   - **Files:** `CopyResults.swift` (new), `KindResults.swift`, `SearchView.swift`, `PlaybackBar.swift`, `AppSession.swift`, `MeasuredValue.swift`, and the translations.
   - **Tests:** `ResultsTableTests.swift` (new), and two more in `SearchPageTests.swift`. No existing test was changed.
 - [x] **Step 6, `peak:` and `sort:peak`** (SRCH-011, SRCH-018), 2026-12-30. The user has checked `sort:peak`. The ranges are only checked by automatic tests. True peak was measured already, so nothing is measured again and the database is unchanged.

@@ -92,7 +92,7 @@ When you save a search, **Vary the order** adds this for you. Take it away if yo
 - **Copy All** copies everything that was found, also what Kvil does not show, such as every track in your library. In the Edit menu it is **Copy All Search Results** (⌥⇧⌘C).
 - The list has the numbers you searched for or sorted by, each in a column of its own. `kind:album genre:rock sort:dynamics` gives album, artist and dynamics.
 - Without `kind:`, you get one list each for tracks, albums and artists, with up to 50 of each. Copy All has no such limit.
-- Decimals are written with a point. If your spreadsheet expects a comma, it may misread them.
+- Measured values are copied with two decimals, which is more precise than what Kvil shows. Decimals are written with a point. If your spreadsheet expects a comma, it may misread them.
 
 ### From the tags in your files
 | Operator | Searches in | Example |
