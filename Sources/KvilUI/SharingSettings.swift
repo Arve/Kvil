@@ -76,7 +76,7 @@ struct SharingSettings: View {
         if !state.isPossible {
             String(localized: "Kvil cannot recognise this network, so it does not share anything here.")
         } else if state.hasFailed {
-            String(localized: "Sharing could not be started. Turn it off and on to try again.")
+            String(localized: "Sharing is not working right now. Kvil keeps trying.")
         } else {
             String(localized: """
             Kvil appears under Home Music Share in the WiiM Home app. Kvil asks you the first time \

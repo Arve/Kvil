@@ -11,7 +11,7 @@ struct SharingTests {
         state.isPossible = true
         #expect(SharingSettings.explanation(state).contains("asks you the first time"))
         state.hasFailed = true
-        #expect(SharingSettings.explanation(state).contains("could not be started"))
+        #expect(SharingSettings.explanation(state).contains("Kvil keeps trying"))
         #expect(SharingSettings.remembered(1).hasSuffix("1 device"))
         #expect(SharingSettings.remembered(2).hasSuffix("2 devices"))
     }

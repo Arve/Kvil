@@ -245,7 +245,7 @@
 "Searching for album art: %@ of %@" = "Søker etter omslagsbilder: %@ av %@";
 "Separate Albums" = "Separate album";
 "Several values" = "Flere verdier";
-"Sharing could not be started. Turn it off and on to try again." = "Delingen kunne ikke startes. Slå den av og på for å prøve igjen.";
+"Sharing is not working right now. Kvil keeps trying." = "Delingen fungerer ikke akkurat nå. Kvil fortsetter å prøve.";
 "Show Album Art" = "Vis omslagsbilde";
 "Show Full Window Player" = "Vis fullvindusspilleren";
 "Show Now Playing" = "Vis det som spilles nå";

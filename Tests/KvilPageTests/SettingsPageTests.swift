@@ -134,7 +134,7 @@ struct SettingsPageTests {
         #expect(server.state.answered == 0)
         await screen.waitUntilGone("Kvil remembers your answer")
         server.set { $0.hasFailed = true }
-        await screen.waitFor("Sharing could not be started. Turn it off and on to try again.")
+        await screen.waitFor("Sharing is not working right now. Kvil keeps trying.")
         // Without a window, a question waits, and nothing is answered for the user.
         server.set { $0.question = DeviceQuestion(id: "x", name: "phone") }
         #expect(await soon { session.sharing?.state.question != nil })

@@ -196,7 +196,7 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
   - **Files:** `HTTPServer.swift`, `MediaServer.swift`, `LibraryServer.swift`, `WiiMSink.swift`.
   - **Tests:** `ServerLimitTests.swift` and `WiiMServerLossTests.swift` (new), and two more in `LibraryServerTests.swift`. No existing test was changed.
   - [ ] The user checks that music goes on after a pause of at least 15 minutes on the WiiM.
-  - Settings still says "Sharing could not be started. Turn it off and on to try again.", although Kvil now tries again by itself. New words need changes in two existing tests, so the user decides.
+  - Settings now says "Sharing is not working right now. Kvil keeps trying.", because Kvil tries again by itself. With the user's approval, the two tests that expected the old words were changed (2026-12-30).
 - [ ] **Step 3, `server-browse`** (WIIM-001, SRV-004). Artists, albums, genres, favorites and recently added, with covers. Original files, never converted. Follows the filters for lossy music and singles, does not count towards the play history, and is read-only.
   - `ServerDescription.browse` answers for the empty library today, and has to handle paging (`StartingIndex`, `RequestedCount`).
   - Files and covers must pass the same check as browsing. `ServerDescription.isPublic` lists what everyone may fetch, and everything else is refused already. The WiiM probably fetches the music and the phone the covers. A WiiM that has not been allowed must bring up a question when it fetches, which only browsing does today.
@@ -324,14 +324,14 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
     - The question counted albums that were saved already. It now counts what is left, and is not asked when nothing is.
     - The log did not seem to change until the page was opened again. This could not be reproduced. The old log stayed until every other album had been checked, which is a likely cause, so the result is now shown as soon as the saving is done.
     - Found on the way: Kvil could not be quit while the question was open, and nothing said why. Quitting now counts as Cancel, also for the question about searching online.
-- [ ] **Store all tags, and use IDs to find album art** (META-028, META-029, SEC-001, D-090). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check, because the services are only simulated in the tests.
-  - The search is a queue that waits when a service is busy, and survives a restart (META-030). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check.
+- [x] **Store all tags, and use IDs to find album art** (META-028, META-029, SEC-001, D-090). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). The user has seen no wrong album art after several full searches, and closed the task (2026-12-30). A wrong one is reported as a bug.
+  - The search is a queue that waits when a service is busy, and survives a restart (META-030). Asked for by the user, who approved the plan (2026-12-29). Built (2026-12-29). Checked by the user (2026-12-30).
     - **Files:** `AlbumArtQueue.swift` (new), `AlbumArtFinder.swift`, `AlbumArtSearch.swift`, `AppSession.swift`, and the translations.
     - **Tests:** 6 new. With the user's approval, two tests that expected a refusal to end the search were changed, and one that needed a search to end now uses HTTP 500.
-  - The search goes through all albums in rounds (META-030), suggested by the user, who approved the plan (2026-12-29). Built (2026-12-29). Waits for the user's check.
+  - The search goes through all albums in rounds (META-030), suggested by the user, who approved the plan (2026-12-29). Built (2026-12-29). Checked by the user (2026-12-30).
     - **Files:** `AlbumArtSearch.swift`, `AlbumArtFinder.swift`.
     - **Tests:** 3 new, in `AlbumArtSearchTests` and `AlbumArtFinderTests`. No existing test was changed.
-  - A CD that is in several albums at MusicBrainz was not used. Found after the user's first full search, where 9 of 22 albums without a clear match had been recognised by their CD. The artist and title now choose between them (META-029). Built (2026-12-29). Waits for the user's check.
+  - A CD that is in several albums at MusicBrainz was not used. Found after the user's first full search, where 9 of 22 albums without a clear match had been recognised by their CD. The artist and title now choose between them (META-029). Built (2026-12-29). Checked by the user (2026-12-30).
     - **Files:** `AlbumArtSearch.swift`, and `AlbumArtFinder.swift`, which reads the answer about the CD again after a restart.
     - **Tests:** 3 new, in `AlbumArtSearchTests` and `AlbumArtFinderTests`. No existing test was changed.
   - Later, if wanted: calculate the disc ID from the track positions in logs that do not have it, and search operators for the stored tags. iTunes keeps the track positions in the tag `iTunes_CDDB_1`. The disc ID calculated from it was right for 97 of 99 albums where it was known (2026-12-29).
