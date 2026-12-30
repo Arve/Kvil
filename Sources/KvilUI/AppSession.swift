@@ -48,6 +48,7 @@ public final class AppSession {
     @ObservationIgnored private let macSleep = SleepGuard(
         .idleSystemSleepDisabled, reason: "Music is playing on a WiiM")
     @ObservationIgnored private weak var window: NSWindow?
+    @ObservationIgnored private weak var settingsWindow: NSWindow?
     @ObservationIgnored private var keyMonitor: Any?
     @ObservationIgnored private var chosenSuggestion: ContinuousClock.Instant?
     /// Tracks of albums started or queued from the suggestions in Home, until they play.
@@ -108,7 +109,7 @@ public final class AppSession {
         self.init(
             model: model, player: player,
             media: SystemMediaCenter(), sleep: SleepGuard(), defaults: .standard,
-            sharing: SharingModel(server: LibraryServer(library: LibraryShelf(model))),
+            sharing: SharingModel(server: LibraryServer(library: LibraryShelf(model)), defaults: .standard),
             findArt: { query in
                 try await art.find(query) { disc, releases in
                     await model.remember(disc, releases.map { DiscRelease(id: $0.id, group: $0.group) })
@@ -566,6 +567,20 @@ public final class AppSession {
         if keyMonitor == nil {
             keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 MainActor.assumeIsolated { self?.handle(event) == true } ? nil : event
+            }
+        }
+    }
+
+    func attachSettings(_ window: NSWindow?) {
+        guard let window, window !== settingsWindow else { return }
+        settingsWindow = window
+        sharing?.attach(window, as: .settings)
+        for (name, isOpen) in [
+            (NSWindow.didBecomeKeyNotification, true), (NSWindow.willCloseNotification, false),
+        ] {
+            NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) {
+                [weak self, weak window] _ in
+                MainActor.assumeIsolated { self?.sharing?.attach(isOpen ? window : nil, as: .settings) }
             }
         }
     }

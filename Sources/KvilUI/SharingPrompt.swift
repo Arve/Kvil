@@ -8,7 +8,18 @@ final class SharingPrompt {
     typealias Answer = (DeviceQuestion.ID, Bool) -> Void
     weak var window: NSWindow?
     private var wanted: (question: DeviceQuestion, answer: Answer)?
+    /// Lets the icon in the Dock bounce, until the user comes to Kvil or the question is gone.
+    private var call: (id: DeviceQuestion.ID, request: Int)?
+    private let startCalling: () -> Int
+    private let stopCalling: (Int) -> Void
     private var shown: (id: DeviceQuestion.ID, alert: NSAlert, window: NSWindow)?
+
+    init(
+        startCalling: @escaping () -> Int = { NSApp?.requestUserAttention(.criticalRequest) ?? 0 },
+        stopCalling: @escaping (Int) -> Void = { NSApp?.cancelUserAttentionRequest($0) }
+    ) {
+        (self.startCalling, self.stopCalling) = (startCalling, stopCalling)
+    }
 
     /// Nil takes the question away again.
     func show(_ question: DeviceQuestion?, answer: @escaping Answer) {
@@ -17,6 +28,10 @@ final class SharingPrompt {
     }
 
     private func update() {
+        if let call, call.id != wanted?.question.id {
+            stopCalling(call.request)
+            self.call = nil
+        }
         if let shown {
             // The next question follows when this sheet is gone. AppKit gets stuck otherwise.
             if shown.id != wanted?.question.id {
@@ -24,8 +39,11 @@ final class SharingPrompt {
             }
             return
         }
+        guard let (question, answer) = wanted else { return }
+        // The user is probably looking at the other device.
+        if call == nil { call = (question.id, startCalling()) }
         // Without a window the question waits until there is one.
-        guard let (question, answer) = wanted, let window else { return }
+        guard let window else { return }
         let alert = Self.alert(question)
         shown = (question.id, alert, window)
         alert.beginSheetModal(for: window) { [weak self] response in
@@ -36,9 +54,7 @@ final class SharingPrompt {
                 self?.update()
             }
         }
-        // The user is probably looking at the other device.
         if window.isMiniaturized { window.deminiaturize(nil) }
-        NSApp?.requestUserAttention(.criticalRequest)
     }
 
     static func alert(_ question: DeviceQuestion) -> NSAlert {

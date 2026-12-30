@@ -21,6 +21,8 @@ public protocol LibrarySharing: Sendable {
     /// Yields when the state changes. For one reader.
     func changes() -> AsyncStream<Void>
     func setOn(_ isOn: Bool)
+    /// Stops sharing for now, without changing what the user has turned on (SRV-001).
+    func setPaused(_ isPaused: Bool)
     func answer(_ device: DeviceQuestion.ID, isAllowed: Bool)
     /// Kvil asks again for every device.
     func forgetAnswers()
@@ -32,6 +34,8 @@ public protocol LibrarySharing: Sendable {
 public final class LibraryServer: LibrarySharing {
     private struct State {
         var policy: SharingPolicy
+        var isPaused: Bool
+        var isOpen: Bool { policy.isOpen && !isPaused }
         /// Where the running server can be reached.
         var port: UInt16?
         /// The network that the running server was started on.
@@ -61,15 +65,16 @@ public final class LibraryServer: LibrarySharing {
     private let stream = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
     private let work = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
 
+    /// Paused until `setPaused(false)`.
     public convenience init(defaults: UserDefaults = .standard, library: any ServedLibrary) {
         self.init(
-            defaults: defaults, library: library, networks: SystemNetwork(), searches: SearchSocket(),
+            defaults: defaults, library: library, isPaused: true, networks: SystemNetwork(), searches: SearchSocket(),
             identify: { await Neighbours.id(of: $0) }, name: { await Neighbours.name(of: $0) },
             isNear: { LocalNetwork.isNear($0) })
     }
 
     init(
-        defaults: UserDefaults, library: (any ServedLibrary)? = nil,
+        defaults: UserDefaults, library: (any ServedLibrary)? = nil, isPaused: Bool = false,
         networks: any NetworkSource, searches: any SearchListener,
         holding: Duration = .seconds(30), retries: [Duration] = [.seconds(5), .seconds(30), .seconds(60)],
         identify: @escaping DeviceAccess.Lookup, name: @escaping DeviceAccess.Lookup,
@@ -80,7 +85,7 @@ public final class LibraryServer: LibrarySharing {
         let policy = SharingPolicy(
             place: networks.place,
             networks: Set(defaults.stringArray(forKey: Key.networks) ?? []))
-        let locked = OSAllocatedUnfairLock(uncheckedState: State(policy: policy))
+        let locked = OSAllocatedUnfairLock(uncheckedState: State(policy: policy, isPaused: isPaused))
         self.locked = locked
         self.id = id
         self.defaults = OSAllocatedUnfairLock(uncheckedState: defaults)
@@ -103,7 +108,7 @@ public final class LibraryServer: LibrarySharing {
                 changed.yield()
             }
         ) { request in
-            let isOpen: @Sendable () -> Bool = { locked.withLock { $0.policy.isOpen } }
+            let isOpen: @Sendable () -> Bool = { locked.withLock { $0.isOpen } }
             guard let host = request.host, isOpen() else { return .silence }
             guard request.isMeantForThisAddress else {
                 Self.log.notice("refused a request that was meant for another address")
@@ -154,6 +159,7 @@ public final class LibraryServer: LibrarySharing {
     }
     public func changes() -> AsyncStream<Void> { stream.stream }
     public func setOn(_ isOn: Bool) { change { $0.policy.setOpen(isOn) } }
+    public func setPaused(_ isPaused: Bool) { change { $0.isPaused = isPaused } }
     public func answer(_ device: DeviceQuestion.ID, isAllowed: Bool) {
         access.answer(device, isAllowed)
     }
@@ -162,13 +168,13 @@ public final class LibraryServer: LibrarySharing {
     // MARK: - Running
 
     private func change(_ change: @Sendable (inout State) -> Void) {
-        let (old, new) = locked.withLock { state in
-            let old = state.policy
+        let (old, new, isSame) = locked.withLock { state in
+            let (old, wasPaused) = (state.policy, state.isPaused)
             change(&state)
-            return (old, state.policy)
+            return (old, state.policy, old == state.policy && wasPaused == state.isPaused)
         }
-        guard old != new else { return }
-        // Whoever was asking is on a network that is closed now.
+        guard !isSame else { return }
+        // Whoever was asking cannot reach Kvil now, or could not before.
         access.withdraw()
         if old.networks != new.networks {
             defaults.withLockUnchecked { $0.set(new.networks.sorted(), forKey: Key.networks) }
@@ -186,14 +192,14 @@ public final class LibraryServer: LibrarySharing {
     /// Starts or stops what the rules ask for. One at a time.
     private func reconcile() async {
         // Starting again would break off what a WiiM is fetching.
-        guard locked.withLock({ !$0.policy.isOpen || $0.startedAt != $0.policy.place || $0.port == nil })
+        guard locked.withLock({ !$0.isOpen || $0.startedAt != $0.policy.place || $0.port == nil })
         else { return }
         searches.stop()
-        http.stop()
+        http.stop(keepsPort: true)
         let place = locked.withLock { state in
             state.retry?.cancel()
             (state.port, state.startedAt, state.retry) = (nil, nil, nil)
-            return state.policy.isOpen ? state.policy.place : nil
+            return state.isOpen ? state.policy.place : nil
         }
         guard let place else {
             locked.withLock { ($0.hasFailed, $0.failures) = (false, 0) }
@@ -235,7 +241,7 @@ public final class LibraryServer: LibrarySharing {
         guard let search = ServerSearch(data) else { return }
         let matches = search.matches(server: id)
         guard !matches.isEmpty else { return }
-        let server = locked.withLock { $0.policy.isOpen ? $0.port : nil }
+        let server = locked.withLock { $0.isOpen ? $0.port : nil }
         // Last, because it looks up the Mac's networks, and most messages are not for Kvil (PERF-004).
         guard let server, isNear(host), let local = IPv4.localAddress(towards: host) else { return }
         Self.log.info("answered a search for \(search.target, privacy: .public)")

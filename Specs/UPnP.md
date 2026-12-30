@@ -6,6 +6,7 @@ Key invariants:
 - Implement both UPnP Media Server and Control Point.
 - Discover WiiM devices using Bonjour, and only on known networks or on request (WIIM-030, D-066).
 - The Media Server is off unless turned on for the network, and lets a device browse only after the user has allowed it, also a WiiM (SRV-002, SRV-003).
+- The Media Server stops when the last window closes, unless the user has chosen to keep it running (SRV-001, D-092). It is paused then: nothing is answered, and the choice for the network is kept.
 - The Media Server answers only devices on the shared networks themselves, and only requests whose `Host` field is missing or names the address they came to (D-069, D-091).
 - No simultaneous renderer playback or grouping in the initial scope.
 - Do not transcode.
@@ -46,7 +47,7 @@ Kvil uses WiiM's playlist service to play (D-058), UPnP for pause, seek, stop an
 - The number of an entry is its place, such as `artists/a5/12/345`. It never holds a name.
 - At most 200 entries are sent at a time. `TotalMatches` tells how many there are. Searching and sorting are not offered.
 - `UpdateID` changes with the library. A device that is not allowed always gets 1, because the number tells that something has changed.
-- Tracks are at `/track/<album>/<track>.<ending>` and album art at `/cover/<album>.jpg`. The addresses hold numbers and never a path. They stop working when Kvil is started again, because the port changes.
+- Tracks are at `/track/<album>/<track>.<ending>` and album art at `/cover/<album>.jpg`. The addresses hold numbers and never a path. They stop working when Kvil is started again, because the port changes. After a pause the port is the same, if possible.
 - Names are cut after 500 characters, and characters that XML cannot hold are left out.
 - What a device plays this way is played by the device itself. It does not count as listening, is not normalized, and does not keep the Mac awake.
 

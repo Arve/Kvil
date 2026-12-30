@@ -94,7 +94,8 @@ public final class HTTPServer: Sendable {
     }
     deinit { stop() }
 
-    /// Returns the port, chosen by the system. After a loss it is the same as before, if possible.
+    /// Returns the port, chosen by the system. After a loss, or a stop that keeps the port, it is the
+    /// same as before, if possible.
     @discardableResult
     public func start() async throws -> UInt16 {
         let (port, last) = state.withLockUnchecked { ($0.port, $0.lastPort) }
@@ -165,9 +166,10 @@ public final class HTTPServer: Sendable {
     /// Lets tests end it as the system would.
     var listener: NWListener? { state.withLockUnchecked { $0.listener } }
 
-    public func stop() {
+    /// - Parameter keepsPort: Whether devices may still use the addresses they have after the next start.
+    public func stop(keepsPort: Bool = false) {
         let old = state.withLockUnchecked { state in
-            defer { state = State() }
+            defer { state = State(lastPort: keepsPort ? state.lastPort : nil) }
             return state
         }
         old.listener?.cancel()

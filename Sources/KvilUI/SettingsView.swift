@@ -1,11 +1,20 @@
 import KvilPlayback
 import SwiftUI
 
-public struct SettingsView: View {
+/// The settings in their own window, which counts as an open window for sharing (SRV-001).
+public struct SettingsWindow: View {
     private let session: AppSession
     public init(session: AppSession) { self.session = session }
 
     public var body: some View {
+        SettingsView(session: session).background(WindowReader { session.attachSettings($0) })
+    }
+}
+
+struct SettingsView: View {
+    let session: AppSession
+
+    var body: some View {
         @Bindable var model = session.model
         @Bindable var session = session
         Form {

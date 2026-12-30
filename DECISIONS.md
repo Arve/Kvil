@@ -506,3 +506,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Rationale:** UPnP has no login. Public access would need accounts, sessions and constant security maintenance.
 - **Consequences:** Neither a local address, nor a request from the same machine, nor a hardware address proves who is asking. Routers, containers and proxies can hide the real source. Changing anything, or reading the listening history, needs a paired client. UPnP stays read-only (SRV-004). Kvil cannot prevent a user from exposing it by other means, and the documentation must say so.
 - **Requirements:** SRV-002, SRV-003, SRV-004
+
+## D-092 — Sharing stops with the last window
+- **Status:** Accepted (2026-12-30), built
+- **Decision:** The library server runs only while Kvil has an open window, unless the user has turned on "Keep sharing when all windows are closed", which is off by default. Settings counts as a window, and so does a minimized one. The choice to share on a network is kept meanwhile. If a new device asks while there is no window, the icon in the Dock bounces, and the question is shown when a window opens.
+- **Rationale:** Approved by the user. A closed window looks like a closed app, and a question about a new device was not seen before it went away.
+- **Consequences:** Music that was started from the WiiM Home app stops when the last window closes, because the WiiM fetches it from this server. Music that Kvil itself plays to a WiiM comes from another server and goes on.
+- **Requirements:** SRV-001, SRV-003

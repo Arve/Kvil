@@ -89,6 +89,7 @@
 "Album art that was not saved" = "Omslagsbilder som ikke ble lagret";
 "Album art that you chose, or that Kvil found online, is saved as cover.jpg beside the music. Images that are already there are never replaced, and your music files are not changed." = "Omslagsbilder som du har valgt, eller som Kvil har funnet på nettet, lagres som cover.jpg ved siden av musikken. Bilder som allerede finnes der, blir aldri erstattet, og musikkfilene dine endres ikke.";
 "Found at MusicBrainz, but the Cover Art Archive has no image." = "Funnet hos MusicBrainz, men Cover Art Archive har ikke noe bilde.";
+"Keep sharing when all windows are closed" = "Fortsett å dele når alle vinduer er lukket";
 "Kvil keeps the image. The files in your music folders are not changed." = "Kvil tar vare på bildet. Filene i musikkmappene dine endres ikke.";
 "Kvil’s own copy of the image cannot be read." = "Kvils egen kopi av bildet kan ikke leses.";
 "New" = "Nytt";
@@ -98,6 +99,7 @@
 "Not searched for yet." = "Ikke søkt etter ennå.";
 "Open" = "Åpne";
 "Open %@ in your browser?" = "Vil du åpne %@ i nettleseren?";
+"Otherwise sharing stops with the last window, and so does music that was started from the WiiM Home app." = "Ellers stopper delingen når det siste vinduet lukkes, og det gjør også musikk som ble startet fra WiiM Home-appen.";
 "Replace" = "Erstatt";
 "Replace the album art?" = "Vil du erstatte omslagsbildet?";
 "Save Album Art in Folders…" = "Lagre omslagsbilder i mappene …";
