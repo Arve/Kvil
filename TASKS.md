@@ -175,6 +175,15 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - **Files:** `FolderMonitor.swift`, `Library.swift`, `Sidecar.swift`, `Loudness.swift`.
   - **Tests:** `ScanCostTests.swift` (new). No existing test was changed.
 
+## Done: format, year and shortcuts
+- [x] **Format and year while playing, and clearer shortcuts** (UI-008, UI-038, META-017, KEY-006, KEY-007), 2026-12-30. Reported by the user, who approved the plan.
+  - The page from the playback bar shows genre, year and format like the page of the album. The full window player shows the year, and the format of the track that plays.
+  - The View menu has one full screen item, Ctrl-Cmd-F. macOS 27 adds its own when the menu is opened for the first time, although Kvil asks it not to. It is hidden, and Globe-F goes on working.
+  - The full window player is Cmd-Shift-F, no longer Cmd-Shift-N.
+  - **Files:** `PlayingView.swift`, `NowPlayingView.swift`, `AlbumView.swift`, `PlaybackBar.swift`, `AppDelegate.swift`.
+  - **Tests:** new ones in `PlayingPageTests.swift`, `PlaybackUITests.swift` and `WordingTests.swift`. What existing tests expect was not changed.
+  - [ ] The user checks the View menu and the three shortcuts.
+
 ## Paused: P6 part B, the media server
 Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
 - [x] **Stricter access** (SRV-002, SRV-003, D-069, D-091), 2026-12-30. No answers over a VPN or to requests meant for another address, and a WiiM is asked about like other devices. A question goes away after 2 minutes. Messages on the network that are not searches for Kvil cost no look at the Mac's networks (PERF-004).

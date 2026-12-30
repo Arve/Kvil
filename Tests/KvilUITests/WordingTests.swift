@@ -120,6 +120,9 @@ struct WordingTests {
         }
         #expect(PlaybackText.details(full, formats: ["FLAC"]) == "Jazz, Pop · 1959, reissued 1997 · Single · FLAC")
         #expect(PlaybackText.details(album(), formats: ["AAC", "MP3"]) == "", "Formats that differ are on each track")
+        #expect(PlaybackText.details(full, playing: track()) == "1959, reissued 1997 · FLAC")
+        #expect(PlaybackText.details(album(), playing: track { $0.format = nil }) == "")
+        #expect(PlaybackText.details(nil, playing: track()) == "FLAC")
         #expect(PlaybackText.years(album { ($0.date, $0.originalDate) = ("1959", "1997") }) == "1997")
         #expect(PlaybackText.years(album { $0.originalDate = "1959" }) == "1959")
         #expect(PlaybackText.years(album { $0.date = "May 1959" }) == nil)

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 
 @testable import KvilLibrary
@@ -20,6 +21,24 @@ struct PlaybackUITests {
             Notification(name: NSApplication.willFinishLaunchingNotification))
         #expect(
             UserDefaults.standard.object(forKey: "NSFullScreenMenuItemEverywhere") as? Bool == false)
+    }
+
+    @Test("KEY-006: the item that macOS adds later is hidden, but its shortcut goes on working")
+    func secondFullScreenItem() {
+        let delegate = AppDelegate()
+        delegate.applicationWillFinishLaunching(
+            Notification(name: NSApplication.willFinishLaunchingNotification))
+        let menu = NSMenu(title: "View")
+        let own = menu.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.performZoom), keyEquivalent: "f")
+        let system = menu.addItem(
+            withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen), keyEquivalent: "f")
+        #expect(!own.isHidden && system.isHidden && system.allowsKeyEquivalentWhenHidden)
+    }
+
+    @Test("KEY-006, KEY-007: the shortcuts for full screen and the full window player")
+    func fullShortcuts() {
+        #expect(PlaybackCommands.fullScreen == KeyboardShortcut("f", modifiers: [.command, .control]))
+        #expect(PlaybackCommands.fullWindowPlayer == KeyboardShortcut("f", modifiers: [.command, .shift]))
     }
 
     @Test("Durations are shown in minutes and seconds")

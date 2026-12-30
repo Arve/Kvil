@@ -1,3 +1,4 @@
+import KvilLibrary
 import KvilPlayback
 import SwiftUI
 
@@ -5,6 +6,14 @@ import SwiftUI
 struct NowPlayingView: View {
     let session: AppSession
     private var player: Player { session.player }
+    /// Year and format, which the queue does not know.
+    @ViewState private var facts = ""
+
+    private struct Reload: Equatable {
+        var album: Int64?
+        var track: Int64?
+        var revision: Int
+    }
 
     var body: some View {
         ZStack {
@@ -48,6 +57,15 @@ struct NowPlayingView: View {
         // The backdrop is always dark, whatever the system uses.
         .environment(\.colorScheme, .dark)
         .toolbar(removing: .title)
+        .task(id: Reload(
+            album: player.queue.current?.album.id, track: player.queue.currentTrack?.id,
+            revision: session.model.revision)
+        ) {
+            guard let album = player.queue.current?.album.id, let id = player.queue.currentTrack?.id else { return }
+            let track = await session.model.allTracks(album).first { $0.id == id }
+            guard !Task.isCancelled else { return }
+            facts = PlaybackText.details(session.model.albums.first { $0.id == album }, playing: track)
+        }
         .onAppear { session.setTitleBar(isClear: true) }
         .onDisappear { session.setTitleBar(isClear: false) }
     }
@@ -69,6 +87,7 @@ struct NowPlayingView: View {
             Button(album.title) { session.browser.showAlbum(album.id) }
                 .buttonStyle(.plain).font(.title2).foregroundStyle(.secondary).lineLimit(2)
                 .help("Show the album")
+            if !facts.isEmpty { Text(facts).font(.title3).foregroundStyle(.secondary).lineLimit(1) }
             LargeControls(player: player).padding(.top, 20)
             HStack(spacing: 20) {
                 OutputMenu(player: player)

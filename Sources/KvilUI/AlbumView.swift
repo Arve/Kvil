@@ -287,6 +287,11 @@ enum PlaybackText {
         return parts.joined(separator: " · ")
     }
 
+    /// For the full window player, such as "1959 · FLAC". The format is that of the track itself.
+    static func details(_ album: LibraryAlbum?, playing track: LibraryTrack?) -> String {
+        [album.flatMap(years), track?.format].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// Such as "1959, reissued 1997" (META-017). A single known year is shown as it is.
     static func years(_ album: LibraryAlbum) -> String? {
         guard let original = album.originalYear else { return album.year }

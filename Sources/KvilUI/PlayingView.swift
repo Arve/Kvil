@@ -97,7 +97,7 @@ struct PlayingView: View {
                     TrackRow(
                         track: track, albumArtist: entry.album.artist,
                         isCurrent: isCurrent && row.index == player.queue.trackIndex,
-                        showsFormat: false, session: session)
+                        showsFormat: formats(entry).count > 1, session: session)
                 } else {
                     HStack {
                         Text(playable.title).padding(.leading, 48)
@@ -116,6 +116,12 @@ struct PlayingView: View {
     }
 
     private static let insets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+
+    /// Empty until the tracks have been read.
+    private func formats(_ entry: PlaybackQueue.Entry) -> [String] {
+        guard let known = tracks[entry.album.id] else { return [] }
+        return PlaybackText.formats(entry.album.tracks.compactMap { known[$0.id] })
+    }
 
     private func track(_ row: Row, _ entries: [PlaybackQueue.Entry]) -> LibraryTrack? {
         guard let album = entries.first(where: { $0.id == row.entry })?.album,
@@ -140,7 +146,7 @@ struct PlayingView: View {
                 .buttonStyle(.plain).font(isCurrent ? .title2 : .title3).foregroundStyle(.tint)
                 .disabled(album?.artist == nil)
                 if let album {
-                    Text(PlaybackText.details(album)).font(.callout.weight(.medium))
+                    Text(PlaybackText.details(album, formats: formats(entry))).font(.callout.weight(.medium))
                         .foregroundStyle(.secondary)
                 }
                 if isCurrent { LargeControls(player: player).padding(.top, 12) }
