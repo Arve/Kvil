@@ -38,7 +38,7 @@ Key invariants:
 - A file that decodes to at least half a second less than it declares is a scan failure, because some decoders stop at damaged data without an error.
 - Any change of size or date discards a measurement, because only the full fingerprint proves that the audio is the same.
 - Logs match files by exact name. Unmatched rows are tried again when files in the folder change; known rows are not, because the audio may have changed since.
-- Sidecars (`Sidecar.swift`) are only written with `Library(writesSidecars:)`. The same results always give the same bytes, and the database keeps a digest of each file without its time, so unchanged files are not written again. All folders are checked when Kvil starts, after a scan of a whole music folder, and after albums have been regrouped. A scan of a single folder checks only that one. Changes that Kvil makes itself cause no scan.
+- Sidecars (`Sidecar.swift`) are only written with `Library(writesSidecars:)`. The same results always give the same bytes, and the database keeps a digest of each file without its time, so unchanged files are not written again. All folders are checked when Kvil starts, after a scan of a whole music folder, and after albums have been regrouped. A scan of a single folder checks only that one, and while Kvil measures, only the folders of the albums just measured are checked. Changes that Kvil makes itself cause no scan.
 - Values read from a sidecar are kept in `log_values` with their fingerprint. When the pass finds the same fingerprint, those values are used.
 - When a folder is renamed, the sidecar with the old name stays. Kvil never deletes files beside the music.
 - `Library(measuresLoudness:)` is off by default so that other tests do not wait for it.
