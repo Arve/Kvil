@@ -4,7 +4,6 @@ import SwiftUI
 
 public struct RootView: View {
     private let session: AppSession
-    @ViewState private var isChoosingFolders = false
     private var model: LibraryModel { session.model }
 
     public init(session: AppSession) { self.session = session }
@@ -14,7 +13,7 @@ public struct RootView: View {
             .frame(minWidth: 760, minHeight: 480)
             .background(WindowReader { session.attach($0) })
             .fileImporter(
-                isPresented: $isChoosingFolders, allowedContentTypes: [.folder],
+                isPresented: Bindable(session).isChoosingFolders, allowedContentTypes: [.folder],
                 allowsMultipleSelection: true
             ) { result in
                 if case .success(let urls) = result { model.addFolders(urls) }
@@ -39,19 +38,18 @@ public struct RootView: View {
             } description: {
                 Text("Choose the folders that hold your music. Your files are never changed.")
             } actions: {
-                Button("Add Music Folders…") { isChoosingFolders = true }
+                Button("Add Music Folders…") { session.chooseFolders() }
             }
         } else if session.browser.isNowPlaying {
             NowPlayingView(session: session)
         } else {
-            BrowserView(session: session) { isChoosingFolders = true }
+            BrowserView(session: session)
         }
     }
 }
 
 private struct BrowserView: View {
     let session: AppSession
-    let addFolders: () -> Void
     private var albums: [LibraryAlbum] { session.model.albums }
 
     var body: some View {
@@ -108,7 +106,7 @@ private struct BrowserView: View {
                 empty: "Albums appear here once a track has played to its end")
         case .favorites:
             FavoritesView(session: session)
-        case .folders: FolderBrowserView(session: session, addFolders: addFolders)
+        case .folders: FolderBrowserView(session: session)
         case nil: ContentUnavailableView("Choose a section", systemImage: "opticaldisc")
         }
     }

@@ -57,6 +57,9 @@ public final class AppSession {
     /// False while the window is closed or covered, or the display sleeps.
     private(set) var isWindowVisible = true
     private(set) var isFullScreen = false
+    private var isWindowClosed = false
+    /// The panel for music folders is open (LIB-001).
+    var isChoosingFolders = false
     /// The open Edit Info sheet.
     var editor: InfoEditor?
     var searchEditor: SearchEditor?
@@ -526,6 +529,7 @@ public final class AppSession {
     func attach(_ window: NSWindow?) {
         guard let window, window !== self.window else { return }
         self.window = window
+        setWindowClosed(false)
         applyAppearance()
         isFullScreen = window.styleMask.contains(.fullScreen)
         sharing?.attach(window)
@@ -537,7 +541,10 @@ public final class AppSession {
         ] {
             NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) {
                 [weak self, weak window] _ in
-                MainActor.assumeIsolated { self?.sharing?.attach(isOpen ? window : nil) }
+                MainActor.assumeIsolated {
+                    self?.sharing?.attach(isOpen ? window : nil)
+                    self?.setWindowClosed(!isOpen)
+                }
             }
         }
         for (name, value) in [
@@ -561,6 +568,25 @@ public final class AppSession {
                 MainActor.assumeIsolated { self?.handle(event) == true } ? nil : event
             }
         }
+    }
+
+    /// The panel belongs to the main window, which shows one sheet at a time.
+    var canChooseFolders: Bool {
+        model.isLoaded && model.openError == nil && !isWindowClosed
+            && editor == nil && searchEditor == nil && languageTarget == nil
+    }
+
+    /// Asks for music folders, from anywhere in Kvil (LIB-001).
+    func chooseFolders() {
+        guard canChooseFolders else { return }
+        // Settings can be in front.
+        window?.makeKeyAndOrderFront(nil)
+        isChoosingFolders = true
+    }
+
+    func setWindowClosed(_ value: Bool) {
+        isWindowClosed = value
+        if value { isChoosingFolders = false }
     }
 
     /// Lets the backdrop of Now Playing reach the top of the window.

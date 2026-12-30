@@ -31,6 +31,56 @@ struct StatusPageTests {
         #expect(FileManager.default.fileExists(atPath: shop.rig.folder.appending(path: "music/Alpha/1.aiff").path))
     }
 
+    @Test("LIB-001: folders can be added from the overview, and from the toolbar when a folder is chosen")
+    func addFolders() async throws {
+        let shop = try await Shop()
+        var asked = 0
+        let overview = Screen(LibraryStatusView(model: shop.rig.model, removedFromQueue: []) { asked += 1 })
+        await overview.waitFor("Folders")
+        try await overview.press("Add Music Folders…")
+        #expect(asked == 1)
+
+        let screen = shop.open(.folders)
+        await screen.waitFor("Overview")
+        func isInToolbar() -> Bool {
+            screen.views(NSView.self).first?.window?.toolbar?.items.contains { $0.label == "Add Folders" } == true
+        }
+        #expect(await soon(isInToolbar))
+        let folder = try #require(shop.rig.model.snapshot.roots.first?.path)
+        shop.session.browser.choose(folderRows: [folder])
+        await screen.waitUntilGone("Suggested albums")
+        #expect(await soon(isInToolbar))
+        #expect(!shop.session.isChoosingFolders)
+    }
+
+    @Test("LIB-001: the menu asks for folders, unless the window is closed or shows a sheet")
+    func addFoldersFromMenu() async throws {
+        let shop = try await Shop()
+        let session = shop.session
+        session.browser.isNowPlaying = true
+        #expect(session.canChooseFolders)
+        session.chooseFolders()
+        #expect(session.isChoosingFolders)
+
+        session.setWindowClosed(true)
+        #expect(!session.isChoosingFolders)
+        #expect(!session.canChooseFolders)
+        session.chooseFolders()
+        #expect(!session.isChoosingFolders)
+        session.setWindowClosed(false)
+        #expect(session.canChooseFolders)
+
+        await session.editInfo(try shop.album("Alpha"))
+        #expect(session.editor != nil)
+        #expect(!session.canChooseFolders)
+        session.editor = nil
+        #expect(session.canChooseFolders)
+
+        let unopened = LibraryModel(databaseURL: shop.rig.folder.appending(path: "none.sqlite"))
+        let early = AppSession(model: unopened, player: shop.rig.player, media: SilentMedia(), sleep: SleepGuard())
+        #expect(!early.canChooseFolders)
+    }
+
     @Test("META-009: album art is saved from the overview, which lists what is left")
     func albumArt() async throws {
         let shop = try await Shop()
