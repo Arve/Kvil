@@ -16,7 +16,7 @@ Refer to SRCH-001 to SRCH-022 of `../SPECIFICATION.md`, D-085, D-086 and D-087. 
 ## Syntax
 - A search is a list of terms, separated by spaces. Every term MUST match.
 - A term is a word, a phrase in quotation marks, a regular expression between slashes, or `operator:value`. A minus in front excludes it. There is no plus.
-- A value is text, several texts separated by commas (any of them), a phrase, a regular expression, a number, a range `a-b` with both ends included, `>a` or `<a`.
+- A value is text, several texts separated by commas (any of them), a phrase, a regular expression, a number, a range `a-b` with both ends included, `>a`, `<a`, `>=a` or `<=a`. `=>` and `=<` mean the same as the last two.
 - Only `peak` has negative numbers. The first minus belongs to the number, so `-3--1` is from −3 to −1.
 - `sort:value` orders the results. `.asc` or `.desc` after it chooses the direction. The direction without it is in `../Documentation/User/Search.md`: `dynamics` is highest first, decided by the user. What lacks the value comes last in both directions. An artist or a genre has the place of the first of its albums. An album has the median of its tracks, except where the table below says otherwise.
 - `kind:` limits the results to artists, albums, tracks or genres.

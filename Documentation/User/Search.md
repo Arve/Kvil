@@ -37,6 +37,8 @@ An operator searches in one kind of information. Write its name, a colon and wha
 | `bpm:73-113` | From 73 to 113, both included |
 | `bpm:>113` | More than 113 |
 | `bpm:<73` | Less than 73 |
+| `bpm:>=113` | 113 or more. `=>` works too |
+| `bpm:<=73` | 73 or less. `=<` works too |
 
 ### Sorting
 `sort:` lists the results by a value, instead of the best match first.

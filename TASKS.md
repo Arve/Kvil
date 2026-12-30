@@ -279,6 +279,8 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - [x] **Step 6, `peak:` and `sort:peak`** (SRCH-011, SRCH-018), 2026-12-30. The user has checked `sort:peak`. The ranges are only checked by automatic tests. True peak was measured already, so nothing is measured again and the database is unchanged.
   - **Files:** `SearchQuery.swift`, `SearchMeasurements.swift`, `SearchRun.swift`, `KindResults.swift`.
   - **Tests:** `PeakSearchTests.swift` (new). No existing test was changed.
+- [ ] **Step 7, `>=` and `<=`** (SRCH-011). Asked for by the user and built (2026-12-30), waiting for the user's check. `=>` and `=<` mean the same.
+  - **Files:** `SearchQuery.swift`. **Tests:** `OrEqualTests.swift` (new). No existing test was changed.
 - **Later, with Home:** the suggestions in Home are kept apart from saved searches for now (D-087).
 - Each step has its own branch. Remove what is finished from the note at the top of `Documentation/User/Search.md`.
 - **Later, documentation:** the developer documents could move to `Documentation/Developer`. A way to build the documentation for users comes after remote CI is set up.

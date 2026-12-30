@@ -347,8 +347,9 @@ struct SearchQuery {
     private static func limits(_ typed: String, _ field: SearchField) throws -> Limits? {
         var text = typed
         // The minus of a number that is still being typed: `-`, `>-` or `-3--`.
-        if field == .peak, text.last == "-", ["", ">", "<", "-"].contains(text.dropLast().suffix(1)) { text.removeLast() }
-        guard !text.isEmpty else { return nil }
+        if field == .peak, text.last == "-", ["", ">", "<", "=", "-"].contains(text.dropLast().suffix(1)) { text.removeLast() }
+        // An equals sign alone may become `=>`.
+        guard !text.isEmpty, text != "=" else { return nil }
         func number(_ text: Substring) throws -> Double {
             var text = text
             // Loudness is written without its minus (SRCH-016), but it does no harm.
@@ -369,12 +370,17 @@ struct SearchQuery {
             }
             return value * factor
         }
-        if let sign = text.first, sign == ">" || sign == "<" {
-            let rest = text.dropFirst()
+        let signs = text.prefix { "<>=".contains($0) }
+        if !signs.isEmpty {
+            // Both orders, because people write both.
+            guard let sign = signs.first(where: { $0 != "=" }), [">", "<", ">=", "<=", "=>", "=<"].contains(signs)
+            else { throw misunderstood }
+            let includesEnds = signs.count == 2
+            let rest = text.dropFirst(signs.count)
             guard !rest.isEmpty else { return nil }
             let value = try field == .length ? length(rest).seconds : number(rest)
             return sign == ">"
-                ? Limits(from: value, includesEnds: false) : Limits(to: value, includesEnds: false)
+                ? Limits(from: value, includesEnds: includesEnds) : Limits(to: value, includesEnds: includesEnds)
         }
         if let dash = text.dropFirst().firstIndex(of: "-") {
             let (low, high) = (text[..<dash], text[text.index(after: dash)...])
