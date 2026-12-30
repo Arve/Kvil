@@ -399,6 +399,7 @@ The application SHOULD import these as temporary values.
 | VIN-013 | The record takes the place of the cover in the Full Window Player. A button there and a setting MUST let the user show the cover instead (UI-010). The record is the default. |
 | VIN-014 | The label MUST be the album cover. Only an album without a cover has a label with its title and artist on two colours. There is no tonearm or turntable. |
 | VIN-015 | There MUST be no visible gap between tracks where the music goes on without a pause. |
+| VIN-016 | The full window player MAY hide an easter egg that is drawn from the groove data. It MUST NOT cost anything until it is found, MUST stand still when the music does, MUST be a still picture with Reduce Motion, and MUST have no flashes. |
 
 Only 12-inch record representations are permitted.
 - Up to 25 minutes: EP, 45 RPM.
@@ -590,6 +591,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | KEY-005 | Playback shortcuts MUST be the media keys, the volume shortcuts in KEY-002, Cmd-Left and Cmd-Right for the previous and next track, and Space for play and pause. While text is being edited, Cmd with an arrow MUST keep its text meaning. |
 | KEY-006 | Full screen MUST have the keyboard shortcut Ctrl-Cmd-F, and one item in the View menu. |
 | KEY-007 | The full window player MUST have the keyboard shortcut Cmd-Shift-F, as in Apple Music. |
+| KEY-008 | In the full window player, plain keys without a function MUST be silent, and Esc MUST close it. Shortcuts, Tab, and keys for a control that has the keyboard focus MUST still work. |
 | WIIM-015 | The WiiM volume control MUST be unavailable until the volume has been read from the device. |
 | WIIM-016 | When a WiiM is the selected output, the app MUST show what it is playing. |
 | SRV-001 | An option, off by default, MUST let the UPnP Media Server keep running after the last window closes, discoverable by compatible streamers. Devices going offline is acceptable. |

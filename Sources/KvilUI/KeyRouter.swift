@@ -29,3 +29,50 @@ enum KeyAction: Equatable {
         return context.acceptsTyping && isText ? .type(characters) : nil
     }
 }
+
+/// Plain keys in the full window player that nothing else uses (KEY-008). macOS plays the alert sound for
+/// a key that nobody takes.
+enum PlayerKey: Equatable {
+    case close
+    /// Taken, without doing anything.
+    case ignored
+    /// For macOS, or the control that has the focus.
+    case passed
+
+    /// - Parameters:
+    ///   - isGlobe: The Globe key is down. macOS also says so for arrows and other keys without a character.
+    static func action(for characters: String, isGlobe: Bool, isOnControl: Bool) -> PlayerKey {
+        // Nil for a key that waits for the next one, such as an accent.
+        let key = characters.unicodeScalars.first?.value
+        switch key {
+        case 0x1B: return .close
+        case 0x09, 0x19: return .passed  // Tab, also with Shift.
+        default: break
+        }
+        let isNamed = key.map { (0xF700...0xF8FF).contains($0) } ?? false
+        if isOnControl || isGlobe && !isNamed { return .passed }
+        return .ignored
+    }
+}
+
+/// Keys that have to come in the right order. A wrong one means starting again from the first.
+struct HiddenKeys: Equatable {
+    static let order: [String] =
+        [
+            NSUpArrowFunctionKey, NSUpArrowFunctionKey, NSDownArrowFunctionKey, NSDownArrowFunctionKey,
+            NSLeftArrowFunctionKey, NSRightArrowFunctionKey, NSLeftArrowFunctionKey, NSRightArrowFunctionKey,
+        ].map { String(UnicodeScalar($0)!) } + ["b", "a"]
+    private var found = 0
+
+    /// True when the last key is there.
+    mutating func take(_ characters: String) -> Bool {
+        guard characters.lowercased() == Self.order[found] else {
+            found = 0
+            return false
+        }
+        found += 1
+        guard found == Self.order.count else { return false }
+        found = 0
+        return true
+    }
+}
