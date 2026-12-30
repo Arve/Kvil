@@ -221,8 +221,7 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
   - **Files:** `ServedLibrary.swift` and `LibraryShelf.swift` (new), `ServerDescription.swift`, `LibraryServer.swift`, `MediaServer.swift` and `AppSession.swift`. The database is unchanged.
   - **Tests:** `LibraryShelfTests.swift` (new), and three more in `LibraryServerTests.swift`, whose helper can now hold a library. No existing test was changed.
   - **Performance:** with 8,000 albums, making the lists takes 0.05 seconds outside the main thread, and only when a device browses after a change. Nothing at rest.
-  - [x] Checked by the user on the real devices (2026-12-30): the five lists, album art, the order of tracks, the question for the WiiM, playback into the next track, and the filter for lossy music. The WiiM Home app asks for long lists in parts: Albums reached the last of 914, and the last of 467 with lossy music hidden.
-  - **Not reported:** jumping to a place in a track that was started from the app.
+  - [x] Checked by the user on the real devices (2026-12-30): the five lists, album art, the order of tracks, the question for the WiiM, jumping within a track, playback into the next track, and the filter for lossy music. The WiiM Home app asks for long lists in parts: Albums reached the last of 914, and the last of 467 with lossy music hidden.
 - [ ] **Step 4, `server-background`** (SRV-001). Sharing stops when the last window closes, with an option, off by default, to keep it running. Today it goes on without a window, and a question about a new device is then not seen before it goes away.
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
