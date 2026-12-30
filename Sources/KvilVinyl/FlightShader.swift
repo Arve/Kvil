@@ -100,7 +100,7 @@ enum FlightShader {
             float peak = pow(rough, 0.7 + 1.9 * slim) * (1 + 0.9 * slim);
             float z = (float(row - behind) - scene.place.x) * rowLength;
             // The furthest ones grow while the horizon still hides most of them.
-            float y = high * 62 * wall * (0.22 + 0.95 * peak) * smoothstep(550.0, 400.0, z)
+            float y = high * 62 * wall * (0.22 + 0.95 * peak) * smoothstep(550.0, 280.0, z)
                 + 0.6 * hash(spot + 31) * smoothstep(2.5, 6.0, far);
             float shake = (hash(spot + 57) - 0.5) * mix(0.5, 2.6, hard) * smoothstep(4.0, 9.0, far);
             // The world is round, so mountains rise over the horizon.

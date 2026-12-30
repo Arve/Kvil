@@ -16,7 +16,9 @@ public struct FlightMood: Equatable, Sendable {
 
     /// Rows for each second of music. A row is `FlightLand.length` long, and the ship about four wide.
     /// A picture must not move half a row, or the ground would seem to roll backwards.
-    var rate: Double { 7 * pow(4, pace) }
+    /// Calm music is serene: a fourteenth of the speed of the fastest.
+    var rate: Double { Self.fastest * pow(14, -pow(1 - pace, 1.5)) }
+    static let fastest = 28.0
 }
 
 /// A valley made from the groove data of an album. The left wall follows the left channel, and the

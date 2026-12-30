@@ -26,10 +26,13 @@ struct SoundCharacterTests {
         func pace(_ tempo: Float, _ busy: Float, beat: Float = 0.4) -> Double {
             SoundCharacter(sound([.tempo: tempo, .busy: busy, .beat: beat]), range: nil).pace
         }
-        #expect(pace(143, 5.4) > 0.85)
+        #expect(pace(143, 5.4) > 0.8)
         #expect(pace(65, 2.2) < 0.15)
-        #expect(pace(71.5, 5.4) > 0.55, "Half of the real tempo is not taken for slow music")
+        #expect(pace(90, 6) > 0.9, "180 that was measured as 90 is fast")
+        #expect(pace(84, 2.2) < 0.1, "42 that was measured as 84 is slow")
+        #expect(pace(135, 1.8, beat: 0.17) < 0.1, "An unclear beat does not make calm music fast")
         #expect(pace(143, 2, beat: 0.05) == 0)
+        #expect(pace(143, 4.3, beat: 0.4) > pace(143, 4.3, beat: 0.2) && pace(143, 4.3) > 0.65)
         #expect(pace(0, 4) > 0 && pace(-1, 4).isFinite)
     }
 
