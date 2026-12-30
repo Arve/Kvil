@@ -166,6 +166,15 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The user's review: works as expected. The picture is a little fainter, and lies in `Resources/turn-record.svg` for a designer.
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
+## Done: less work after small changes
+- [x] **Fewer checks after small changes** (PERF-004, LIB-002, LIB-008, NORM-037), 2026-12-30. Measured with an optimised build and 970 synthetic folders on this Mac, before and after:
+  - Opening an album in a folder without changes: 64 ms, now 5 ms. Every opened album on a network drive is checked like this. The next search: 4 ms, now under 1 ms.
+  - 50 changed folders: 0.9 s, now 0.5 s, with less than half the processor time.
+  - Scanning and measuring everything: a quarter less processor time.
+  - **How:** Kvil's own files cause no scans, a scan of one folder checks only that folder's loudness file, folders that change together are grouped together (at the end or every 10 seconds), and progress leaves the search index and the pages alone.
+  - **Files:** `FolderMonitor.swift`, `Library.swift`, `Sidecar.swift`, `Loudness.swift`.
+  - **Tests:** `ScanCostTests.swift` (new). No existing test was changed.
+
 ## Paused: P6 part B, the media server
 Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
 - [x] **Stricter access** (SRV-002, SRV-003, D-069, D-091), 2026-12-30. No answers over a VPN or to requests meant for another address, and a WiiM is asked about like other devices. A question goes away after 2 minutes. Messages on the network that are not searches for Kvil cost no look at the Mac's networks (PERF-004).

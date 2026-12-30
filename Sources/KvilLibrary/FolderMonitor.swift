@@ -16,8 +16,10 @@ final class FolderMonitor {
 
     private let stream: FSEventStreamRef
 
+    /// - Parameter ignoresOwn: Leaves out what this process changes itself, such as sidecars.
     init?(
-        folders: [String], latency: Double = 2, onChange: @escaping @Sendable ([Change]) -> Void
+        folders: [String], latency: Double = 2, ignoresOwn: Bool = false,
+        onChange: @escaping @Sendable ([Change]) -> Void
     ) {
         guard !folders.isEmpty else { return nil }
         let handler = Handler(onChange)
@@ -46,7 +48,8 @@ final class FolderMonitor {
                 nil, callback, &context, folders as CFArray,
                 FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency,
                 FSEventStreamCreateFlags(
-                    kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagWatchRoot))
+                    kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagWatchRoot
+                        | (ignoresOwn ? kFSEventStreamCreateFlagIgnoreSelf : 0)))
         else { return nil }
         self.stream = stream
         FSEventStreamSetDispatchQueue(stream, DispatchQueue(label: "io.github.arve.kvil.folder-monitor"))
