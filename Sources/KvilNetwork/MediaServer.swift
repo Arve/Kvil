@@ -13,7 +13,7 @@ public final class MediaServer: Sendable {
     /// How many times each track is being fetched right now.
     private let fetches: OSAllocatedUnfairLock<[String: Int]>
     private static let log = Logger(subsystem: "io.github.arve.kvil", category: "wiim")
-    private let server: HTTPServer
+    let server: HTTPServer
     private let listener: OSAllocatedUnfairLock<(path: String, onEvent: @Sendable () -> Void)?>
 
     public init() {

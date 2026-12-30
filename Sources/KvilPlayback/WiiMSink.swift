@@ -70,7 +70,7 @@ final class WiiMSink: NetworkOutput {
     private let wake: AsyncStream<Void>.Continuation
     private let tasks: [Task<Void, Never>]
 
-    init(directory: any WiiMDirectory, timing: Timing = Timing()) {
+    init(directory: any WiiMDirectory, server: MediaServer = MediaServer(), timing: Timing = Timing()) {
         self.directory = directory
         let (events, eventsIn) = AsyncStream.makeStream(of: SinkEvent.self)
         let (reports, reportsIn) = AsyncStream.makeStream(of: RendererReport.self)
@@ -80,7 +80,7 @@ final class WiiMSink: NetworkOutput {
         self.reports = reports
         self.wake = wake
         let worker = Worker(
-            wish: wish, directory: directory, timing: timing, wake: wake, events: eventsIn,
+            wish: wish, directory: directory, server: server, timing: timing, wake: wake, events: eventsIn,
             reports: reportsIn)
         self.worker = worker
         let wish = wish
@@ -228,7 +228,7 @@ private actor Worker {
     private var otherAt = ContinuousClock.now
     private let events: AsyncStream<SinkEvent>.Continuation
     private let reports: AsyncStream<RendererReport>.Continuation
-    private let server = MediaServer()
+    private let server: MediaServer
 
     /// The output in use, also while it cannot be reached.
     private var output: String?
@@ -295,12 +295,13 @@ private actor Worker {
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
     init(
-        wish: WiiMSink.Wishes, directory: any WiiMDirectory, timing: WiiMSink.Timing,
+        wish: WiiMSink.Wishes, directory: any WiiMDirectory, server: MediaServer, timing: WiiMSink.Timing,
         wake: AsyncStream<Void>.Continuation, events: AsyncStream<SinkEvent>.Continuation,
         reports: AsyncStream<RendererReport>.Continuation
     ) {
         self.wish = wish
         self.directory = directory
+        self.server = server
         self.timing = timing
         self.wake = wake
         self.events = events
@@ -366,6 +367,11 @@ private actor Worker {
             let device = try await directory.open(output)
             self.device = device
             wish.withLock { if $0.output == output { $0.localHost = device.localHost } }
+        } else if let now = try? await server.start(), now != port {
+            // The server had stopped by itself, and could not get its old port back. The device has
+            // addresses that lead nowhere, so it gets a new playlist the next time it is told to play.
+            note("a new port for the files")
+            (port, playlist, offer, subscribedAt) = (now, nil, nil, nil)
         }
         try await subscribe()
     }

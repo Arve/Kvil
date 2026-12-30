@@ -47,42 +47,84 @@ public struct HTTPResponse: Sendable {
 /// A small HTTP server. Answers one request on each connection.
 public final class HTTPServer: Sendable {
     public typealias Handler = @Sendable (HTTPRequest) async -> HTTPResponse
+    /// More connections than this are hung up on before anything is read. macOS lets an app have 256
+    /// files and connections open, and a connection that sends a file takes two of them. Kvil has two
+    /// servers.
+    struct Limits {
+        var total = 48
+        var perDevice = 12
+        /// How long a device may take to receive an answer that is not a file. Files have no limit,
+        /// because a player that is paused stops reading, also for hours.
+        var patience = 30.0
+    }
     private static let bodyLimit = 1_000_000
     private static let step = 262_144
+    private static let log = Logger(subsystem: "io.github.arve.kvil", category: "http")
 
     private let handler: Handler
     private let accepts: @Sendable (_ host: String?) -> Bool
+    private let limits: Limits
+    private let onLoss: @Sendable () -> Void
     private let queue = DispatchQueue(label: "io.github.arve.kvil.http.server")
     private struct State {
         var listener: NWListener?
+        /// Nil while nobody can connect.
         var port: UInt16?
-        var connections: [ObjectIdentifier: Connection] = [:]
+        /// Tried first after a loss, because devices may have been given addresses with it.
+        var lastPort: UInt16?
+        var connections: [ObjectIdentifier: (connection: Connection, host: String?)] = [:]
     }
     private let state = OSAllocatedUnfairLock(uncheckedState: State())
 
     public convenience init(handler: @escaping Handler) {
         self.init(accepts: { _ in true }, handler: handler)
     }
-    /// - Parameter accepts: Whether a device at an IPv4 address gets any answer. Asked before anything
-    ///   is read.
-    init(accepts: @escaping @Sendable (_ host: String?) -> Bool, handler: @escaping Handler) {
+    /// - Parameters:
+    ///   - accepts: Whether a device at an IPv4 address gets any answer. Asked before anything is read.
+    ///   - onLoss: Called when nobody can connect any more, although `stop` was not called. `start`
+    ///     works again then.
+    init(
+        accepts: @escaping @Sendable (_ host: String?) -> Bool, limits: Limits = Limits(),
+        onLoss: @escaping @Sendable () -> Void = {}, handler: @escaping Handler
+    ) {
         self.accepts = accepts
+        self.limits = limits
+        self.onLoss = onLoss
         self.handler = handler
     }
     deinit { stop() }
 
-    /// Returns the port, chosen by the system.
+    /// Returns the port, chosen by the system. After a loss it is the same as before, if possible.
     @discardableResult
     public func start() async throws -> UInt16 {
-        if let port = state.withLockUnchecked({ $0.port }) { return port }
-        let listener = try NWListener(using: .tcp)
+        let (port, last) = state.withLockUnchecked { ($0.port, $0.lastPort) }
+        if let port { return port }
+        if let last, let port = try? await listen(on: last) { return port }
+        return try await listen(on: nil)
+    }
+
+    private func listen(on wanted: UInt16?) async throws -> UInt16 {
+        let listener: NWListener
+        if let wanted, let port = NWEndpoint.Port(rawValue: wanted) {
+            // Files that are still being sent occupy the port otherwise.
+            let parameters = NWParameters.tcp
+            parameters.allowLocalEndpointReuse = true
+            listener = try NWListener(using: parameters, on: port)
+        } else {
+            listener = try NWListener(using: .tcp)
+        }
         listener.newConnectionHandler = { [weak self] raw in self?.accept(raw) }
-        let port: UInt16 = try await withCheckedThrowingContinuation { done in
-            listener.stateUpdateHandler = { [weak listener] state in
+        return try await withCheckedThrowingContinuation { done in
+            listener.stateUpdateHandler = { [weak self, weak listener] state in
                 switch state {
                 case .ready:
-                    listener?.stateUpdateHandler = nil
-                    done.resume(returning: listener?.port?.rawValue ?? 0)
+                    guard let self, let listener else { return done.resume(throwing: CancellationError()) }
+                    let port = listener.port?.rawValue ?? 0
+                    self.state.withLockUnchecked {
+                        ($0.listener, $0.port, $0.lastPort) = (listener, port, port)
+                    }
+                    self.watch(listener)
+                    done.resume(returning: port)
                 case .waiting(let error), .failed(let error):
                     listener?.stateUpdateHandler = nil
                     listener?.cancel()
@@ -95,12 +137,33 @@ public final class HTTPServer: Sendable {
             }
             listener.start(queue: queue)
         }
-        state.withLockUnchecked {
-            $0.listener = listener
-            $0.port = port
-        }
-        return port
     }
+
+    /// The system can end a listener at any time. What is being sent goes on.
+    private func watch(_ listener: NWListener) {
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
+            switch state {
+            case .waiting, .failed, .cancelled: break
+            default: return
+            }
+            guard let listener else { return }
+            listener.stateUpdateHandler = nil
+            listener.cancel()
+            let isLost = self?.state.withLockUnchecked { state in
+                // Otherwise it was stopped on purpose.
+                guard state.listener === listener else { return false }
+                (state.listener, state.port) = (nil, nil)
+                return true
+            }
+            guard let self, isLost == true else { return }
+            Self.log.error("the server stopped by itself: \(String(describing: state), privacy: .public)")
+            self.onLoss()
+        }
+    }
+
+    var connectionCount: Int { state.withLockUnchecked { $0.connections.count } }
+    /// Lets tests end it as the system would.
+    var listener: NWListener? { state.withLockUnchecked { $0.listener } }
 
     public func stop() {
         let old = state.withLockUnchecked { state in
@@ -108,13 +171,24 @@ public final class HTTPServer: Sendable {
             return state
         }
         old.listener?.cancel()
-        for connection in old.connections.values { connection.close() }
+        for (connection, _) in old.connections.values { connection.close() }
     }
 
     private func accept(_ raw: NWConnection) {
-        guard accepts(Self.host(raw.endpoint)) else { return raw.cancel() }
+        let host = Self.host(raw.endpoint)
+        guard accepts(host) else { return raw.cancel() }
         let connection = Connection(raw)
-        state.withLockUnchecked { $0.connections[ObjectIdentifier(connection)] = connection }
+        let hasRoom = state.withLockUnchecked { state in
+            guard state.connections.count < limits.total,
+                state.connections.values.count(where: { $0.host == host }) < limits.perDevice
+            else { return false }
+            state.connections[ObjectIdentifier(connection)] = (connection, host)
+            return true
+        }
+        guard hasRoom else {
+            Self.log.debug("too many connections")
+            return raw.cancel()
+        }
         Task { [weak self] in
             // Its own queue, because reading from a network share can block.
             let work = DispatchQueue(label: "io.github.arve.kvil.http.connection", qos: .userInitiated)
@@ -136,6 +210,11 @@ public final class HTTPServer: Sendable {
         late.cancel()
         let response = await handler(request)
         guard response.status != 0 else { return }
+        let stuck = DispatchWorkItem { connection.raw.forceCancel() }
+        if case .data = response.body {
+            work.asyncAfter(deadline: .now() + limits.patience, execute: stuck)
+        }
+        defer { stuck.cancel() }
         try await Self.send(response, request, connection, work)
     }
 

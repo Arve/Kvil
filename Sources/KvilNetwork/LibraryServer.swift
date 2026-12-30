@@ -37,6 +37,9 @@ public final class LibraryServer: LibrarySharing {
         /// The network that the running server was started on.
         var startedAt: NetworkPlace?
         var hasFailed = false
+        /// Tries in a row that did not work.
+        var failures = 0
+        var retry: Task<Void, Never>?
     }
     private enum Key {
         static let networks = "sharingNetworks"
@@ -51,7 +54,9 @@ public final class LibraryServer: LibrarySharing {
     private let isNear: @Sendable (_ host: String) -> Bool
     /// Stays the same, so that players recognise the server.
     let id: String
-    private let http: HTTPServer
+    let http: HTTPServer
+    /// How long to wait before each new try after a failure. The last one is repeated.
+    private let retries: [Duration]
     private let access: DeviceAccess
     private let stream = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
     private let work = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
@@ -65,7 +70,7 @@ public final class LibraryServer: LibrarySharing {
 
     init(
         defaults: UserDefaults, networks: any NetworkSource, searches: any SearchListener,
-        holding: Duration = .seconds(30),
+        holding: Duration = .seconds(30), retries: [Duration] = [.seconds(5), .seconds(30), .seconds(60)],
         identify: @escaping DeviceAccess.Lookup, name: @escaping DeviceAccess.Lookup,
         isNear: @escaping @Sendable (_ host: String) -> Bool
     ) {
@@ -81,13 +86,22 @@ public final class LibraryServer: LibrarySharing {
         self.networks = networks
         self.searches = searches
         self.isNear = isNear
+        self.retries = retries
+        let again = work.continuation
         let changed = stream.continuation
         let access = DeviceAccess(
             defaults: defaults, holding: holding, identify: identify, name: name,
             changed: { changed.yield() })
         self.access = access
         // Also a VPN leads to this Mac, but only the networks themselves are shared with (D-091).
-        http = HTTPServer(accepts: { $0.map(isNear) ?? false }) { request in
+        http = HTTPServer(
+            accepts: { $0.map(isNear) ?? false },
+            onLoss: {
+                locked.withLock { ($0.port, $0.startedAt, $0.hasFailed) = (nil, nil, true) }
+                Self.retry(locked, after: retries, again)
+                changed.yield()
+            }
+        ) { request in
             let isOpen: @Sendable () -> Bool = { locked.withLock { $0.policy.isOpen } }
             guard let host = request.host, isOpen() else { return .silence }
             guard request.isMeantForThisAddress else {
@@ -113,6 +127,7 @@ public final class LibraryServer: LibrarySharing {
     }
     deinit {
         work.continuation.finish()
+        locked.withLock { $0.retry?.cancel() }
         searches.stop()
         http.stop()
     }
@@ -164,14 +179,17 @@ public final class LibraryServer: LibrarySharing {
     /// Starts or stops what the rules ask for. One at a time.
     private func reconcile() async {
         // Starting again would break off what a WiiM is fetching.
-        guard locked.withLock({ !$0.policy.isOpen || $0.startedAt != $0.policy.place }) else { return }
+        guard locked.withLock({ !$0.policy.isOpen || $0.startedAt != $0.policy.place || $0.port == nil })
+        else { return }
         searches.stop()
         http.stop()
         let place = locked.withLock { state in
-            (state.port, state.startedAt, state.hasFailed) = (nil, nil, false)
+            state.retry?.cancel()
+            (state.port, state.startedAt, state.retry) = (nil, nil, nil)
             return state.policy.isOpen ? state.policy.place : nil
         }
         guard let place else {
+            locked.withLock { ($0.hasFailed, $0.failures) = (false, 0) }
             Self.log.notice("not sharing")
             return
         }
@@ -179,14 +197,30 @@ public final class LibraryServer: LibrarySharing {
             let port = try await http.start()
             locked.withLock { $0.port = port }
             try searches.start { [weak self] data, host, port in self?.heard(data, host, port) }
-            locked.withLock { $0.startedAt = place }
+            locked.withLock { ($0.startedAt, $0.hasFailed, $0.failures) = (place, false, 0) }
             Self.log.notice("sharing")
         } catch {
             http.stop()
             locked.withLock { ($0.port, $0.hasFailed) = (nil, true) }
             Self.log.error("could not share: \(error, privacy: .public)")
+            Self.retry(locked, after: retries, work.continuation)
         }
         stream.continuation.yield()
+    }
+
+    private static func retry(
+        _ locked: OSAllocatedUnfairLock<State>, after waits: [Duration],
+        _ work: AsyncStream<Void>.Continuation
+    ) {
+        locked.withLock { state in
+            let wait = waits[min(state.failures, waits.count - 1)]
+            state.failures += 1
+            state.retry?.cancel()
+            state.retry = Task {
+                try? await Task.sleep(for: wait)
+                if !Task.isCancelled { work.yield() }
+            }
+        }
     }
 
     /// Every device on an open network gets an answer (D-069).

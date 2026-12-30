@@ -70,10 +70,12 @@ struct LibraryServerTests {
             var heard: (@Sendable (Data, String, UInt16) -> Void)?
             var answers: [String] = []
             var fails = false
+            var starts = 0
         }
         let state = OSAllocatedUnfairLock(uncheckedState: State())
         func start(_ heard: @escaping @Sendable (Data, String, UInt16) -> Void) throws {
             try state.withLockUnchecked {
+                $0.starts += 1
                 if $0.fails { throw POSIXError(.EADDRINUSE) }
                 $0.heard = heard
             }
@@ -105,26 +107,28 @@ struct LibraryServerTests {
         let suite = "kvil-test-\(UUID())"
         let defaults: UserDefaults
         private(set) var server: LibraryServer
+        let retries: [Duration]
         /// - Parameter isAllowed: The user has allowed the device before.
-        init(isAllowed: Bool = false) {
+        init(isAllowed: Bool = false, retries: [Duration] = [.seconds(60)]) {
+            self.retries = retries
             defaults = UserDefaults(suiteName: suite)!
             if isAllowed { defaults.set(["phone": true], forKey: "sharingAnswers") }
-            server = Self.make(defaults, network, searches, device, near, lookups)
+            server = Self.make(defaults, network, searches, device, near, lookups, retries)
         }
         deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
         func restart() {
             searches = FakeSearches()
-            server = Self.make(defaults, network, searches, device, near, lookups)
+            server = Self.make(defaults, network, searches, device, near, lookups, retries)
         }
         private static func make(
             _ defaults: UserDefaults, _ network: FakeNetwork, _ searches: FakeSearches,
             _ device: OSAllocatedUnfairLock<String?>,
             _ near: OSAllocatedUnfairLock<Set<String>>,
-            _ lookups: OSAllocatedUnfairLock<Int>
+            _ lookups: OSAllocatedUnfairLock<Int>, _ retries: [Duration]
         ) -> LibraryServer {
             LibraryServer(
                 defaults: defaults, networks: network, searches: searches,
-                holding: .milliseconds(300), identify: { _ in device.withLock { $0 } },
+                holding: .milliseconds(300), retries: retries, identify: { _ in device.withLock { $0 } },
                 name: { _ in "iphone" },
                 isNear: { host in
                     lookups.withLock { $0 += 1 }
@@ -377,6 +381,40 @@ struct LibraryServerTests {
         s.server.setOn(false)
         s.server.setOn(true)
         #expect(await eventually { s.searches.isListening && !s.server.state.hasFailed })
+    }
+
+    @Test("SRV-002: a server that cannot start tries again by itself, until it is turned off")
+    func retrying() async throws {
+        let s = Setup(retries: [.milliseconds(20), .milliseconds(50)])
+        s.searches.state.withLockUnchecked { $0.fails = true }
+        s.server.setOn(true)
+        #expect(await eventually { s.server.state.hasFailed })
+        #expect(await eventually { s.searches.state.withLockUnchecked { $0.starts } >= 4 })
+        s.searches.state.withLockUnchecked { $0.fails = false }
+        #expect(await s.isFound() && !s.server.state.hasFailed)
+
+        s.searches.state.withLockUnchecked { $0.fails = true }
+        s.server.http.listener?.cancel()
+        #expect(await eventually { s.server.state.hasFailed })
+        s.server.setOn(false)
+        try await Task.sleep(for: .milliseconds(100))
+        let starts = s.searches.state.withLockUnchecked { $0.starts }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(s.searches.state.withLockUnchecked { $0.starts } == starts && !s.server.state.hasFailed)
+    }
+
+    @Test("SRV-002: a server that the system ends says so at once, and comes back by itself")
+    func loss() async throws {
+        let s = Setup(isAllowed: true, retries: [.milliseconds(300)])
+        s.server.setOn(true)
+        #expect(await s.isFound())
+        let answers = s.searches.answers.count
+        s.server.http.listener?.cancel()
+        #expect(await eventually { s.server.state.hasFailed })
+        s.searches.search()
+        #expect(s.searches.answers.count == answers, "No address that leads nowhere")
+        #expect(await s.isFound() && !s.server.state.hasFailed)
+        #expect(try await HTTPClient(timeout: 2).request(try #require(s.location)).status == 200)
     }
 
     @Test("WIIM-001: the description is complete, and the empty library can be browsed")
