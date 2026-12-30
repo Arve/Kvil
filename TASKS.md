@@ -177,7 +177,7 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - **Tests:** `ScanCostTests.swift` (new). No existing test was changed.
 
 ## Done: music folders are easier to add
-- **Status:** built (2026-12-30), waiting for the user's check. Reported by the user, who could not find how to add folders: the button was only in the toolbar of the Overview. The user approved the plan.
+- **Status:** complete (2026-12-30), checked by the user from all three places. Reported by the user, who could not find how to add folders: the button was only in the toolbar of the Overview. The user approved the plan.
 - **Requirement:** LIB-001.
 - **Now:** the + button is in the toolbar everywhere in Music Folders, the Overview has a button below the folders, and the File menu has Add Music Folders.
 - **Files:** `AppSession.swift`, `RootView.swift`, `FolderBrowserView.swift`, `LibraryStatusView.swift` and `PlaybackBar.swift`.
