@@ -329,6 +329,7 @@ public final class LibraryModel {
 
     /// How loud each track is over time, for the vinyl record (VIN-011).
     func grooves(_ tracks: [Int64]) async -> [Int64: Data] { await library?.grooves(tracks) ?? [:] }
+    func characters(_ tracks: [Int64]) async -> [Int64: SoundCharacter] { await library?.characters(tracks) ?? [:] }
 
     func coverData(_ album: Int64, _ size: CoverStore.Size) async -> Data? {
         await library?.covers.cover(album, size)
