@@ -4,7 +4,6 @@ import SwiftUI
 /// The selected music folders as a tree, beside what is in them (UI-011).
 struct FolderBrowserView: View {
     let session: AppSession
-    let addFolders: () -> Void
 
     private var browser: Browser { session.browser }
     private static let overview = Browser.overviewRow
@@ -14,6 +13,10 @@ struct FolderBrowserView: View {
             tree.frame(width: 280)
             Divider()
             detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .toolbar {
+            Button("Add Folders", systemImage: "plus") { session.chooseFolders() }
+                .help("Add Music Folders…")
         }
         .task(id: session.model.revision) {
             if let tree = await session.model.folderTree() { browser.setTree(tree) }
@@ -87,7 +90,7 @@ struct FolderBrowserView: View {
     @ViewBuilder private var detail: some View {
         if browser.selectedFolders.isEmpty {
             LibraryStatusView(
-                model: session.model, removedFromQueue: session.queueNotice.titles, addFolders: addFolders,
+                model: session.model, removedFromQueue: session.queueNotice.titles, addFolders: session.chooseFolders,
                 saver: session.artSaver, showInFinder: session.showInFinder)
         } else {
             FolderDetailView(folders: browser.selectedFolders, session: session)

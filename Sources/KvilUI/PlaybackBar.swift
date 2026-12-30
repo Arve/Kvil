@@ -215,7 +215,10 @@ public struct PlaybackCommands: Commands {
 
     public var body: some Commands {
         // One player and one place in the library, so a second window would only mirror the first.
-        CommandGroup(replacing: .newItem) {}
+        CommandGroup(replacing: .newItem) {
+            Button("Add Music Folders…") { session.chooseFolders() }
+                .disabled(!session.canChooseFolders)
+        }
         CommandGroup(after: .textEditing) {
             Button("Find") {
                 session.browser.isNowPlaying = false

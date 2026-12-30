@@ -176,6 +176,13 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - **Files:** `FolderMonitor.swift`, `Library.swift`, `Sidecar.swift`, `Loudness.swift`.
   - **Tests:** `ScanCostTests.swift` (new). No existing test was changed.
 
+## Done: music folders are easier to add
+- **Status:** built (2026-12-30), waiting for the user's check. Reported by the user, who could not find how to add folders: the button was only in the toolbar of the Overview. The user approved the plan.
+- **Requirement:** LIB-001.
+- **Now:** the + button is in the toolbar everywhere in Music Folders, the Overview has a button below the folders, and the File menu has Add Music Folders.
+- **Files:** `AppSession.swift`, `RootView.swift`, `FolderBrowserView.swift`, `LibraryStatusView.swift` and `PlaybackBar.swift`.
+- **Tests:** 2 new in `StatusPageTests`. No existing test was changed. The menu item itself and the panel are not tested automatically (`Tests/README.md`).
+
 ## Done: silent keys and an easter egg
 - [x] **Keys without a function are silent in the full window player, and Esc closes it** (KEY-008), 2026-12-30. Reported by the user, who approved the plan. macOS played the alert sound for them.
 - [x] **An easter egg in the full window player** (VIN-016), 2026-12-30. The user's idea, who approved the plan. See `Specs/VINYL.md`. It uses the groove data that is there, so nothing is analysed again.

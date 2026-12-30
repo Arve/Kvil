@@ -24,6 +24,7 @@ struct LibraryStatusView: View {
                 ForEach(snapshot.roots) { root in
                     FolderRow(root: root) { model.removeFolder(root) }
                 }
+                Button("Add Music Folders…", action: addFolders)
             }
             if !removedFromQueue.isEmpty {
                 Section("Removed from the queue") {
@@ -58,7 +59,6 @@ struct LibraryStatusView: View {
             }
         }
         .toolbar {
-            Button("Add Folders", systemImage: "plus", action: addFolders)
             Button("Rescan", systemImage: "arrow.clockwise") { model.rescan() }
                 .disabled(snapshot.scan != nil)
         }

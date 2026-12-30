@@ -14,6 +14,7 @@ Key invariants:
 - The large controls are always one row (UI-027). In a small window the gaps and the volume get smaller.
 - Tooltips (UI-049): in SwiftUI the tooltip of a whole row replaces those of the buttons in it. So the path is on the rest of the row, not on the row itself. The delay is `NSInitialToolTipDelay`, which `AppDelegate` registers for Kvil only. Apple does not document it. Without it, the delay is 1.5 seconds.
 - Music Folders shows a folder tree with an Overview for scanning, suggestions and unreadable files. A folder without tracks of its own shows the albums below it.
+- Music folders are added (LIB-001) with the + button in the toolbar of Music Folders, also when a folder is chosen, with a button below the folders in the Overview, and with Add Music Folders in the File menu. The menu item is disabled while the main window is closed or shows a sheet.
 - A list reports only changes of its choice, so `onChosenRowClick` watches for clicks on the section that is already chosen (UI-047). It leaves the click to the list.
 - Search is described in `SEARCH.md`.
 - Pages reload on `LibraryModel.revision`, not on the snapshot, because a correction can leave all counts the same.
