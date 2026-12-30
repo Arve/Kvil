@@ -1,6 +1,6 @@
 # Visualizers
 
-**Status:** a discussion (2026-12-30), not requirements. Nothing here is approved for implementation. The open questions are in TBD-026 of `../SPECIFICATION.md`. The words MUST and SHOULD are not used here on purpose.
+**Requirements:** VIS-001 to VIS-004 in section 21 of `../SPECIFICATION.md`. Not started. The open questions are in TBD-026. The rest of this file is background and ideas from a discussion (2026-12-30), and is not approved for implementation. The words MUST and SHOULD are not used here on purpose.
 
 ## What the user wants
 - Visualizers become a proper feature of Kvil. The idea came from using the easter egg (VIN-016).

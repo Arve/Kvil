@@ -20,7 +20,7 @@
   - **To check in the documentation of Hue:** rooms, scenes, slow fades, how to read and restore the state of the lights, and how often changes may be sent.
 - [x] P13 — Album art (META-023 to META-025, UI-021, UI-043, D-078): any image format in folders, and a search for missing album art that the user starts, for an album or for folders.
 - [x] P14 — Translation of the interface, following the language in macOS, with a preference to override it (UI-040 to UI-042). In Bokmål and Nynorsk.
-- [ ] P15 — Visualizers, chosen for an album, an artist or as the default. Only discussed so far (`Specs/VISUALIZERS.md`). Decide with the user first (TBD-026).
+- [ ] P15 — Visualizers, chosen for an album, an artist or as the default. After the first public release (VIS-001 to VIS-004, `Specs/VISUALIZERS.md`). Decide what is open with the user first (TBD-026).
 
 ### P7 — Recommendations
 - **Status:** in progress. The method for similarity is tested and chosen. The full pass analyses the sound, and album pages show similar albums.
@@ -415,18 +415,26 @@ Asked for by the user (2026-12-27), D-082. Two small branches.
   - **Tests:** `Scripts/test.sh`, 383 pass (3 new). No existing test from before these steps was changed.
 
 ## Before the public alpha
-Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
-- [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
-- [ ] **Security review** of the whole app: everything that Kvil reads from files, devices and websites, and everything that it offers on the network. Asked for by the user (2026-12-30). No release while a finding is open (`AGENTS.md`).
-- [ ] **Accessibility review.** Tooltips and names for VoiceOver on controls that are only symbols are done (UI-049).
-- [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Kvil stops, and the user has to choose the WiiM and press Play again. This matters most if Kvil comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
-- [ ] **"Tune my recommendations"**: a feature that lets users make recommendations specific to their own collection. The method has only been tested with one listener and one collection. A starting point is the third test in `Specs/RECOMMENDATIONS.md`: Kvil shows artists from the user's own library, the user says what fits, and Kvil adapts. Everything stays on the Mac. Needs a design with the user first. Let a few people with other collections try it.
-- [ ] **Albums with several artists** (TBD-017). Needs a design first.
-- [ ] **Joining and separating artists by hand** (TBD-015), with "Merge with" where there are close candidates. Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
+This is the first public release. The order is a suggestion (2026-12-30), after what matters most to ordinary users, and the user has not confirmed it. Nothing here blocks another task today. If that changes, the other task is marked as blocked (`AGENTS.md`).
+1. [ ] **Security review** of the whole app: everything that Kvil reads from files, devices and websites, and everything that it offers on the network. Asked for by the user (2026-12-30). No release while a finding is open (`AGENTS.md`).
+2. [ ] **Accessibility review.** Tooltips and names for VoiceOver on controls that are only symbols are done (UI-049).
+3. [ ] **Come back after losing the network** (WIIM-029, TBD-016). Today Kvil stops, and the user has to choose the WiiM and press Play again. This matters most if Kvil comes to iPhone or iPad, where people walk out of range and back. What to do when the network is back is decided in D-064. Needs the user's test on the real device.
+4. [ ] **Simple mixtapes** (QUE-004, MIX-001, MIX-002, NORM-031, NORM-033): made by hand, with "Add to Mixtape". Most people expect some kind of playlist in a music player. Needs a design first (TBD-027).
+5. [ ] **Albums with several artists** (TBD-017). Needs a design first.
+6. [ ] **Joining and separating artists by hand** (TBD-015), with "Merge with" where there are close candidates. Needs a design first, then an extension of the interface. The database has to support it from the start, with tests, so that nothing needs rewriting.
+7. [ ] **`limit:` in searches** (SRCH-023). Small, and mixes build on it later. Decide the details first (TBD-027).
+8. [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
+9. [ ] **"Tune my recommendations"**: a feature that lets users make recommendations specific to their own collection. The method has only been tested with one listener and one collection. A starting point is the third test in `Specs/RECOMMENDATIONS.md`: Kvil shows artists from the user's own library, the user says what fits, and Kvil adapts. Everything stays on the Mac. Needs a design with the user first. Let a few people with other collections try it.
+
+## After the first public release
+The order is a suggestion, as above. P10 to P12 are not placed yet.
+1. [ ] **Syncing to a portable music player** (SYNC-001 to SYNC-003). Without it, the music stays at home. Needs a design first (TBD-028).
+2. [ ] **Mixes for activities, and energy** (MIX-003 to MIX-005). Ready to use, because most people will not write searches. Depends on `limit:`. Whether energy can be measured well needs a listening test with the user (TBD-027).
+3. [ ] **Visualizers** (P15, VIS-001 to VIS-004). Nice to look at, but nobody misses them in order to listen (TBD-026).
+4. [ ] **Syncing to a phone app** (SYNC-001). Useful to many, but it means a second app. A decision of its own (TBD-028).
 
 ## Later, without a phase
 In the specification, or mentioned by the user, but not planned. Discuss with the user first.
-- [ ] **Mixtapes** (QUE-004, NORM-031, NORM-033): a separate feature in the browser, with deliberate friction, and normalization of each track.
 - [ ] **An application lock** (SEC-004). Optional.
 - [ ] **Encryption of the database** (SEC-005, SEC-006, TBD-009). Optional, and off by default. The method is open.
 - [ ] **Automatic tests on GitHub** (remote CI), and building the files for a release. A way to build the documentation for users comes after it. Deferred by the user (2026-12-30), who will bring it up again.

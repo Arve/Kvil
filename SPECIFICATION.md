@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.56.0  
+**Version:** 0.57.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -517,7 +517,9 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. A direction that is being considered, and the rules on copyright, are in `PORTING.md`. |
 | TBD-024 | Search. **Resolved (2026-12-28), see `Specs/SEARCH.md`.** The usual direction of every `sort` is in `Documentation/User/Search.md`. `kind` starts with album art, and remembers the last choice. |
 | TBD-025 | Client and server. Whether Kvil should be split into a server that has the library and clients that use it, on the same or other machines. Not planned. If it is, D-091 is the starting point: the server is never public. Open: how clients are paired and recognised, how the connection is encrypted, what a client may change, and whose listening history it is. |
-| TBD-026 | Visualizers as a proper feature, with a choice for an album, for an artist and as the default. Wanted by the user (2026-12-30), and only discussed so far, see `Specs/VISUALIZERS.md`. Open: which visualizers, how they relate to the record and the album art (VIN-013), which choice counts when there are several, also on albums with several artists (TBD-017), how they follow changes within a track, what happens to the easter egg (VIN-016), and when it is to be built. |
+| TBD-026 | Visualizers (section 21). Open: which visualizers, how they relate to the record and the album art (VIN-013), which choice counts when there are several, also on albums with several artists (TBD-017), how they follow changes within a track, and what happens to the easter egg (VIN-016). See `Specs/VISUALIZERS.md`. |
+| TBD-027 | Mixtapes and mixes (section 20, SRCH-023). Open: whether a mixtape has a length like a cassette, what the deliberate friction is, whether a mix stays the same or changes, how energy is measured, and the details of `limit:`. See `Specs/MIXTAPES.md`. |
+| TBD-028 | Syncing (section 20). Open: which players and phones, how it works, what happens to tracks that are no longer in a mix, and whether files may be converted to save space. A phone app is a separate, large decision. See `Specs/MIXTAPES.md`. |
 
 ## 16. Agent implementation rules
 
@@ -583,7 +585,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | QUE-001 | Only whole EPs or LPs MAY be queued. Queueing single tracks MUST NOT be possible. |
 | QUE-002 | There MUST be no reorder, shuffle or repeat. |
 | QUE-003 | Queued items MUST NOT be removable by the user, and the queue MUST NOT be clearable. An album whose files are gone from the library MUST leave the queue, with a notice in the sidebar and in the overview of Music Folders. The playing album is not cut off, but leaves when playback stops. The playing album, its current track and the queued albums are restored after a quit, a crash or a restart of the Mac, if their files are still in the library. An offline folder does not count as gone (UI-018). Playback MUST NOT start by itself, and starts at the beginning of the track. The one concession: the user MAY restart the current album or mixtape. |
-| QUE-004 | (Later) Mixtapes are a separate browser feature with deliberate user friction. |
+| QUE-004 | (Later) Mixtapes are a separate browser feature with deliberate user friction. See section 20. |
 | AUD-014 | If the selected output becomes unavailable, playback MUST stop, the system default output MUST become selected without resuming, and an in-app notification MUST be shown. Modal or system-wide dialogs MUST NOT be used. |
 | KEY-001 | In the file browser and artist views, typing MUST focus the closest match. |
 | KEY-002 | Cmd-Up and Cmd-Down MUST change application or renderer volume in every view, within WIIM-013 limits. Arrows without Cmd MUST NOT change the volume. |
@@ -630,6 +632,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | SRCH-020 | `saved` MUST include a saved search in another search, as if it were written there in brackets. It follows the saved search when that is changed or renamed. |
 | SRCH-021 | `sort:suggested` MUST give an order that stays the same all day and slowly changes over time, and that takes ratings and listening into account. Nothing is left out. |
 | SRCH-022 | The user MUST be able to copy the first results on the page to the clipboard, as a table with the values that are shown. The user chooses how many, and Kvil MUST remember the number between searches. All that was found MUST also be possible to copy, also what is not shown. Measured values MUST be copied with two decimals, also where the page shows fewer. |
+| SRCH-023 | (Later) A search for tracks MUST accept a total playing time, such as `limit:1h30m`, and then give only as many tracks as fit within it. Details are open (TBD-027). |
 | PLAY-001 | Previous-track and next-track controls MUST exist. A control for seeking within a track MUST be provided, unless seeking is disabled (PLAY-007). |
 | PLAY-002 | Pressing Play on another album MUST play it immediately. Queued albums remain queued (QUE-003). |
 | PLAY-003 | Play buttons MUST switch to the album view. Individual tracks MUST NOT have play buttons. |
@@ -659,3 +662,31 @@ Asked for by the user (2026-12-25 and 2026-12-29). Planned as P12, and not start
 | LIGHT-005 | The dynamic mode MUST NOT be a light show. A control SHOULD let the user change its speed. |
 | LIGHT-006 | The user MUST be able to pick rooms or groups that are already set up in the lighting system. |
 | LIGHT-007 | Only interfaces that the maker or project documents may be used. |
+
+## 20. Mixtapes, mixes and syncing
+
+Asked for by the user (2026-12-30). Not started. Open questions are in TBD-027 and TBD-028.
+
+| ID | Requirement |
+|---|---|
+| MIX-001 | The user MUST be able to put tracks together by hand in a mixtape, and play it (QUE-004). |
+| MIX-002 | The menu that opens with a right-click on a track MUST have "Add to Mixtape", with the mixtapes that were used most recently. |
+| MIX-003 | The user MUST be able to make a mix automatically from a search, for example for a mood or an energy. |
+| MIX-004 | Kvil SHOULD offer mixes for activities, such as running, lifting weights or a quiet afternoon. |
+| MIX-005 | Kvil SHOULD derive the energy of a track from its own measurements. |
+| SYNC-001 | The user SHOULD be able to copy mixtapes and mixes to a portable music player or to a phone app. |
+| SYNC-002 | Syncing MUST be a conscious decision by the user. It MUST NOT start by itself. |
+| SYNC-003 | Syncing MUST NOT change the files in the library (PROD-006). |
+
+Neither mixtapes nor mixes may be promoted as the default way to listen (PROD-003).
+
+## 21. Visualizers
+
+Asked for by the user (2026-12-30). Planned as P15, and not started. Open questions are in TBD-026.
+
+| ID | Requirement |
+|---|---|
+| VIS-001 | Visualizers MUST be a proper feature that is easy to find, unlike the easter egg (VIN-016). |
+| VIS-002 | The user MUST be able to choose a default visualizer, and another one for an album or an artist. Kvil MUST remember the choices. |
+| VIS-003 | A visualizer SHOULD follow changes in the music through a track. |
+| VIS-004 | Visualizers SHOULD use the groove data that Kvil already has. |
