@@ -271,4 +271,77 @@ struct PlayingPageTests {
         let screen = Screen(RecordView(album: entry.album, track: track.id, session: shop.session), width: 400, height: 400)
         #expect(await soon { screen.views(NSView.self).contains { "\(type(of: $0))".contains("VinylDisplay") } })
     }
+
+    private func press(_ keys: [String], _ shop: Shop, _ screen: Screen, _ flags: NSEvent.ModifierFlags = [], isARepeat: Bool = false) throws -> [Bool] {
+        try keys.map { key in
+            shop.session.handle(try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: screen.window.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key,
+                isARepeat: isARepeat, keyCode: 0)))
+        }
+    }
+
+    @Test("KEY-008: keys without a function are silent in the full window player only, and Esc closes it")
+    func silentKeys() async throws {
+        let shop = try await playing("Alpha")
+        let browser = shop.session.browser
+        let screen = shop.open(.albums)
+        await screen.waitFor("Alpha, Jan")
+        #expect(try press(["x"], shop, screen) == [false], "Other pages are as before")
+        browser.isNowPlaying = true
+        await screen.waitFor("One 1")
+        #expect(try press(["x", "\r", "\u{F700}"], shop, screen) == [true, true, true])
+        #expect(try press(["\t"], shop, screen) == [false])
+        #expect(try press(["f"], shop, screen, .command) == [false])
+        #expect(try press(["f"], shop, screen, .function) == [false])
+        #expect(try press([" "], shop, screen) == [true] && shop.rig.player.state == .paused)
+        #expect(try press(["\u{1B}"], shop, screen) == [true] && !browser.isNowPlaying)
+    }
+
+    @Test("VIN-016: the hidden picture takes the place of the record until the player closes")
+    func hidden() async throws {
+        let shop = try await playing("Alpha")
+        let browser = shop.session.browser
+        let screen = shop.open(.albums)
+        await screen.waitFor("Alpha, Jan")
+        func isShown() -> Bool { screen.views(NSView.self).contains { "\(type(of: $0))".contains("FlightDisplay") } }
+        let keys = HiddenKeys.order
+        _ = try press(keys, shop, screen)
+        #expect(!browser.isFlying, "Only in the full window player")
+        browser.isNowPlaying = true
+        await screen.waitFor("One 1")
+        _ = try press(Array(keys.prefix(5)), shop, screen)
+        _ = try press(["\u{F702}"], shop, screen, isARepeat: true)
+        _ = try press(Array(keys.dropFirst(5)), shop, screen)
+        #expect(browser.isFlying, "A key that is held down counts once")
+        #expect(await soon { isShown() })
+        #expect(shop.rig.player.volume == 1 && shop.rig.player.queue.trackIndex == 0)
+
+        #expect(shop.session.showsRecord)
+        try await screen.press("Show Record")
+        #expect(!browser.isFlying && shop.session.showsRecord)
+        #expect(await soon { !isShown() })
+
+        _ = try press(Array(keys.prefix(9)), shop, screen)
+        _ = try press(["\u{1B}"], shop, screen)
+        browser.isNowPlaying = true
+        _ = try press(["a"], shop, screen)
+        #expect(!browser.isFlying, "Closing starts all over")
+        _ = try press(keys, shop, screen)
+        #expect(browser.isFlying)
+        browser.isNowPlaying = false
+        browser.isNowPlaying = true
+        #expect(!browser.isFlying)
+    }
+
+    @Test("VIN-016: without music there is nothing to find")
+    func hiddenWithoutMusic() async throws {
+        let shop = try await Shop()
+        let screen = shop.open(.albums)
+        await screen.waitFor("Alpha, Jan")
+        shop.session.browser.isNowPlaying = true
+        await screen.waitFor("Nothing is playing")
+        _ = try press(HiddenKeys.order, shop, screen)
+        #expect(!shop.session.browser.isFlying)
+    }
 }

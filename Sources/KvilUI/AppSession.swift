@@ -613,7 +613,8 @@ public final class AppSession {
 
     // MARK: - Keys
 
-    private func handle(_ event: NSEvent) -> Bool {
+    /// Returns true if the key was used, and nobody else gets it.
+    func handle(_ event: NSEvent) -> Bool {
         if let text = event.window?.firstResponder as? NSText,
             KeyAction.belongsToText(
                 event.charactersIgnoringModifiers ?? "",
@@ -622,11 +623,27 @@ public final class AppSession {
             text.interpretKeyEvents([event])
             return true
         }
-        guard let window, event.window === window, window.attachedSheet == nil,
-            event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
-            let characters = event.characters
-        else { return false }
-        return handle(characters, isEditing: window.firstResponder is NSText)
+        guard let window, event.window === window, window.attachedSheet == nil else { return false }
+        let isPlain = event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+        if browser.isNowPlaying, !event.isARepeat,
+            browser.hiddenKeys.take(isPlain ? event.characters ?? "" : ""), player.queue.current != nil
+        {
+            browser.isFlying = true
+        }
+        guard isPlain, let characters = event.characters else { return false }
+        if handle(characters, isEditing: window.firstResponder is NSText) { return true }
+        guard browser.isNowPlaying else { return false }
+        let responder = window.firstResponder
+        switch PlayerKey.action(
+            for: characters, isGlobe: event.modifierFlags.contains(.function),
+            // Other views only have the focus if the user moves between controls with the keyboard.
+            isOnControl: responder is NSControl || responder !== window && NSApp.isFullKeyboardAccessEnabled)
+        {
+        case .close: browser.isNowPlaying = false
+        case .ignored: break
+        case .passed: return false
+        }
+        return true
     }
 
     /// Returns true if the key was used.

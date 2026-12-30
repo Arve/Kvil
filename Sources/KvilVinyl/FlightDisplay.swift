@@ -1,0 +1,91 @@
+import MetalKit
+
+/// The flight on screen.
+@MainActor
+public final class FlightDisplay: MTKView, MTKViewDelegate {
+    /// Another album takes over where it is asked to be.
+    public var renderer: FlightRenderer {
+        didSet {
+            guard renderer !== oldValue else { return }
+            row = nil
+            needsDisplay = true
+        }
+    }
+    /// The row that is heard now, or nil while nobody knows.
+    public var heard: () -> Double?
+    /// The ship speeds up and slows down softly.
+    public var isFlying = false {
+        didSet { if isFlying != oldValue { wake() } }
+    }
+    private(set) var row: Double?
+    private(set) var speed = 0.0
+    private var last: CFTimeInterval?
+
+    public init(renderer: FlightRenderer, heard: @escaping () -> Double?) {
+        self.renderer = renderer
+        self.heard = heard
+        super.init(frame: .zero, device: renderer.device)
+        colorPixelFormat = FlightRenderer.format
+        colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        preferredFramesPerSecond = 60
+        delegate = self
+        rest()
+    }
+    @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
+
+    /// Clicks belong to the view around it.
+    public override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// Shows where the music is, also when the ship stands still.
+    public func jump() {
+        row = nil
+        needsDisplay = true
+    }
+
+    private func wake() {
+        guard isPaused else { return }
+        last = nil
+        enableSetNeedsDisplay = false
+        isPaused = false
+    }
+    /// Draws only when asked to, so that a still picture costs nothing.
+    private func rest() {
+        isPaused = true
+        enableSetNeedsDisplay = true
+        needsDisplay = true
+    }
+
+    public func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { needsDisplay = true }
+
+    public func draw(in view: MTKView) {
+        let now = CACurrentMediaTime()
+        let time = min(0.1, last.map { now - $0 } ?? 0)
+        last = now
+        advance(time)
+        guard window?.occlusionState.contains(.visible) != false, drawableSize.width >= 1,
+            let drawable = currentDrawable, let commands = renderer.queue.makeCommandBuffer()
+        else { return }
+        renderer.draw(to: drawable.texture, row: row ?? 0, thrust: speed / FlightLand.rate, in: commands)
+        commands.present(drawable)
+        commands.commit()
+    }
+
+    func advance(_ time: Double) {
+        let heard = heard()
+        // After a jump in the music, the ship is simply there.
+        guard var row, heard.map({ abs($0 - row) < 40 }) != false else {
+            row = heard
+            return
+        }
+        guard !isPaused else { return }
+        let wanted = isFlying ? FlightLand.rate : 0
+        speed += (wanted - speed) * (1 - exp(-time / 0.6))
+        if abs(speed - wanted) < FlightLand.rate * 0.004 { speed = wanted }
+        var step = speed * time
+        // It drifts back to the music without ever flying backwards.
+        if isFlying, let heard { step = max(0, step + (heard - row - step) * (1 - exp(-time / 0.8))) }
+        row += step
+        self.row = row
+        if speed == 0, wanted == 0 { rest() }
+    }
+}

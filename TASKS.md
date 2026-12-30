@@ -176,6 +176,13 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - **Files:** `FolderMonitor.swift`, `Library.swift`, `Sidecar.swift`, `Loudness.swift`.
   - **Tests:** `ScanCostTests.swift` (new). No existing test was changed.
 
+## Done: silent keys and an easter egg
+- [x] **Keys without a function are silent in the full window player, and Esc closes it** (KEY-008), 2026-12-30. Reported by the user, who approved the plan. macOS played the alert sound for them.
+- [x] **An easter egg in the full window player** (VIN-016), 2026-12-30. The user's idea, who approved the plan. See `Specs/VINYL.md`. It uses the groove data that is there, so nothing is analysed again.
+  - Measured on an M1: 1 ms for each picture of 900 by 900 pixels, and 3 ms for 1800 by 1800, on the graphics processor. Nothing is made before it is found.
+  - **Files:** `FlightLand.swift`, `FlightShip.swift`, `FlightShader.swift`, `FlightRenderer.swift`, `FlightDisplay.swift`, `FlightView.swift` (new), `KeyRouter.swift`, `AppSession.swift`, `Browser.swift`, `NowPlayingView.swift`.
+  - **Tests:** `FlightTests.swift`, `PlayerKeyTests.swift` (new), and three in `PlayingPageTests.swift`. No existing test was changed.
+
 ## Done: format, year and shortcuts
 - [x] **Format and year while playing, and clearer shortcuts** (UI-008, UI-038, META-017, KEY-006, KEY-007), 2026-12-30. Reported by the user, who approved the plan.
   - The page from the playback bar shows genre, year and format like the page of the album. The full window player shows the year, and the format of the track that plays.

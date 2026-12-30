@@ -183,7 +183,12 @@ final class Browser {
     var openSearch: String? {
         path.lazy.compactMap { if case .results(let text) = $0 { text } else { nil } }.last
     }
-    var isNowPlaying = false
+    var isNowPlaying = false {
+        didSet { if !isNowPlaying { (isFlying, hiddenKeys) = (false, HiddenKeys()) } }
+    }
+    /// The hidden picture in the full window player. It has to be found again each time.
+    var isFlying = false
+    @ObservationIgnored var hiddenKeys = HiddenKeys()
     /// The chosen group, by section.
     var selectedGroup: [BrowserSection: String] = [:]
     /// Set by the group list, so that typing can find names.

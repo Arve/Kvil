@@ -15,3 +15,8 @@ Key invariants:
 - The label is the album cover (VIN-014).
 - Clicking or dragging on the record places the spotlight (VIN-012).
 - Visual groove modulation is illustrative, not a physical reconstruction.
+
+## The easter egg
+- There is a hidden picture in the full window player (VIN-016). This documentation does not say how to find it.
+- `FlightLand` turns the groove data of the whole album into the walls of a valley, ten rows for each second. The left wall follows the left channel, and the right wall the right one. What is beside the ship is what is heard now. Tracks that are not measured are calm.
+- `FlightShip` is a model made for Kvil. `FlightRenderer` draws everything from the place of the ship, so that a ship that stands still is a still picture. `FlightDisplay` follows the music and rests like the record does.
