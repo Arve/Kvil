@@ -149,7 +149,7 @@ Added on 2026-12-26 at the user's request.
 - [x] **H4 — Approve the plan for album art** (P13). Approved by the user (2026-12-27), including the exception in SEC-001.
 - [ ] **H5 — Search the trademark registers** for "Kvil" in class 9 (software): Patentstyret (Norway), EUIPO (EU) and USPTO (US).
 - [x] **H6 — Read through both Norwegian translations.** Done (2026-12-27).
-- [ ] **H7 — Turn on private vulnerability reporting on GitHub**, before `SECURITY.md` is uploaded. It leads there.
+- [x] **H7 — Turn on private vulnerability reporting on GitHub.** Done (2026-12-30). `SECURITY.md` leads there.
 
 ## P8 — Vinyl
 Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-074.
