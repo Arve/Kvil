@@ -89,7 +89,9 @@
 "Album art that was not saved" = "Omslagsbilder som ikke ble lagret";
 "Album art that you chose, or that Kvil found online, is saved as cover.jpg beside the music. Images that are already there are never replaced, and your music files are not changed." = "Omslagsbilder som du har valgt, eller som Kvil har funnet på nettet, lagres som cover.jpg ved siden av musikken. Bilder som allerede finnes der, blir aldri erstattet, og musikkfilene dine endres ikke.";
 "Found at MusicBrainz, but the Cover Art Archive has no image." = "Funnet hos MusicBrainz, men Cover Art Archive har ikke noe bilde.";
+"Click to open Kvil and answer." = "Klikk for å åpne Kvil og svare.";
 "Keep sharing when all windows are closed" = "Fortsett å dele når alle vinduer er lukket";
+"Kvil may not show notifications, so you can miss a question about a new device. You can change this under Notifications in System Settings." = "Kvil får ikke vise varslinger, så du kan gå glipp av et spørsmål om en ny enhet. Du kan endre dette under Varslinger i Systeminnstillinger.";
 "Kvil keeps the image. The files in your music folders are not changed." = "Kvil tar vare på bildet. Filene i musikkmappene dine endres ikke.";
 "Kvil’s own copy of the image cannot be read." = "Kvils egen kopi av bildet kan ikke leses.";
 "New" = "Nytt";

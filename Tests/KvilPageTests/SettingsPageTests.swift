@@ -214,6 +214,74 @@ struct SettingsPageTests {
         #expect(started == 2)
     }
 
+    @Test("SRV-003: a question that the user cannot see is told in a notification, until it is gone")
+    func notices() async throws {
+        var isInFront = true
+        let notices = PretendNotices()
+        let prompt = SharingPrompt(
+            notices: notices, isInFront: { isInFront }, startCalling: { 1 }, stopCalling: { _ in })
+        func ask(_ id: String?) {
+            prompt.show(id.map { DeviceQuestion(id: $0, name: $0) }) { _, _ in Issue.record("Nobody answered") }
+        }
+        // Without a window, also when Kvil is in front. News about something else does not repeat it.
+        ask("phone")
+        ask("phone")
+        #expect(notices.shown == ["“phone” is trying to connect"] && notices.removed == 0)
+        ask("tablet")
+        #expect(notices.shown.count == 2 && notices.removed == 1)
+        ask(nil)
+        #expect(notices.removed == 2)
+        // With a window, only when another app is in front. The question itself is off the screen here.
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 500, height: 400),
+            styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        prompt.window = window
+        ask("radio")
+        #expect(notices.shown.count == 2)
+        ask(nil)
+        #expect(await soon { window.attachedSheet == nil })
+        try await Task.sleep(for: .milliseconds(100))
+        isInFront = false
+        ask("speaker")
+        #expect(notices.shown.last == "“speaker” is trying to connect")
+        ask(nil)
+        #expect(await soon { window.attachedSheet == nil })
+    }
+
+    @Test("SRV-001, SRV-003: Kvil asks to show notifications with the setting, and tells what a refusal means")
+    func noticePermission() async throws {
+        let rig = try Rig()
+        defer { forget(rig) }
+        var state = SharingState()
+        (state.isPossible, state.isOn) = (true, true)
+        let notices = PretendNotices()
+        notices.answer = .refused
+        let model = SharingModel(server: PretendSharing(state), prompt: SharingPrompt(notices: notices))
+        let session = AppSession(
+            model: rig.model, player: player(rig, PretendNetwork { $0.outputs = [Self.wiim] }),
+            media: SilentMedia(), sleep: SleepGuard(), sharing: model)
+        let screen = settings(session)
+        let warning = "Kvil may not show notifications"
+        await screen.waitFor("Keep sharing when all windows are closed")
+        #expect(notices.asked == 0 && !screen.shows(warning))
+        try await flip("Keep sharing when all windows are closed", on: screen)
+        await screen.waitFor(warning)
+        #expect(notices.asked == 1 && model.keepsSharing)
+        // The user changes it in System Settings and comes back.
+        notices.current = .allowed
+        let window = NSWindow(
+            contentRect: NSRect(x: -20_000, y: -20_000, width: 100, height: 100),
+            styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        model.attach(window, as: .settings)
+        await screen.waitUntilGone(warning)
+        #expect(notices.asked == 1)
+        model.keepsSharing = false
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(notices.asked == 1)
+    }
+
     @Test("AUD-006, AUD-009, WIIM-030: the output menu chooses outputs, and offers what each network allows")
     func outputs() async throws {
         let rig = try Rig()

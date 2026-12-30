@@ -19,8 +19,11 @@ final class SharingModel {
         didSet {
             defaults?.set(keepsSharing, forKey: Self.key)
             pauseOrResume()
+            if keepsSharing, !oldValue { Task { await checkNotices(asks: true) } }
         }
     }
+    /// The user has refused notifications, and may miss a question.
+    private(set) var hasNoNotices = false
     enum WindowKind { case main, settings }
 
     /// Without `defaults`, nothing is kept between launches.
@@ -47,6 +50,14 @@ final class SharingModel {
         prompt.window = windows[.main] ?? windows[.settings]
         pauseOrResume()
         ask()
+        // The user may come back from System Settings.
+        if kind == .settings, window != nil { Task { await checkNotices() } }
+    }
+    private func checkNotices(asks: Bool = false) async {
+        guard let notices = prompt.notices else { return }
+        if asks { await notices.askForPermission() }
+        let isRefused = await notices.permission() == .refused
+        if hasNoNotices != isRefused { hasNoNotices = isRefused }
     }
     private func pauseOrResume() { server.setPaused(windows.isEmpty && !keepsSharing) }
     private func refresh() {
@@ -87,6 +98,10 @@ struct SharingSettings: View {
             Toggle("Keep sharing when all windows are closed", isOn: $sharing.keepsSharing)
             Text("Otherwise sharing stops with the last window, and so does music that was started from the WiiM Home app.")
                 .font(.caption).foregroundStyle(.secondary)
+            if sharing.keepsSharing, sharing.hasNoNotices {
+                Text("Kvil may not show notifications, so you can miss a question about a new device. You can change this under Notifications in System Settings.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         if state.answered > 0 {
             LabeledContent(Self.remembered(state.answered)) {
