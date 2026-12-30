@@ -101,26 +101,32 @@ struct AlbumHeader: View {
             }
             Group {
                 if !album.isSingle {
-                    Button("Add to Queue", systemImage: "text.append") {
+                    Button {
                         Task { await session.addToQueue(album) }
-                    }
+                    } label: { Self.label("Add to Queue", "text.append") }
                     .help("Add to Queue").disabled(!hasTracks)
                 }
-                Button(
-                    album.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                    systemImage: album.isFavorite ? "heart.fill" : "heart"
-                ) { model.setFavorite(album, !album.isFavorite) }
-                .help(album.isFavorite ? "Remove from Favorites" : "Add to Favorites")
-                Menu("Album Art", systemImage: "photo") { coverCommands }
-                    .menuIndicator(.hidden).help("Album Art")
-                Menu("More", systemImage: "ellipsis") {
-                    AlbumOrganisingCommands(album: album, session: session)
+                Button { model.setFavorite(album, !album.isFavorite) } label: {
+                    Self.label(
+                        album.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                        album.isFavorite ? "heart.fill" : "heart")
                 }
+                .help(album.isFavorite ? "Remove from Favorites" : "Add to Favorites")
+                Menu { coverCommands } label: { Self.label("Album Art", "photo") }
+                    .menuIndicator(.hidden).help("Album Art")
+                Menu {
+                    AlbumOrganisingCommands(album: album, session: session)
+                } label: { Self.label("More", "ellipsis") }
                 .menuIndicator(.hidden).help("More")
             }
             .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
         }
         .controlSize(.extraLarge)
+    }
+
+    /// A round button is as large as its symbol, and the dots of "More" are low. So all get the same room.
+    private static func label(_ title: LocalizedStringKey, _ symbol: String) -> some View {
+        Label { Text(title) } icon: { Image(systemName: symbol).frame(width: 14, height: 14) }
     }
 
     @ViewBuilder private var coverCommands: some View {
