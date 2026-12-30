@@ -182,7 +182,10 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - The full window player is Cmd-Shift-F, no longer Cmd-Shift-N.
   - **Files:** `PlayingView.swift`, `NowPlayingView.swift`, `AlbumView.swift`, `PlaybackBar.swift`, `AppDelegate.swift`.
   - **Tests:** new ones in `PlayingPageTests.swift`, `PlaybackUITests.swift` and `WordingTests.swift`. What existing tests expect was not changed.
-  - [ ] The user checks the View menu and the three shortcuts.
+  - [x] Checked by the user (2026-12-30): the View menu has one item, and Ctrl-Cmd-F, Cmd-Shift-F and Globe-F work.
+- [x] **The same album header in Now Playing** (UI-038), 2026-12-30. The row of buttons and the stars were missing there. Both pages now use `AlbumHeader.swift`. Queued albums keep a simpler header, because they cannot be changed from there.
+  - **Tests:** one more in `PlayingPageTests.swift`. No existing test was changed.
+  - [ ] The user compares the two pages.
 
 ## Paused: P6 part B, the media server
 Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
