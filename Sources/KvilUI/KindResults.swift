@@ -23,6 +23,7 @@ struct KindResults: View {
                 Text(title).font(.title2.bold())
                 Text((results.counts[kind] ?? 0).formatted()).font(.title2).foregroundStyle(.secondary)
                 Spacer()
+                CopyResults(session: session)
                 Picker("View", selection: $session.listsSearchResults) {
                     Label("Album art", systemImage: "square.grid.2x2").tag(false)
                     Label("List", systemImage: "list.bullet").tag(true)
@@ -147,14 +148,16 @@ struct HitValues: View {
     static func text(_ fields: [SearchField], _ values: [Double?]) -> String {
         zip(fields, values).compactMap { field, value in
             guard let value else { return nil }
-            let text: String =
-                switch field {
-                case .year: String(Int(value))
-                case .length: PlaybackText.duration(value)
-                case .dynamics, .range, .il, .attenuation: MeasuredValue.text(value)
-                default: MeasuredValue.text(value, decimals: 0...0)
-                }
-            return "\(field.rawValue) \(text)"
+            return "\(field.rawValue) \(text(field, value))"
         }.joined(separator: " · ")
+    }
+
+    static func text(_ field: SearchField, _ value: Double) -> String {
+        switch field {
+        case .year: String(Int(value))
+        case .length: PlaybackText.duration(value)
+        case .dynamics, .range, .il, .peak, .attenuation: MeasuredValue.text(value)
+        default: MeasuredValue.text(value, decimals: 0...0)
+        }
     }
 }

@@ -211,6 +211,8 @@ public struct PlaybackCommands: Commands {
     /// KEY-007, as in Apple Music.
     static let fullWindowPlayer = KeyboardShortcut("f", modifiers: [.command, .shift])
     static let fullScreen = KeyboardShortcut("f", modifiers: [.command, .control])  // KEY-006
+    /// Without Shift it copies text, as everywhere.
+    static let copyResults = KeyboardShortcut("c", modifiers: [.command, .shift])
     public init(session: AppSession) { self.session = session }
 
     public var body: some Commands {
@@ -218,6 +220,11 @@ public struct PlaybackCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("Add Music Folders…") { session.chooseFolders() }
                 .disabled(!session.canChooseFolders)
+        }
+        CommandGroup(after: .pasteboard) {
+            Button("Copy Search Results") { session.copyResults() }
+                .keyboardShortcut(Self.copyResults)
+                .disabled(!session.canCopyResults)
         }
         CommandGroup(after: .textEditing) {
             Button("Find") {

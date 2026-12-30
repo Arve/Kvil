@@ -99,6 +99,13 @@
 "No new album art to save." = "Ingen nye omslagsbilder å lagre.";
 "Not saved: %@." = "Ikke lagret: %@.";
 "Not searched for yet." = "Ikke søkt etter ennå.";
+"Copied" = "Kopiert";
+"Copy" = "Kopier";
+"Copy Search Results" = "Kopier søkeresultatene";
+"Copy top" = "Kopier de";
+"results" = "øverste treffene";
+"Length" = "Lengde";
+"Number of results" = "Antall treff";
 "Open" = "Åpne";
 "Open %@ in your browser?" = "Vil du åpne %@ i nettleseren?";
 "Otherwise sharing stops with the last window, and so does music that was started from the WiiM Home app." = "Ellers stopper delingen når det siste vinduet lukkes, og det gjør også musikk som ble startet fra WiiM Home-appen.";

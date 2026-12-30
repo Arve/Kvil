@@ -91,7 +91,21 @@ public final class AppSession {
     var listsSearchResults: Bool {
         didSet { defaults?.set(listsSearchResults, forKey: Key.listsSearchResults) }
     }
+    /// How many results are copied at most (SRCH-022). Kept between searches and launches.
+    var copiedResults: Int {
+        didSet {
+            let allowed = min(max(copiedResults, ResultsTable.counts.lowerBound), ResultsTable.counts.upperBound)
+            if copiedResults != allowed { copiedResults = allowed }
+            defaults?.set(allowed, forKey: Key.copiedResults)
+        }
+    }
+    /// The latest results, and what was searched for.
+    var shownResults: (text: String, results: SearchResults)?
+    /// Counts up each time something is copied.
+    private(set) var copies = 0
+    @ObservationIgnored private let copy: @MainActor (String) -> Void
     private enum Key {
+        static let copiedResults = "copiedResults"
         static let listsSearchResults = "listsSearchResults"
         static let letsDisplaySleep = "letsDisplaySleep"
         static let appearance = "appearance"
@@ -117,17 +131,23 @@ public final class AppSession {
                     await model.remember(disc, releases.map { DiscRelease(id: $0.id, group: $0.group) })
                 }
             },
-            openPage: { NSWorkspace.shared.open($0) })
+            openPage: { NSWorkspace.shared.open($0) },
+            copy: {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString($0, forType: .string)
+            })
         AppDelegate.beforeQuitting = { [player] in
             if player.isOnNetwork { await player.shutDown() }
         }
     }
 
-    /// Without `defaults`, nothing is kept between launches. Without `openPage`, the browser is left alone.
+    /// Without `defaults`, nothing is kept between launches. Without `openPage`, the browser is left alone,
+    /// and without `copy`, the clipboard is.
     init(
         model: LibraryModel, player: Player, media: any MediaCenter, sleep: SleepGuard,
         defaults: UserDefaults? = nil, sharing: SharingModel? = nil,
-        findArt: AlbumArtFinder.Search? = nil, openPage: @escaping @MainActor (URL) -> Void = { _ in }
+        findArt: AlbumArtFinder.Search? = nil, openPage: @escaping @MainActor (URL) -> Void = { _ in },
+        copy: @escaping @MainActor (String) -> Void = { _ in }
     ) {
         webArt = WebArtSearch(defaults: defaults, open: openPage)
         let folder = model.databaseURL.deletingLastPathComponent()
@@ -140,6 +160,9 @@ public final class AppSession {
         suggestions = HomeSuggestions(model: model)
         self.defaults = defaults
         self.sharing = sharing
+        self.copy = copy
+        let count = defaults?.integer(forKey: Key.copiedResults) ?? 0
+        copiedResults = ResultsTable.counts.contains(count) ? count : ResultsTable.usualCount
         keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
         showsRecord = defaults?.bool(forKey: Key.hidesRecord) != true
         listsSearchResults = defaults?.bool(forKey: Key.listsSearchResults) == true
@@ -412,6 +435,22 @@ public final class AppSession {
         browser.showResults(for: browser.searchText)
         choose(hit)
         leaveSearchField()
+    }
+
+    /// Only what is on the page now.
+    var canCopyResults: Bool {
+        guard let shownResults, !shownResults.results.isEmpty, browser.section == .search, !browser.isNowPlaying,
+            shownResults.text == browser.searchText
+        else { return false }
+        if case .results? = browser.path.last { return true }
+        return browser.path.isEmpty
+    }
+
+    /// SRCH-022
+    func copyResults() {
+        guard canCopyResults, let results = shownResults?.results else { return }
+        copy(ResultsTable.text(results, top: copiedResults) { [model] in model.albums(of: $0).count })
+        copies += 1
     }
 
     // MARK: Saved searches

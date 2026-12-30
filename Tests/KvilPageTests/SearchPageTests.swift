@@ -137,6 +137,64 @@ struct SearchPageTests {
         for name in names { await screen.waitFor(name) }
     }
 
+    @Test("SRCH-022: the results on the page are copied, as many as the user has chosen")
+    func copying() async throws {
+        let shop = try await Shop()
+        let name = "kvil-test-copy-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
+        var copied: [String] = []
+        func open() -> AppSession {
+            AppSession(
+                model: shop.rig.model, player: shop.rig.player, media: SilentMedia(), sleep: SleepGuard(),
+                defaults: defaults, copy: { copied.append($0) })
+        }
+        let session = open()
+        #expect(session.copiedResults == ResultsTable.usualCount && !session.canCopyResults)
+        session.copyResults()
+        #expect(copied.isEmpty)
+        session.browser.section = .search
+        let screen = Screen(RootView(session: session))
+        session.copiedResults = 2
+        for (search, count) in [("kind:album sort:length", 3), ("kind:track sort:title", 3), ("one", 3)] {
+            session.search(search)
+            #expect(await soon { session.canCopyResults })
+            await screen.waitFor("Copy top")
+            let before = copied.count
+            try await screen.press("Copy")
+            #expect(await soon { copied.count == before + 1 })
+            // A heading and two results.
+            #expect(copied.last?.split(separator: "\n").count == count, "\(search)")
+        }
+        #expect(copied[0].hasPrefix("Album\tArtist\tlength\n"))
+        #expect(copied[1].hasPrefix("Title\tArtist\tAlbum\tLength\nOne 1\t"))
+        // Nothing that is not on the page is copied.
+        session.search("zzzz")
+        #expect(await soon { session.shownResults?.text == "zzzz" })
+        #expect(!session.canCopyResults)
+        session.search("one")
+        #expect(await soon { session.canCopyResults })
+        // Not the results of the search before, while the user types.
+        session.browser.searchText = "two"
+        #expect(!session.canCopyResults)
+        session.search("one")
+        #expect(await soon { session.canCopyResults })
+        session.browser.open(.album(try shop.album("Alpha").id))
+        #expect(!session.canCopyResults)
+        session.browser.path = []
+        session.browser.section = .home
+        session.copyResults()
+        #expect(copied.count == 3 && !session.canCopyResults)
+        // The number is remembered, and never makes no sense.
+        #expect(open().copiedResults == 2)
+        session.copiedResults = 0
+        #expect(session.copiedResults == 1)
+        session.copiedResults = 99_999
+        #expect(open().copiedResults == 1_000)
+        defaults.set(-5, forKey: "copiedResults")
+        #expect(open().copiedResults == ResultsTable.usualCount)
+    }
+
     @Test("SRCH-002: what each kind of result opens, and its menu")
     func choosing() async throws {
         let shop = try await Shop()

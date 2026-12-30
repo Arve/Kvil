@@ -8,6 +8,8 @@ struct TrackMeasurements: Equatable, Sendable {
     var range: Double?
     /// Without its minus (SRCH-016).
     var il: Double?
+    /// In dBTP, on either side of 0.
+    var peak: Double?
     /// From 0 to 100: the share of the library with a lower value.
     var bass: Double?
     var brightness: Double?
@@ -60,6 +62,7 @@ extension TrackMeasurements {
             var values = TrackMeasurements()
             values.il = item.loudness.map { -$0 }
             values.range = item.range
+            values.peak = item.truePeak
             if let peak = item.truePeak, let loudest = item.loudestFifth {
                 values.dynamics = max(0, peak - loudest + dynamicsOffset)
             }

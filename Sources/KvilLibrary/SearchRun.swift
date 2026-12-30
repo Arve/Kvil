@@ -419,7 +419,7 @@ final class SearchRun {
         case .added: return age(album.addedAt)
         case .suggested: return suggested?.place(of: album)
         case .artist, .album, .title, .genre, .format, .language: return nil
-        case .bpm, .length, .dynamics, .range, .il, .attenuation, .bass, .brightness, .hardness, .busyness: break
+        case .bpm, .length, .dynamics, .range, .il, .peak, .attenuation, .bass, .brightness, .hardness, .busyness: break
         }
         var values = (tracks[album.id] ?? []).compactMap { entry -> Double? in
             if case .track(let track) = entry.hit { number(field, of: track) } else { nil }
@@ -429,7 +429,7 @@ final class SearchRun {
         switch field {
         case .dynamics: return values.reduce(0, +) / Double(values.count)
         case .il: return values.min()  // The loudest track counts, as when Kvil sets the level.
-        case .attenuation: return values.max()
+        case .peak, .attenuation: return values.max()
         default: return values.sorted()[values.count / 2]
         }
     }
@@ -445,6 +445,7 @@ final class SearchRun {
         case .dynamics: return measured?.dynamics
         case .range: return measured?.range
         case .il: return measured?.il
+        case .peak: return measured?.peak
         case .attenuation: return measured?.il.map { max(0, -$0 - target) }
         case .bass: return measured?.bass
         case .brightness: return measured?.brightness

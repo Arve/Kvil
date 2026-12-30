@@ -628,6 +628,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | SRCH-019 | `kind` MUST limit the results to artists, albums, tracks or genres. The user MUST then be able to switch between a list and a view with album art. |
 | SRCH-020 | `saved` MUST include a saved search in another search, as if it were written there in brackets. It follows the saved search when that is changed or renamed. |
 | SRCH-021 | `sort:suggested` MUST give an order that stays the same all day and slowly changes over time, and that takes ratings and listening into account. Nothing is left out. |
+| SRCH-022 | The user MUST be able to copy the first results on the page to the clipboard, as a table with the values that are shown. The user chooses how many, and Kvil MUST remember the number between searches. |
 | PLAY-001 | Previous-track and next-track controls MUST exist. A control for seeking within a track MUST be provided, unless seeking is disabled (PLAY-007). |
 | PLAY-002 | Pressing Play on another album MUST play it immediately. Queued albums remain queued (QUE-003). |
 | PLAY-003 | Play buttons MUST switch to the album view. Individual tracks MUST NOT have play buttons. |
