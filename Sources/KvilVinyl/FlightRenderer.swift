@@ -22,7 +22,7 @@ public final class FlightRenderer: @unchecked Sendable {
     public let device: any MTLDevice
     let queue: any MTLCommandQueue
     let land: FlightLand
-    private let sky, ground, towers, ship, flames: any MTLRenderPipelineState
+    private let sky, ground, ship, flames: any MTLRenderPipelineState
     private let solid, open: any MTLDepthStencilState
     private let corners: any MTLBuffer
     private let cornerCount: Int
@@ -56,12 +56,11 @@ public final class FlightRenderer: @unchecked Sendable {
             description.isDepthWriteEnabled = writes
             return device.makeDepthStencilState(descriptor: description)
         }
-        guard let sky = pipeline("sky"), let ground = pipeline("land"), let towers = pipeline("tower"),
-            let ship = pipeline("ship"), let flames = pipeline("flame", isLight: true),
+        guard let sky = pipeline("sky"), let ground = pipeline("land"), let ship = pipeline("ship"), let flames = pipeline("flame", isLight: true),
             let solid = depth(writes: true), let open = depth(writes: false)
         else { return nil }
         (self.device, self.queue, self.land, self.corners) = (device, queue, land, corners)
-        (self.sky, self.ground, self.towers, self.ship, self.flames) = (sky, ground, towers, ship, flames)
+        (self.sky, self.ground, self.ship, self.flames) = (sky, ground, ship, flames)
         (self.solid, self.open) = (solid, open)
         cornerCount = model.vertices.count
         nozzles = model.nozzles.map { SIMD4($0, 1) }
@@ -107,8 +106,6 @@ public final class FlightRenderer: @unchecked Sendable {
         encoder.setRenderPipelineState(ground)
         encoder.setVertexBytes(walls, length: MemoryLayout<SIMD2<Float>>.stride * walls.count, index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: Self.rows * Self.columns * 6)
-        encoder.setRenderPipelineState(towers)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 30, instanceCount: 2 * (Self.rows / 16 + 1))
 
         encoder.setDepthStencilState(open)
         encoder.setRenderPipelineState(flames)

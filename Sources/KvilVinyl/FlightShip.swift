@@ -41,7 +41,7 @@ struct FlightShip {
     }
 
     private mutating func wing(_ x: Float, _ y: Float) {
-        let tip = Point(1.72 * x, 1.12 * y, -0.25)
+        let tip = Point(1.72 * x, 0.84 * y, -0.25)
         let along = simd_normalize(Point(tip.x, tip.y, 0)), up = Point(-along.y, along.x, 0)
         /// A flat beam that gets narrower outwards.
         func beam(_ from: Float, _ to: Float, _ chord: (Float, Float), _ thickness: (Float, Float), _ colour: Point, glow: Float = 0) {

@@ -40,17 +40,17 @@ enum FlightShader {
                 colour += star * height * mix(float3(0.6, 0.9, 1), float3(1, 0.7, 0.9), hash(cell + 9)) * 1.4;
             }
 
-            float2 sun = float2(drift.x, up - 0.27);
+            float2 sun = float2(drift.x, up - 0.07);
             float far = length(sun), radius = 0.34;
             colour += float3(0.75, 0.08, 0.34) * exp(-max(far - radius, 0.0) * 7) * 0.42;
             float edge = fwidth(far) + 1e-4;
-            float disc = smoothstep(edge, -edge, far - radius);
+            float disc = smoothstep(edge, -edge, far - radius) * smoothstep(-0.004, 0.0, up);
             float down = (radius - sun.y) / (2 * radius);  // 0 at the top
             float band = abs(fract(down * 11) - 0.5) * 2;
-            float gap = saturate((down - 0.42) * 1.25);
+            float gap = saturate((down - 0.16) * 1.5);
             float soft = fwidth(down * 11) * 2 + 1e-4;
-            disc *= down < 0.42 ? 1.0 : smoothstep(gap - soft, gap + soft, band);
-            float3 fire = mix(float3(1.0, 0.72, 0.16), float3(1.0, 0.07, 0.36), smoothstep(0.1, 0.8, down));
+            disc *= down < 0.16 ? 1.0 : smoothstep(gap - soft, gap + soft, band);
+            float3 fire = mix(float3(1.0, 0.72, 0.16), float3(1.0, 0.07, 0.36), smoothstep(0.0, 0.55, down));
             return mix(colour, fire, disc);
         }
 
@@ -84,7 +84,7 @@ enum FlightShader {
             float far = abs(x);
             float2 wall = walls[row];
             float high = across < 0 ? wall.x : (across > 0 ? wall.y : 0.0);
-            float y = high * 15 * smoothstep(3.0, 17.0, far) * (0.45 + 0.8 * hash(spot))
+            float y = high * 27 * smoothstep(3.0, 13.0, far) * (0.40 + 0.85 * hash(spot))
                 + 0.5 * hash(spot + 31) * smoothstep(2.0, 5.0, far);
             float shake = (hash(spot + 57) - 0.5) * 0.7 * smoothstep(3.0, 7.0, far);
             return float3(x + shake + bend(number, scene), y, number - scene.place.y - scene.place.x);
@@ -124,8 +124,8 @@ enum FlightShader {
             return mix(colour, sky(pixel, scene), smoothstep(35.0, \(FlightRenderer.rows - FlightRenderer.behind - 2).0, z));
         }
         fragment float4 landColour(Land in [[stage_in]], constant Scene &scene [[buffer(0)]]) {
-            float3 sun = normalize(float3(0.0, 0.45, 1.0)), moon = normalize(float3(-0.5, 0.8, -0.6));
-            float high = saturate(in.place.y / 13);
+            float3 sun = normalize(float3(0.0, 0.25, 1.0)), moon = normalize(float3(-0.5, 0.8, -0.6));
+            float high = saturate(in.place.y / 20);
             float3 colour = mix(float3(0.010, 0.008, 0.040), float3(0.050, 0.010, 0.085), high);
             colour += float3(0.30, 0.025, 0.16) * pow(saturate(dot(in.normal, sun)), 2.0) * (0.25 + high);
             colour += float3(0.004, 0.018, 0.045) * saturate(dot(in.normal, moon));
@@ -140,59 +140,6 @@ enum FlightShader {
             float glow = max(near.x, near.y) * 0.20;
             float3 neon = mix(float3(0.02, 0.62, 1.0), float3(1.0, 0.05, 0.62), smoothstep(0.03, 0.5, high));
             colour += neon * (line * 0.85 + glow) * (0.7 + 0.5 * scene.place.w);
-            return float4(haze(colour, in.place.z, in.position.xy, scene), 1);
-        }
-
-        // MARK: Towers
-
-        struct Tower {
-            float4 position [[position]];
-            float3 place;
-            float2 wall;
-            float3 normal [[flat]];
-            float seed [[flat]];
-            float top [[flat]];
-        };
-        vertex Tower towerCorner(
-            uint id [[vertex_id]], uint number [[instance_id]], constant Scene &scene [[buffer(0)]]
-        ) {
-            const float2 square[6] = { float2(0, 0), float2(1, 0), float2(1, 1), float2(0, 0), float2(1, 1), float2(0, 1) };
-            int first = int(scene.place.y) / 16;
-            int block = first - 1 + int(number) / 2, side = (number & 1) ? 1 : -1;
-            int2 seed = int2(block % (period / 16) + 1, side + 5);
-            float row = float(block * 16) + hash(seed) * 9;
-            float wide = 1.3 + hash(seed + 3) * 1.7, tall = 13 + hash(seed + 7) * 17;
-            float x = side * (24 + hash(seed + 11) * 26) + bend(row, scene);
-            float2 at = square[id % 6];
-            int face = id / 6;
-            float3 corner, normal;
-            if (face == 0) { corner = float3(at.x * 2 - 1, at.y, -1); normal = float3(0, 0, -1); }
-            else if (face == 1) { corner = float3(at.x * 2 - 1, at.y, 1); normal = float3(0, 0, 1); }
-            else if (face == 2) { corner = float3(-1, at.y, at.x * 2 - 1); normal = float3(-1, 0, 0); }
-            else if (face == 3) { corner = float3(1, at.y, at.x * 2 - 1); normal = float3(1, 0, 0); }
-            else { corner = float3(at.x * 2 - 1, 1, at.y * 2 - 1); normal = float3(0, 1, 0); }
-            Tower out;
-            out.place = float3(x + corner.x * wide, corner.y * tall, row - scene.place.y - scene.place.x + corner.z * wide);
-            out.position = scene.camera * float4(out.place, 1);
-            out.wall = float2(at.x * wide * 2, corner.y * tall);
-            out.normal = normal;
-            out.seed = hash(seed + 23) * 1000;
-            out.top = tall;
-            return out;
-        }
-        fragment float4 towerColour(Tower in [[stage_in]], constant Scene &scene [[buffer(0)]]) {
-            float3 colour = float3(0.010, 0.010, 0.035);
-            if (in.normal.y < 0.5) {
-                float2 grid = in.wall * float2(2.2, 1.6);
-                float2 inside = abs(fract(grid) - 0.5);
-                float lit = hash(int2(floor(grid)) + int(in.seed));
-                float window = step(max(inside.x, inside.y), 0.3) * step(0.62, lit);
-                float blur = saturate(1.6 - fwidth(grid.y) * 1.6);
-                float3 light = lit > 0.9 ? float3(1.0, 0.12, 0.5) : (lit > 0.76 ? float3(0.1, 0.75, 1.0) : float3(1.0, 0.62, 0.22));
-                colour += light * window * 0.75 * blur;
-                // A line of light along the roof.
-                colour += float3(1.0, 0.08, 0.5) * smoothstep(0.5, 0.0, in.top - in.wall.y) * 0.8;
-            }
             return float4(haze(colour, in.place.z, in.position.xy, scene), 1);
         }
 
