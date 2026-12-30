@@ -75,6 +75,17 @@ check_usage() {
     return $failed
 }
 
+# macOS keeps a settings file for every test, and a test that crashes leaves its folder. Only names that
+# the tests make are matched, and not the latest, which another run may be using.
+clean_up() {
+    local h='[0-9A-F]' id
+    id="$h$h$h$h$h$h$h$h-$h$h$h$h-$h$h$h$h-$h$h$h$h-$h$h$h$h$h$h$h$h$h$h$h$h"
+    find "$HOME/Library/Preferences" -maxdepth 1 -type f -mmin +10 \
+        \( -name "kvil-test-$id.plist" -o -name "kvil-test-kvil-$id.plist" \) -delete
+    find "$(getconf DARWIN_USER_TEMP_DIR)" -maxdepth 1 -type d -mmin +60 -name "kvil-$id" \
+        -exec rm -rf {} +
+}
+
 unit_tests >"$logs/unit.log" 2>&1 & unit=$!
 check_bundle debug Kvil-debug >"$logs/debug.log" 2>&1 & debug=$!
 check_bundle production Kvil >"$logs/production.log" 2>&1 & production=$!
@@ -94,4 +105,5 @@ report() { # name, pid
 report unit $unit
 report debug $debug
 report production $production
+clean_up
 exit $result
