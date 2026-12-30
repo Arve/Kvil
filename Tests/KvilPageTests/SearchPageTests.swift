@@ -174,6 +174,11 @@ struct SearchPageTests {
         #expect(!session.canCopyResults)
         session.search("one")
         #expect(await soon { session.canCopyResults })
+        // Not the results of the search before, while the user types.
+        session.browser.searchText = "two"
+        #expect(!session.canCopyResults)
+        session.search("one")
+        #expect(await soon { session.canCopyResults })
         session.browser.open(.album(try shop.album("Alpha").id))
         #expect(!session.canCopyResults)
         session.browser.path = []
