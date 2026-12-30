@@ -276,6 +276,9 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - [ ] **Step 5, copying results** (SRCH-022). Approved and built (2026-12-30), waiting for the user's check. The number of results is kept between searches. Decimals have a point for now, and the user may want to change that.
   - **Files:** `CopyResults.swift` (new), `KindResults.swift`, `SearchView.swift`, `PlaybackBar.swift`, `AppSession.swift`, `MeasuredValue.swift`, and the translations.
   - **Tests:** `ResultsTableTests.swift` (new), and one more in `SearchPageTests.swift`. No existing test was changed.
+- [ ] **Step 6, `peak:` and `sort:peak`** (SRCH-011, SRCH-018). Approved and built (2026-12-30), waiting for the user's check. True peak was measured already, so nothing is measured again and the database is unchanged.
+  - **Files:** `SearchQuery.swift`, `SearchMeasurements.swift`, `SearchRun.swift`, `KindResults.swift`.
+  - **Tests:** `PeakSearchTests.swift` (new). No existing test was changed.
 - **Later, with Home:** the suggestions in Home are kept apart from saved searches for now (D-087).
 - Each step has its own branch. Remove what is finished from the note at the top of `Documentation/User/Search.md`.
 - **Later, documentation:** the developer documents could move to `Documentation/Developer`. A way to build the documentation for users comes after remote CI is set up.

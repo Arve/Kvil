@@ -4,7 +4,7 @@ import Foundation
 public enum SearchField: String, CaseIterable, Sendable {
     case artist, album, title, genre, year, format
     case rating, favorite, language, played, added
-    case bpm, length, dynamics, range, il, attenuation, bass, brightness, hardness, busyness
+    case bpm, length, dynamics, range, il, peak, attenuation, bass, brightness, hardness, busyness
     /// Only an order (SRCH-021).
     case suggested
 
@@ -27,7 +27,7 @@ public enum SearchField: String, CaseIterable, Sendable {
     /// Found by the full pass.
     var isMeasured: Bool {
         switch self {
-        case .bpm, .dynamics, .range, .il, .attenuation, .bass, .brightness, .hardness, .busyness: true
+        case .bpm, .dynamics, .range, .il, .peak, .attenuation, .bass, .brightness, .hardness, .busyness: true
         default: false
         }
     }
@@ -35,7 +35,7 @@ public enum SearchField: String, CaseIterable, Sendable {
     var sortsUpwards: Bool? {
         switch self {
         case .artist, .album, .title, .bpm, .length, .il, .played, .added, .suggested: true
-        case .year, .rating, .dynamics, .range, .attenuation, .bass, .brightness, .hardness, .busyness: false
+        case .year, .rating, .dynamics, .range, .peak, .attenuation, .bass, .brightness, .hardness, .busyness: false
         case .genre, .format, .favorite, .language: nil
         }
     }
@@ -344,12 +344,21 @@ struct SearchQuery {
         }
     }
 
-    private static func limits(_ text: String, _ field: SearchField) throws -> Limits? {
+    private static func limits(_ typed: String, _ field: SearchField) throws -> Limits? {
+        var text = typed
+        // The minus of a number that is still being typed: `-`, `>-` or `-3--`.
+        if field == .peak, text.last == "-", ["", ">", "<", "-"].contains(text.dropLast().suffix(1)) { text.removeLast() }
+        guard !text.isEmpty else { return nil }
         func number(_ text: Substring) throws -> Double {
             var text = text
             // Loudness is written without its minus (SRCH-016), but it does no harm.
             if field == .il, text.first == "-" { text.removeFirst() }
             var factor = 1.0
+            // A true peak can be on either side of 0.
+            if field == .peak, text.first == "-" {
+                factor = -1
+                text.removeFirst()
+            }
             if field.content == .age, let unit = text.last, !unit.isNumber {
                 guard let days = ["d": 1.0, "w": 7, "m": 30.44, "y": 365.25][unit] else { throw misunderstood }
                 factor = days

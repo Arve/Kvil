@@ -156,7 +156,7 @@ struct HitValues: View {
         switch field {
         case .year: String(Int(value))
         case .length: PlaybackText.duration(value)
-        case .dynamics, .range, .il, .attenuation: MeasuredValue.text(value)
+        case .dynamics, .range, .il, .peak, .attenuation: MeasuredValue.text(value)
         default: MeasuredValue.text(value, decimals: 0...0)
         }
     }

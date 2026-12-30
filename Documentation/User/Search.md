@@ -56,6 +56,7 @@ Each value has a usual order. Add `.asc` for the lowest value first, or `.desc` 
 | `sort:rating` | Most stars first | `.desc` |
 | `sort:bass`, `sort:brightness`, `sort:hardness`, `sort:busyness` | Most first | `.desc` |
 | `sort:attenuation` | Turned down the most first | `.desc` |
+| `sort:peak` | Highest peak first | `.desc` |
 | `sort:il` | Loudest first | `.asc` |
 | `sort:bpm` | Slowest first | `.asc` |
 | `sort:length` | Shortest first | `.asc` |
@@ -121,6 +122,7 @@ Kvil measures your music in the background. New music can be found this way once
 | `dynamics:` | How much punch the mastering has left. Most music is between 7 and 14 | `dynamics:>12` |
 | `range:` | The difference between quiet and loud passages, in LU | `range:>10` |
 | `il:` | Loudness in LUFS, written without the minus. **A higher number is quieter** | `il:>15` |
+| `peak:` | The highest true peak in dBTP, written **with** the minus. Above 0, the music can overload the converter in your DAC | `peak:<-1` |
 | `attenuation:` | How many dB Kvil turns the album down to reach your target loudness | `attenuation:>6` |
 | `bass:` | How much bass, from 0 to 100 | `bass:>80` |
 | `brightness:` | From dark (0) to bright (100) | `brightness:<20` |
@@ -129,12 +131,14 @@ Kvil measures your music in the background. New music can be found this way once
 
 The last four compare a track with the rest of your library: `bass:>80` finds tracks with more bass than 80 % of your music.
 
+`peak:-3--1` finds peaks from −3 to −1, and `peak:>0` those above 0.
+
 Write lengths as seconds (`45s`), minutes (`4m`), hours (`1h`) or as in the track list (`4:30`). `length:>1m` means longer than a minute, and `length:3m-5m` means from three to five minutes. `length:4m` means about four minutes, and `length:4:30` means exactly that. A number without a unit is in minutes. In `played:` and `added:`, `m` means months instead.
 
 ## When a whole album matches
 Some information, such as tempo, belongs to a single track. An album is found when at least half of its tracks match. Other tracks that match are listed under Tracks. A minus leaves out exactly the albums that would be found without it.
 
-For `il:` and `attenuation:`, the loudest track counts for the whole album. For `dynamics:`, it is the average of the tracks.
+For `il:` and `attenuation:`, the loudest track counts for the whole album. For `peak:`, it is the track with the highest peak. For `dynamics:`, it is the average of the tracks.
 
 ## When something is missing
 Kvil never guesses. An album without a genre is not found with `genre:rock`, even if it is rock. It is not left out by `-genre:rock` either. The results tell you when matches are missing for this reason.

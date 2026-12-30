@@ -17,7 +17,7 @@ Refer to SRCH-001 to SRCH-022 of `../SPECIFICATION.md`, D-085, D-086 and D-087. 
 - A search is a list of terms, separated by spaces. Every term MUST match.
 - A term is a word, a phrase in quotation marks, a regular expression between slashes, or `operator:value`. A minus in front excludes it. There is no plus.
 - A value is text, several texts separated by commas (any of them), a phrase, a regular expression, a number, a range `a-b` with both ends included, `>a` or `<a`.
-- No number is negative, so a range never needs another form.
+- Only `peak` has negative numbers. The first minus belongs to the number, so `-3--1` is from −3 to −1.
 - `sort:value` orders the results. `.asc` or `.desc` after it chooses the direction. The direction without it is in `../Documentation/User/Search.md`: `dynamics` is highest first, decided by the user. What lacks the value comes last in both directions. An artist or a genre has the place of the first of its albums. An album has the median of its tracks, except where the table below says otherwise.
 - `kind:` limits the results to artists, albums, tracks or genres.
 - What is not finished, such as `genre:` or `bpm:>`, is left out while the user types. A value that cannot be understood, such as `bpm:fast`, is reported.
@@ -33,9 +33,11 @@ Refer to SRCH-001 to SRCH-022 of `../SPECIFICATION.md`, D-085, D-086 and D-087. 
 | `bpm`, `range`, `bass`, `brightness`, `hardness`, `busyness` | Full pass | At least half of its tracks match |
 | `dynamics` | Full pass | The average of its tracks matches |
 | `il`, `attenuation` | Full pass | Its loudest track matches (as NORM-011) |
+| `peak` | Full pass | Its highest track matches |
 
 - `length` is in whole seconds, as it is shown. It is written `45s`, `4m`, `1h`, `4m30s`, `4:30` or `1:02:03`. A number without a unit is in minutes, but in a range it takes the unit of the other number (`3-5m`). One length without seconds is matched to the nearest minute, and others to the second.
 - `il` is Integrated Loudness without its minus, so a higher number is quieter.
+- `peak` is Maximum True Peak in dBTP, with its minus, because it can be on either side of 0. It is already in `measurements`.
 - `attenuation` is the difference between the album and the user's target (NORM-012), never below 0. It follows the target, but not the mode of normalization or the protection against overs.
 - `bass`, `brightness`, `hardness` and `busyness` go from 0 to 100: the share of the library with a lower value.
 - `hardness` ranks the sum of three ranks, for `attack`, `punch` and `flux`.
