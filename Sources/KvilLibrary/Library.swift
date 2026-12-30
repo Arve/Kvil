@@ -39,11 +39,22 @@ public actor Library {
     var staleSidecars: Set<String> = []
     var checksAllSidecars = false
     private var monitor: FolderMonitor?
+    /// Files were saved, but the albums do not reflect them yet.
+    private var needsGrouping = false
+    private var lastGrouping = ContinuousClock.now
+    /// Marked as unfinished until the albums reflect what was found in them.
+    private var rootsToFinish: Set<Int64> = []
+    /// Tracks, albums or folders have changed since `publish`.
+    var hasNews = false
+    /// Since opening. Lets tests check that nothing is done more often than needed.
+    private(set) var groupings = 0
+    var sidecarsChecked = 0
     private var progress: ScanProgress?
     /// Dropped whenever the library may have changed.
     private var searchIndex: (filter: LibraryFilter, index: SearchIndex)?
+    var hasSearchIndex: Bool { searchIndex != nil }
     private var measuredForSearch: (state: [Double], values: [Int64: TrackMeasurements])?
-    private var revision = 0
+    private(set) var revision = 0
     /// How the albums sound, compared, and what it was built from.
     var similarity: (state: [String], index: Task<SimilarityIndex, Never>)?
     private var failure: String?
@@ -80,6 +91,8 @@ public actor Library {
         await attempt {
             for root in try await refreshOnlineState() where root.isOnline {
                 if root.isLocal || root.isScanPending { enqueue(root.path) }
+                // Kvil may have been closed between saving files and grouping them.
+                if root.isScanPending { needsGrouping = true }
             }
         }
         await restartMonitor()
@@ -361,15 +374,29 @@ public actor Library {
     }
 
     private func runQueue() async {
+        lastGrouping = .now
         while !queue.isEmpty, !Task.isCancelled {
             let request = queue.removeFirst()
             await attempt { try await scan(request) }
+            // Many folders can change at once, and grouping takes the whole library each time.
+            if queue.isEmpty || lastGrouping.duration(to: .now) > .seconds(10) { await groupScanned() }
         }
+        await groupScanned()
         progress = nil
         worker = nil
-        await publish()
+        await announce()
         measureLoudness()
-        updateSidecars()
+        updateSidecars([])  // Those that had to wait.
+    }
+
+    private func groupScanned() async {
+        guard needsGrouping else { return }
+        needsGrouping = false
+        let finished = rootsToFinish
+        rootsToFinish = []
+        await regroup()
+        lastGrouping = .now
+        await attempt { for root in finished { try await store.setScanPending(root, false) } }
     }
 
     private func scan(_ request: ScanRequest) async throws {
@@ -379,8 +406,9 @@ public actor Library {
         }
         let covered = roots.filter { request.isRecursive && isInside($0.path, request.folder) }
         for root in covered { try await store.setScanPending(root.id, true) }
+        rootsToFinish.subtract(covered.map(\.id))
         progress = ScanProgress(folder: request.folder, processed: 0, total: nil)
-        await publish()
+        await announce()
 
         let known = try await store.knownFiles(under: request.folder)
         let walk = await Self.walk(request.folder, known: request.isRecursive ? nil : known)
@@ -403,14 +431,14 @@ public actor Library {
         }
         var moves: [FileMove] = []
         var processed = 0
-        var lastGrouping = ContinuousClock.now
         var lastUpdate: ContinuousClock.Instant?
         for start in stride(from: 0, to: changed.count, by: batchSize) {
             try Task.checkCancellation()
             progress = ScanProgress(
                 folder: request.folder, processed: processed, total: changed.count)
             if lastUpdate.map({ $0.duration(to: .now) > .milliseconds(500) }) ?? true {
-                await publish()
+                // What was saved is announced when it has been grouped.
+                await publishProgress()
                 lastUpdate = .now
             }
             let batch = changed[start..<min(start + batchSize, changed.count)]
@@ -418,11 +446,9 @@ public actor Library {
             try Task.checkCancellation()
             moves += try await store.save(files, isGone: isGone)
             processed += files.count
+            needsGrouping = true
             // Show albums while a long scan is still running.
-            if lastGrouping.duration(to: .now) > .seconds(10) {
-                await regroup()
-                lastGrouping = .now
-            }
+            if lastGrouping.duration(to: .now) > .seconds(10) { await groupScanned() }
         }
 
         // A volume can disappear during the scan, so check again before marking files missing.
@@ -449,8 +475,19 @@ public actor Library {
             walk.logs, under: request.folder, changed: Set(changed.map { parentFolder($0.key) }))
         await importSidecars(
             walk, under: request.folder, changed: Set(changed.map { parentFolder($0.key) }))
-        if !(changed.isEmpty && returned.isEmpty && missing.isEmpty) { await regroup() }
-        for root in covered where root.isOnline { try await store.setScanPending(root.id, false) }
+        // Everything can have changed after a whole scan. Otherwise only what was looked at.
+        updateSidecars(request.isRecursive ? nil : walk.listed)
+        let finished = covered.filter(\.isOnline).map(\.id)
+        if changed.isEmpty, returned.isEmpty, missing.isEmpty, !needsGrouping {
+            for root in finished { try await store.setScanPending(root, false) }
+            return
+        }
+        needsGrouping = true
+        rootsToFinish.formUnion(finished)
+        for root in roots where isInside(request.folder, root.path) && !root.isScanPending && !finished.contains(root.id) {
+            try await store.setScanPending(root.id, true)
+            rootsToFinish.insert(root.id)
+        }
     }
 
     /// Lists files off the actor, so the library stays responsive.
@@ -503,6 +540,7 @@ public actor Library {
             guard roots[index].isOnline != isOnline else { continue }
             roots[index].isOnline = isOnline
             try await store.setOnline(roots[index].id, isOnline)
+            hasNews = true
         }
         return roots
     }
@@ -513,7 +551,7 @@ public actor Library {
         guard monitorsFolders else { return }
         let roots = (try? await store.roots()) ?? []
         monitor = FolderMonitor(
-            folders: roots.map(\.path), latency: monitorLatency
+            folders: roots.map(\.path), latency: monitorLatency, ignoresOwn: writesSidecars
         ) { [weak self] changes in
             Task { await self?.foldersChanged(changes) }
         }
@@ -534,6 +572,7 @@ public actor Library {
 
     /// Regroups after any earlier regrouping, off the actor.
     private func regroup() async {
+        groupings += 1
         let previous = grouping
         let store = store
         let task = Task { [weak self] in
@@ -563,7 +602,13 @@ public actor Library {
 
     private func removeObserver(_ id: UUID) { observers[id] = nil }
 
+    /// Only real news makes the pages load again and the next search slower.
+    private func announce() async {
+        if hasNews { await publish() } else { await publishProgress() }
+    }
+
     private func publish() async {
+        hasNews = false
         searchIndex = nil
         revision += 1
         await publishProgress()

@@ -200,6 +200,7 @@ extension Library {
             where known[path] != stamp || changed.contains(parentFolder(path)) {
                 try Task.checkCancellation()
                 guard let data = await Self.contents(path) else { continue }
+                (hasNews, checksAllSidecars) = (true, true)
                 try await store.importLog(path, stamp, LoudnessLog(data))
             }
         }

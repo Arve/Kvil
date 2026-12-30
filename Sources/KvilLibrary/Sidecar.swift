@@ -158,7 +158,8 @@ extension Library {
     func updateSidecars(_ folders: Set<String>? = nil) {
         guard writesSidecars else { return }
         if let folders { staleSidecars.formUnion(folders) } else { checksAllSidecars = true }
-        guard sidecarTask == nil, !isScanning else { return }  // The end of a scan checks them all.
+        guard sidecarTask == nil, !isScanning, checksAllSidecars || !staleSidecars.isEmpty
+        else { return }  // The end of a scan calls this again.
         sidecarTask = Task(priority: .utility) {
             await self.writeSidecars()
             self.sidecarTask = nil
@@ -172,6 +173,7 @@ extension Library {
             if checksAllSidecars { folders = (try? await store.folderPaths()) ?? [] }
             (staleSidecars, checksAllSidecars) = ([], false)
             for folder in folders {
+                sidecarsChecked += 1
                 await attempt {
                     guard let sidecar = try await store.sidecar(folder),
                         try await !store.isSidecarCurrent(folder, sidecar.digest()),
@@ -202,10 +204,13 @@ extension Library {
                 try Task.checkCancellation()
                 guard let data = await Self.contents(Sidecar.path(in: folder)) else { continue }
                 let sidecar = Sidecar(data)
+                // Its values can change the gain of an album that has tracks in other folders too.
+                (hasNews, checksAllSidecars) = (true, true)
                 try await store.importSidecar(
                     folder, stamp, sidecar, sidecar?.digest() ?? Sidecar.digest(data))
             }
             for folder in known.keys where walk.listed.contains(folder) && walk.sidecars[folder] == nil {
+                hasNews = true
                 try await store.forgetSidecar(folder)
             }
         }
