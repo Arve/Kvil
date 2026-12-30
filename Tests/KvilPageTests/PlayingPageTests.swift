@@ -135,6 +135,20 @@ struct PlayingPageTests {
         #expect(shop.session.browser.path.last == .album(try shop.album("Alpha").id))
     }
 
+    @Test("UI-001: the round buttons of an album have the same size")
+    func sameSize() async throws {
+        let shop = try await Shop()
+        let screen = Screen(AlbumView(album: try shop.album("Alpha"), session: shop.session))
+        await screen.waitFor("One 1")
+        let names = ["Add to Queue", "Add to Favorites", "Album Art", "More"]
+        // The header comes before the tracks, which have a smaller "More" each.
+        let sizes = names.compactMap { name in
+            screen.elements.first { $0.label == name || $0.help == name }
+                .flatMap { ($0.object.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue.size }
+        }
+        #expect(sizes.count == 4 && sizes.allSatisfy { $0 == sizes[0] && $0.width == $0.height && $0.width > 20 }, "\(sizes)")
+    }
+
     @Test("UI-008, META-017: the full window player tells the year, and the format of the track that plays")
     func fullWindowFacts() async throws {
         let shop = try await dated()
