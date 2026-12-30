@@ -7,12 +7,12 @@ import Testing
 struct PeakSearchTests {
     private static let peaks: [Int64: Double] = [1: -6.2, 2: -3, 3: -1, 4: 0, 5: 1.4]
 
-    /// Each album has the track with its own number, and one that is much lower.
+    /// Each album has the track with its own number, and two that are much lower.
     private func search(_ text: String) async throws -> SearchResults {
         let albums = (1...6).map { id in
             LibraryAlbum(
                 id: id, title: "Album \(id)", artist: "Jan", isCompilation: false, isInferred: false, isSingle: false,
-                hasNumberClash: false, trackCount: 2, genres: [], date: nil, isFavorite: false)
+                hasNumberClash: false, trackCount: 3, genres: [], date: nil, isFavorite: false)
         }
         func track(_ id: Int64, _ album: Int64) -> LibraryTrack {
             LibraryTrack(
@@ -20,9 +20,11 @@ struct PeakSearchTests {
                 format: "FLAC", isLossless: true, duration: 60, albumID: album, taggingFidelity: .tagged,
                 fidelityReason: "", isMeasured: true)
         }
-        let tracks = albums.flatMap { [track($0.id, $0.id), track($0.id + 10, $0.id)] }
+        let tracks = albums.flatMap { [track($0.id, $0.id), track($0.id + 10, $0.id), track($0.id + 20, $0.id)] }
         var stored = Self.peaks.map { StoredMeasurement(track: $0, loudness: -14, truePeak: $1) }
-        stored += Self.peaks.keys.map { StoredMeasurement(track: $0 + 10, loudness: -20, truePeak: -20) }
+        stored += Self.peaks.keys.flatMap { id in
+            [10, 20].map { StoredMeasurement(track: id + $0, loudness: -20, truePeak: -20) }
+        }
         return try await Search.run(
             text, in: await SearchIndex.build(albums, tracks), choices: [],
             measurements: await TrackMeasurements.all(stored), target: -18, now: Date(), saved: [])
