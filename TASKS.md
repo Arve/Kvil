@@ -16,9 +16,16 @@
 - [ ] 6. The user can move backwards and forwards in a track, and scratch in it, to listen and look again without making a selection.
 - [ ] 7. The user can go back to earlier tests.
 - [ ] 8. When the user ends the test, the result is saved in a format that an agent can read.
+- [ ] 15. A/B testing is a framework, from which custom test apps are built. The groove test is the first of them. (Added 2026-12-30, after the plan was approved.)
+
+**How the framework is divided** (suggested, not yet confirmed by the user)
+- **The framework** has what every test needs: the list of tests, random and hidden sides, the answers, going back, playing and scratching, one clock for both sides, and saving the result.
+- **Each test app** has only its own part: the question, the material, and how to show version A and version B.
+- The framework is a small package of its own in `Tools/ABTest/`, in git, and Kvil does not depend on it. It is kept to what the groove test needs, and grows when another test needs more. The logic for random sides, answers and saving gets tests.
+- The test apps, their tracks and their results stay outside git, because they can hold names from the user's library.
 
 **How it is built** (the plan that the user approved)
-- [ ] 9. A separate app in `.build/groove-test/`, outside git, with its own copy of `KvilVinyl`. Kvil is not changed, and audio files are only read.
+- [ ] 9. The groove test is a separate app in `.build/groove-test/`, outside git, built on the framework (15), with its own copy of `KvilVinyl`. Kvil is not changed, and audio files are only read.
 - [ ] 10. Which side has 40 points is random for each test, and hidden until the end.
 - [ ] 11. The answers are Left, Right and No difference. Only these count as an answer. A test can be left open, and answers can be changed.
 - [ ] 12. The music plays. Both sides follow the same clock, also while the user drags, with the same light, camera, speed and other values. Only the groove data differs. A key jumps back a few seconds.
