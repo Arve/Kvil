@@ -28,18 +28,34 @@ struct ResultsTableTests {
         results.albums = [.album(album(1, "Alpha")), .album(album(2, "Beta")), .album(album(3, "Gamma"))]
         results.fields = [.dynamics, .year, .played]
         results.values = [
-            results.albums[0].id: [13.44, 1984, 1_234], results.albums[1].id: [nil, 1990, nil],
+            results.albums[0].id: [13.444, 1984, 1_234], results.albums[1].id: [nil, 1990, nil],
         ]
         // Decimals with a point, and no space in large numbers.
         #expect(text(results) == """
             Album\tArtist\tdynamics\tyear\tplayed
-            Alpha\tJan\t13.4\t1984\t1234
+            Alpha\tJan\t13.44\t1984\t1234
             Beta\tJan\t\t1990\t
             Gamma\tJan\t\t\t
 
             """)
         #expect(text(results, top: 1).split(separator: "\n").count == 2)
         #expect(text(results, top: 0).split(separator: "\n").count == 1)
+    }
+
+    @Test("SRCH-022: measured values have two decimals, and what is counted has none")
+    func precision() {
+        var results = SearchResults()
+        results.kind = .album
+        results.albums = [.album(album(1, "Alpha"))]
+        let measured: [SearchField] = [
+            .bpm, .dynamics, .range, .il, .peak, .attenuation, .bass, .brightness, .hardness, .busyness,
+        ]
+        results.fields = measured + [.year, .rating, .length, .added]
+        results.values = [results.albums[0].id: measured.map { _ in -1.256 } + [1984, 4, 270, 12.4]]
+        let cells = text(results).split(separator: "\n")[1].split(separator: "\t").dropFirst(2)
+        #expect(Array(cells) == measured.map { _ in "-1.26" } + ["1984", "4", "4:30", "12"])
+        // The page itself is easier to read.
+        #expect(HitValues.text([.peak, .bpm], [-1.256, 113.42]) == "peak -1.3 · bpm 113")
     }
 
     @Test("SRCH-022: without a kind there is a table for each, in the order of the page")

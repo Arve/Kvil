@@ -56,10 +56,21 @@ enum ResultsTable {
             let values = results.values[hit.id] ?? []
             return results.fields.indices.map { index in
                 guard index < values.count, let value = values[index] else { return "" }
-                // A spreadsheet does not read a number with a space in it.
-                return HitValues.text(results.fields[index], value).replacing(MeasuredValue.thousands, with: "")
+                return number(results.fields[index], value)
             }
         }
+    }
+
+    /// Measured values are more precise here than on the page, because they may be used in calculations.
+    private static func number(_ field: SearchField, _ value: Double) -> String {
+        let text =
+            switch field {
+            case .bpm, .dynamics, .range, .il, .peak, .attenuation, .bass, .brightness, .hardness, .busyness:
+                MeasuredValue.text(value, decimals: 2...2)
+            default: HitValues.text(field, value)
+            }
+        // A spreadsheet does not read a number with a space in it.
+        return text.replacing(MeasuredValue.thousands, with: "")
     }
 
     /// A tag can hold tabs and line breaks, which would move the rest of the table.
