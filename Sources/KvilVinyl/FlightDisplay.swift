@@ -18,6 +18,7 @@ public final class FlightDisplay: MTKView, MTKViewDelegate {
         didSet { if isFlying != oldValue { wake() } }
     }
     private(set) var row: Double?
+    /// Rows for each second.
     private(set) var speed = 0.0
     private var last: CFTimeInterval?
 
@@ -65,7 +66,10 @@ public final class FlightDisplay: MTKView, MTKViewDelegate {
         guard window?.occlusionState.contains(.visible) != false, drawableSize.width >= 1,
             let drawable = currentDrawable, let commands = renderer.queue.makeCommandBuffer()
         else { return }
-        renderer.draw(to: drawable.texture, row: row ?? 0, thrust: speed / FlightLand.rate, in: commands)
+        let usual = renderer.land.rate(at: row ?? 0)
+        renderer.draw(
+            to: drawable.texture, row: row ?? 0, thrust: min(1, speed / usual), blur: speed / Double(preferredFramesPerSecond),
+            in: commands)
         commands.present(drawable)
         commands.commit()
     }
@@ -73,14 +77,15 @@ public final class FlightDisplay: MTKView, MTKViewDelegate {
     func advance(_ time: Double) {
         let heard = heard()
         // After a jump in the music, the ship is simply there.
-        guard var row, heard.map({ abs($0 - row) < 40 }) != false else {
+        let usual = renderer.land.rate(at: row ?? heard ?? 0)
+        guard var row, heard.map({ abs($0 - row) < usual * 4 }) != false else {
             row = heard
             return
         }
         guard !isPaused else { return }
-        let wanted = isFlying ? FlightLand.rate : 0
+        let wanted = isFlying ? usual : 0
         speed += (wanted - speed) * (1 - exp(-time / 0.6))
-        if abs(speed - wanted) < FlightLand.rate * 0.004 { speed = wanted }
+        if abs(speed - wanted) < usual * 0.004 { speed = wanted }
         var step = speed * time
         // It drifts back to the music without ever flying backwards.
         if isFlying, let heard { step = max(0, step + (heard - row - step) * (1 - exp(-time / 0.8))) }

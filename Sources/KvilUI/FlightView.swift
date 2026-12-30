@@ -1,3 +1,4 @@
+import KvilLibrary
 import KvilPlayback
 import KvilVinyl
 import SwiftUI
@@ -37,15 +38,23 @@ struct FlightView: View {
     private func prepare() async {
         let album = album
         let levels = await session.model.grooves(album.tracks.map(\.id))
+        let characters = await session.model.characters(album.tracks.map(\.id))
         let made = await Task.detached(priority: .userInitiated) { () -> Flight? in
             let land = FlightLand(
-                album.tracks.map { VinylTrack(duration: $0.duration ?? 0, levels: levels[$0.id] ?? Data()) })
+                album.tracks.map { VinylTrack(duration: $0.duration ?? 0, levels: levels[$0.id] ?? Data()) },
+                moods: album.tracks.map { Self.mood(characters[$0.id] ?? SoundCharacter()) })
             return FlightRenderer(land).map { Flight(album: album, renderer: $0, land: land) }
         }.value
         guard !Task.isCancelled else { return }
         // Without Metal there is nothing to see here.
         guard let made else { return session.browser.isFlying = false }
         withAnimation(.easeInOut(duration: 0.8)) { flight = made }
+    }
+
+    nonisolated static func mood(_ sound: SoundCharacter) -> FlightMood {
+        FlightMood(
+            pace: sound.pace, bass: sound.bass, hardness: sound.hardness, brightness: sound.brightness,
+            dynamics: sound.dynamics, movement: sound.movement)
     }
 
     /// Where the music is in the land, or nil while another album plays.

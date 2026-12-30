@@ -8,9 +8,14 @@ enum FlightShader {
             float4x4 camera;
             float4x4 ship;
             float4 place;   // part of a row, the first row, how fast (0-1), how loud (0-1)
-            float4 course;  // where the valley is, its direction, the horizon, the size in pixels
+            float4 course;  // rows that pass during one picture, the direction, the horizon, the size in pixels
+        };
+        struct Row {
+            float4 walls;  // how high the left and the right are, and how far the valley is to the side
+            float4 shape;  // bass, hardness, brightness
         };
         constant int rows = \(FlightRenderer.rows), behind = \(FlightRenderer.behind);
+        constant float rowLength = \(FlightLand.length), falling = \(FlightRenderer.round);
         constant int columns = \(FlightRenderer.columns), period = \(FlightRenderer.period);
 
         static float hash(int2 p) {
@@ -44,7 +49,7 @@ enum FlightShader {
             float far = length(sun), radius = 0.34;
             colour += float3(0.75, 0.08, 0.34) * exp(-max(far - radius, 0.0) * 7) * 0.42;
             float edge = fwidth(far) + 1e-4;
-            float disc = smoothstep(edge, -edge, far - radius) * smoothstep(-0.004, 0.0, up);
+            float disc = smoothstep(edge, -edge, far - radius) * smoothstep(-0.03, -0.026, up);
             float down = (radius - sun.y) / (2 * radius);  // 0 at the top
             float band = abs(fract(down * 11) - 0.5) * 2;
             float gap = saturate((down - 0.16) * 1.5);
@@ -66,38 +71,52 @@ enum FlightShader {
 
         // MARK: Land
 
-        static float curve(float row) {
-            float turn = row * 2 * M_PI_F / period;
-            return 5 * sin(turn * 9) + 2.5 * sin(turn * 23 + 1);
-        }
-        /// The valley bends, and the camera looks along it.
-        static float bend(float row, constant Scene &scene) {
-            float ahead = row - scene.place.y - scene.place.x;
-            return curve(row) - scene.course.x - scene.course.y * ahead;
+        static float hill(int2 at) { return hash(int2(at.x % (period / 4), at.y) + 211); }
+        /// Soft hills, wider than the triangles.
+        static float hills(int2 spot) {
+            float2 at = float2(spot) / float2(4, 3);
+            int2 low = int2(floor(at));
+            float2 part = at - float2(low);
+            part = part * part * (3 - 2 * part);
+            return mix(
+                mix(hill(low), hill(low + int2(1, 0)), part.x), mix(hill(low + int2(0, 1)), hill(low + int2(1, 1)), part.x), part.y);
         }
 
-        static float3 ground(int row, int column, constant Scene &scene, constant float2 *walls) {
+        static float3 ground(int row, int column, constant Scene &scene, constant Row *rows) {
             float across = float(column) / columns * 2 - 1;
             int number = int(scene.place.y) + row - behind;
             int2 spot = int2(((number % period) + period) % period, column);
-            float x = across * 15 + sign(across) * pow(abs(across), 2.6) * 50;
+            float x = across * 22 + sign(across) * pow(abs(across), 2.6) * 95;
             float far = abs(x);
-            float2 wall = walls[row];
-            float high = across < 0 ? wall.x : (across > 0 ? wall.y : 0.0);
-            float y = high * 27 * smoothstep(3.0, 13.0, far) * (0.40 + 0.85 * hash(spot))
-                + 0.5 * hash(spot + 31) * smoothstep(2.0, 5.0, far);
-            float shake = (hash(spot + 57) - 0.5) * 0.7 * smoothstep(3.0, 7.0, far);
-            return float3(x + shake + bend(number, scene), y, number - scene.place.y - scene.place.x);
+            float bass = rows[row].shape.x, hard = rows[row].shape.y, bright = rows[row].shape.z;
+            float high = across < 0 ? rows[row].walls.x : (across > 0 ? rows[row].walls.y : 0.0);
+
+            // Bass brings the mountains closer and makes them broad, hard hits make them steep.
+            float start = mix(5.0, 3.2, bass);
+            float wall = smoothstep(start, start + mix(17.0, 5.0, hard), far);
+            // Dark sounds give large, simple shapes, and bright ones many small tips.
+            float rough = mix(hills(spot), hash(spot), 0.12 + 0.88 * bright);
+            float slim = 1 - bass;
+            float peak = pow(rough, 0.7 + 1.9 * slim) * (1 + 0.9 * slim);
+            float z = (float(row - behind) - scene.place.x) * rowLength;
+            // The furthest ones grow while the horizon still hides most of them.
+            float y = high * 62 * wall * (0.22 + 0.95 * peak) * smoothstep(550.0, 400.0, z)
+                + 0.6 * hash(spot + 31) * smoothstep(2.5, 6.0, far);
+            float shake = (hash(spot + 57) - 0.5) * mix(0.5, 2.6, hard) * smoothstep(4.0, 9.0, far);
+            // The world is round, so mountains rise over the horizon.
+            y -= falling * max(z, 0.0) * max(z, 0.0);
+            return float3(x + shake + rows[row].walls.z, y, z);
         }
 
         struct Land {
             float4 position [[position]];
             float3 place;
+            float height;  // above the ground around it
             float2 cell;
             float3 normal [[flat]];
         };
         vertex Land landCorner(
-            uint id [[vertex_id]], constant Scene &scene [[buffer(0)]], constant float2 *walls [[buffer(1)]]
+            uint id [[vertex_id]], constant Scene &scene [[buffer(0)]], constant Row *rows [[buffer(1)]]
         ) {
             int cell = id / 6, corner = id % 6;
             int row = cell / columns, column = cell % columns;
@@ -109,38 +128,45 @@ enum FlightShader {
             float3 points[3];
             for (int i = 0; i < 3; i++) {
                 int2 step = isOdd ? odd[first + i] : even[first + i];
-                points[i] = ground(row + step.y, column + step.x, scene, walls);
+                points[i] = ground(row + step.y, column + step.x, scene, rows);
             }
             int2 mine = isOdd ? odd[corner] : even[corner];
             Land out;
             out.place = points[corner % 3];
             out.position = scene.camera * float4(out.place, 1);
             out.cell = float2(mine);
+            out.height = out.place.y + falling * max(out.place.z, 0.0) * max(out.place.z, 0.0);
             float3 normal = normalize(cross(points[1] - points[0], points[2] - points[0]));
             out.normal = normal.y < 0 ? -normal : normal;
             return out;
         }
-        static float3 haze(float3 colour, float z, float2 pixel, constant Scene &scene) {
-            return mix(colour, sky(pixel, scene), smoothstep(35.0, \(FlightRenderer.rows - FlightRenderer.behind - 2).0, z));
+        /// Far away the air has a colour, but nothing behind a mountain is seen through it.
+        static float3 haze(float3 colour, float z) {
+            return mix(colour, float3(0.20, 0.018, 0.15), smoothstep(40.0, 520.0, z) * 0.85);
         }
         fragment float4 landColour(Land in [[stage_in]], constant Scene &scene [[buffer(0)]]) {
             float3 sun = normalize(float3(0.0, 0.25, 1.0)), moon = normalize(float3(-0.5, 0.8, -0.6));
-            float high = saturate(in.place.y / 20);
+            float high = saturate(in.height / 34);
             float3 colour = mix(float3(0.010, 0.008, 0.040), float3(0.050, 0.010, 0.085), high);
             colour += float3(0.30, 0.025, 0.16) * pow(saturate(dot(in.normal, sun)), 2.0) * (0.25 + high);
             colour += float3(0.004, 0.018, 0.045) * saturate(dot(in.normal, moon));
 
             float2 wide = fwidth(in.cell);
             float2 side = min(in.cell, 1 - in.cell);
-            float2 thin = smoothstep(wide * 1.5, float2(0), side);
+            // Lines across the valley are smeared by the speed, as on film.
+            float smear = scene.course.x * 0.14;
+            float2 thin = float2(
+                smoothstep(wide.x * 1.5, 0.0, side.x),
+                smoothstep(wide.y * 1.5 + smear, smear * 0.6, side.y)
+                    * pow(wide.y * 1.5 / (wide.y * 1.5 + smear), 0.5));
             // Far away the lines are closer than the pixels, and become an even light.
             float2 seen = saturate(1.1 - wide * 2.8);
             float line = max(thin.x * seen.x, thin.y * seen.y);
-            float2 near = exp(-side * 13) * seen;
+            float2 near = exp(-side * float2(13, 24)) * seen;
             float glow = max(near.x, near.y) * 0.20;
             float3 neon = mix(float3(0.02, 0.62, 1.0), float3(1.0, 0.05, 0.62), smoothstep(0.03, 0.5, high));
             colour += neon * (line * 0.85 + glow) * (0.7 + 0.5 * scene.place.w);
-            return float4(haze(colour, in.place.z, in.position.xy, scene), 1);
+            return float4(haze(colour, in.place.z), 1);
         }
 
         // MARK: Ship

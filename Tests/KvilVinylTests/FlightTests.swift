@@ -12,38 +12,92 @@ struct FlightTests {
     @Test("VIN-016: each wall follows its own channel, and loud music has higher walls")
     func walls() {
         let land = FlightLand([steady(10, 220, 40), steady(10, 40, 40)])
-        #expect(land.rows.count == 200)
-        #expect(land.rows[50].x > land.rows[50].y * 3)
-        #expect(land.rows[50].x > land.rows[150].x * 3)
+        func walls(_ track: Int, _ seconds: Double) -> SIMD2<Float> { land[Int(land.row(track: track, seconds: seconds))].walls }
+        #expect(walls(0, 5).x > walls(0, 5).y * 3)
+        #expect(walls(0, 5).x > walls(1, 5).x * 3)
         var levels = [UInt8](repeating: 120, count: 400)
         levels[200] = 255
-        let peak = FlightLand([track(10, levels)]).rows
-        #expect(peak[50].x > peak[49].x * 2 && peak[50].y < peak[50].x / 2, "A sudden sound stands out")
+        let sudden = track(10, levels)
+        func peak(_ dynamics: Double) -> Float {
+            let land = FlightLand([sudden], moods: [FlightMood(dynamics: dynamics)])
+            let row = Int(land.row(track: 0, seconds: 5))
+            return (row - 1...row + 1).map { land[$0].walls.x }.max()!
+        }
+        #expect(peak(0.5) > walls(1, 5).x * 3, "A sudden sound stands out")
+        #expect(peak(1) > peak(0) * 1.3, "More so in dynamic music")
     }
 
-    @Test("VIN-016: the ship is where the music is, across tracks")
+    @Test("VIN-016: the ship is where the music is, across tracks, and never goes back")
     func place() {
-        let land = FlightLand([steady(10, 100, 100), steady(5, 100, 100)])
-        #expect(land.row(track: 0, seconds: 2.5) == 25)
-        #expect(land.row(track: 1, seconds: 1) == 110)
-        for (track, seconds) in [(-1, 0), (2, 0), (0, .nan), (0, .infinity)] as [(Int, Double)] {
+        let moods = [FlightMood(pace: 1), FlightMood(pace: 0), FlightMood(pace: 0.6)]
+        let land = FlightLand([steady(10, 100, 100), steady(5, 100, 100), steady(2, 100, 100)], moods: moods)
+        #expect(land.row(track: 0, seconds: 2) == 2 * moods[0].rate)
+        #expect(abs(land.row(track: 0, seconds: 10) - land.row(track: 1, seconds: 0)) < 0.001, "No jump between tracks")
+        var last = -1.0
+        for (track, seconds) in [(0, 10), (1, 5), (2, 2)] {
+            for step in 0...seconds * 20 {
+                let row = land.row(track: track, seconds: Double(step) / 20)
+                #expect(row >= last)
+                last = row
+            }
+        }
+        #expect(land.rows.count == Int(last.rounded(.up)))
+        for (track, seconds) in [(-1, 0), (3, 0), (0, .nan), (0, .infinity)] as [(Int, Double)] {
             #expect(land.row(track: track, seconds: seconds) == 0)
         }
         #expect(land.row(track: 0, seconds: -5) == 0)
-        #expect(land.row(track: 0, seconds: 1e300) <= Double(FlightLand.limit))
+        #expect(land.row(track: 0, seconds: 1e300) == land.row(track: 0, seconds: 10))
+    }
+
+    @Test("VIN-016: fast music is much faster, and the speed changes softly between tracks")
+    func speed() {
+        #expect(FlightMood(pace: 1).rate == FlightMood(pace: 0).rate * 4)
+        // More than this, and the ground seems to roll backwards.
+        #expect(FlightMood(pace: 1).rate / 60 < 0.5)
+        let land = FlightLand([steady(20, 100, 100), steady(20, 100, 100)], moods: [FlightMood(pace: 0), FlightMood(pace: 1)])
+        func rate(_ track: Int, _ seconds: Double) -> Double { land.rate(at: land.row(track: track, seconds: seconds)) }
+        #expect(abs(rate(0, 10) - 7) < 0.001 && abs(rate(1, 0) - 7) < 0.001)
+        #expect(abs(rate(1, 1.5) - 17.5) < 0.001 && abs(rate(1, 10) - 28) < 0.001)
+        #expect(land.rate(at: 1e9) == 28 && FlightLand([]).rate(at: 0) > 0)
+        // What is heard at a row is what shaped it.
+        for seconds in [0.5, 2, 2.99, 3.01, 12] {
+            let row = land.row(track: 1, seconds: seconds)
+            #expect(abs((land.row(track: 1, seconds: seconds + 0.001) - row) / 0.001 - land.rate(at: row)) < 0.05)
+        }
+    }
+
+    @Test("VIN-016: the character of the music shapes the valley, and blends from track to track")
+    func character() {
+        let (dull, sharp) = (FlightMood(bass: 0, hardness: 0, brightness: 0, movement: 0), FlightMood(bass: 1, hardness: 1, brightness: 1, movement: 1))
+        let land = FlightLand([steady(30, 200, 200), steady(30, 200, 200)], moods: [dull, sharp])
+        func shape(_ track: Int, _ seconds: Double) -> SIMD3<Float> { land[Int(land.row(track: track, seconds: seconds))].shape }
+        #expect(shape(0, 10) == .zero && shape(1, 10) == .one)
+        #expect(shape(1, 1.5).x > 0.3 && shape(1, 1.5).x < 0.7)
+        func winds(_ mood: FlightMood) -> Float { FlightLand([steady(60, 200, 200)], moods: [mood]).rows.map { abs($0.heading) }.max()! }
+        #expect(winds(sharp) > winds(dull) * 5)
+        let odd = FlightMood(pace: .nan, bass: .infinity, hardness: -9, brightness: 7)
+        #expect(odd == FlightMood(pace: 0.5, bass: 1, hardness: 0, brightness: 1))
     }
 
     @Test("VIN-016: missing, short and impossible groove data gives a calm valley")
     func malformed() {
         let land = FlightLand([track(3, []), track(.nan, [1]), track(-4, [1, 2, 3]), track(2, [255, 255, 9])])
-        #expect(land.rows.count == 30 + 1 + 1 + 20)
-        #expect(land.rows[..<30].allSatisfy { $0 == FlightLand.calm })
-        #expect(land.rows.allSatisfy { $0.x >= 0 && $0.x <= 1.2 && $0.y >= 0 && $0.y <= 1.2 })
-        #expect(land.window(from: -3, count: 5)[0] == FlightLand.calm && land.window(from: 9_999, count: 2).count == 2)
+        let start = land.row(track: 3, seconds: 0)
+        #expect(land.row(track: 1, seconds: 5) == start, "Tracks without a length take no room")
+        #expect(land.rows[..<Int(start)].allSatisfy { $0.walls == FlightLand.calm })
+        #expect(land.rows.allSatisfy { $0.walls.min() >= 0 && $0.walls.max() <= 1.2 })
+        #expect(land[-3].walls == FlightLand.calm && land[9_999].walls == FlightLand.calm)
         #expect(FlightLand([track(360_000, []), track(360_000, [])]).rows.count == FlightLand.limit)
         #expect(FlightLand([]).row(track: 0, seconds: 1) == 0)
         let slice = Data([9, 9, 255, 0, 255, 0]).dropFirst(2)
-        #expect(FlightLand([VinylTrack(duration: 0.1, levels: slice)]).rows[0].x > 0.5, "Data that does not start at 0")
+        #expect(FlightLand([VinylTrack(duration: 0.1, levels: slice)]).rows[0].walls.x > 0.5, "Data that does not start at 0")
+    }
+
+    @Test("VIN-016: nothing behind a mountain is seen through it")
+    func solid() throws {
+        let source = FlightShader.source
+        let start = try #require(source.range(of: "// MARK: Land")), end = try #require(source.range(of: "// MARK: Ship"))
+        #expect(!source[start.upperBound..<end.lowerBound].contains("sky("))
     }
 
     @Test("VIN-016: the ship has four engines in an X and only faces that can be drawn")
@@ -104,13 +158,14 @@ struct FlightTests {
 
         display.isFlying = true
         #expect(!display.isPaused)
+        let rate = FlightMood().rate
         for _ in 0..<600 {
             let before = try #require(display.row)
-            heard = heard! + 10.0 / 60
+            heard = heard! + rate / 60
             display.advance(1.0 / 60)
             #expect(try #require(display.row) >= before)
         }
-        #expect(abs(display.row! - heard!) < 0.5, "\(display.row!) \(heard!)")
+        #expect(abs(display.row! - heard!) < 1 && display.speed == rate, "\(display.row!) \(heard!)")
         heard = 500
         display.advance(1.0 / 60)
         #expect(display.row == 500, "A jump in the music")
@@ -123,6 +178,6 @@ struct FlightTests {
         let stop = display.row!
         for _ in 0..<600 where !display.isPaused { display.advance(1.0 / 60) }
         #expect(display.isPaused && display.speed == 0)
-        #expect(display.row! > stop && display.row! < stop + 15)
+        #expect(display.row! > stop && display.row! < stop + 2 * rate)
     }
 }

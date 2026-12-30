@@ -9,10 +9,17 @@ public final class FlightRenderer: @unchecked Sendable {
     static let format = MTLPixelFormat.bgra8Unorm_srgb, depth = MTLPixelFormat.depth32Float
     static let samples = 4
     /// Of the land. Some rows are behind the ship, where the camera is.
-    static let rows = 140, behind = 10, columns = 44
-    /// The shape of the valley repeats after this many rows, about seven minutes.
+    static let rows = 112, behind = 3, columns = 48
+    /// The small shapes repeat after this many rows, some minutes.
     static let period = 4096
+    /// How the ground curves away. The horizon is 140 away, and what is seen above it is higher.
+    static let round: Float = height / (140 * 140)
+    private static let height: Float = 4.5
 
+    private struct Row {
+        var walls: SIMD4<Float>
+        var shape: SIMD4<Float>
+    }
     private struct Scene {
         var camera: simd_float4x4
         var ship: simd_float4x4
@@ -21,7 +28,7 @@ public final class FlightRenderer: @unchecked Sendable {
     }
     public let device: any MTLDevice
     let queue: any MTLCommandQueue
-    let land: FlightLand
+    public let land: FlightLand
     private let sky, ground, ship, flames: any MTLRenderPipelineState
     private let solid, open: any MTLDepthStencilState
     private let corners: any MTLBuffer
@@ -71,7 +78,10 @@ public final class FlightRenderer: @unchecked Sendable {
     /// - Parameters:
     ///   - row: Where the ship is. Everything follows from it, so a ship that stands still is a still picture.
     ///   - thrust: From 0 to 1.
-    func draw(to target: any MTLTexture, row: Double, thrust: Double, in commands: any MTLCommandBuffer) {
+    ///   - blur: How many rows pass while this picture is shown.
+    func draw(
+        to target: any MTLTexture, row: Double, thrust: Double, blur: Double = 0, in commands: any MTLCommandBuffer
+    ) {
         guard let buffers = buffers(target.width, target.height) else { return }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = buffers.colour
@@ -84,11 +94,11 @@ public final class FlightRenderer: @unchecked Sendable {
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
         defer { encoder.endEncoding() }
 
-        let row = row.isFinite ? min(max(0, row), Double(FlightLand.limit) * 2) : 0
-        let whole = Int(row)
-        let walls = land.window(from: whole - Self.behind, count: Self.rows + 1)
-        let loud = (walls[Self.behind] + walls[Self.behind + 1]).sum() / 4
-        var (scene, eye) = scene(row, thrust: Float(thrust), loud: min(1, loud), size: Float(min(target.width, target.height)))
+        let row = row.isFinite ? min(max(0, row), 1e9) : 0
+        let course = course(row)
+        let loud = (land[Int(row)].walls + land[Int(row) + 1].walls).sum() / 4
+        var (scene, eye) = scene(
+            row, course, blur: Float(blur), thrust: Float(thrust), loud: min(1, loud), size: Float(min(target.width, target.height)))
         let size = MemoryLayout<Scene>.stride
         encoder.setVertexBytes(&scene, length: size, index: 0)
         encoder.setFragmentBytes(&scene, length: size, index: 0)
@@ -104,7 +114,7 @@ public final class FlightRenderer: @unchecked Sendable {
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: cornerCount)
 
         encoder.setRenderPipelineState(ground)
-        encoder.setVertexBytes(walls, length: MemoryLayout<SIMD2<Float>>.stride * walls.count, index: 1)
+        encoder.setVertexBytes(course.rows, length: MemoryLayout<Row>.stride * course.rows.count, index: 1)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: Self.rows * Self.columns * 6)
 
         encoder.setDepthStencilState(open)
@@ -132,29 +142,43 @@ public final class FlightRenderer: @unchecked Sendable {
 
     // MARK: - Where everything is
 
-    /// The middle of the valley, its direction and how it bends, as in the shader.
-    static func course(_ row: Double) -> (middle: Double, slope: Double, bend: Double) {
-        let turn = 2 * Double.pi / Double(period)
-        let (a, b) = (turn * 9, turn * 23)
-        return (
-            5 * sin(a * row) + 2.5 * sin(b * row + 1), 5 * a * cos(a * row) + 2.5 * b * cos(b * row + 1),
-            -5 * a * a * sin(a * row) - 2.5 * b * b * sin(b * row + 1)
-        )
+    /// The rows around the ship, seen along the valley where the ship is, and how much it turns there.
+    private func course(_ row: Double) -> (rows: [Row], slope: Float, turn: Float) {
+        let whole = Int(row), part = Float(row - row.rounded(.down))
+        let (here, next) = (land[whole].heading, land[whole + 1].heading)
+        let slope = here + (next - here) * part
+        // From the ship to each row, forwards and backwards.
+        var sides = [Float](repeating: 0, count: Self.rows + 1)
+        sides[Self.behind] = -part * (here + slope) / 2
+        sides[Self.behind + 1] = (1 - part) * (slope + next) / 2
+        func half(_ index: Int) -> Float { land[whole - Self.behind + index].heading / 2 }
+        for index in Self.behind + 2...Self.rows { sides[index] = sides[index - 1] + half(index - 1) + half(index) }
+        for index in (0..<Self.behind).reversed() { sides[index] = sides[index + 1] - half(index + 1) - half(index) }
+        let rows = sides.indices.map { index in
+            let row = land[whole - Self.behind + index]
+            let ahead = Float(index - Self.behind) - part
+            return Row(
+                walls: SIMD4(row.walls.x, row.walls.y, (sides[index] - slope * ahead) * FlightLand.length, 0),
+                shape: SIMD4(row.shape, 0))
+        }
+        let turn = (next - land[whole - 1].heading) * (1 - part) + (land[whole + 2].heading - here) * part
+        return (rows, slope, turn / 2)
     }
 
-    private func scene(_ row: Double, thrust: Float, loud: Float, size: Float) -> (Scene, eye: SIMD4<Float>) {
+    private func scene(
+        _ row: Double, _ course: (rows: [Row], slope: Float, turn: Float), blur: Float, thrust: Float, loud: Float, size: Float
+    ) -> (Scene, eye: SIMD4<Float>) {
         let local = row.truncatingRemainder(dividingBy: Double(Self.period))
-        let course = Self.course(local)
         // The ship leans into the bends, and floats a little from side to side.
         let turn = 2 * Double.pi / Double(Self.period)
-        let sway = Float(sin(local * turn * 31)), lift = Float(sin(local * turn * 47))
-        let lean = tanh(Float(-course.bend * 90) - Float(cos(local * turn * 31)) * 0.08) * 0.28
+        let sway = Float(sin(local * turn * 14)), lift = Float(sin(local * turn * 23))
+        let lean = tanh(-course.turn * 70 - Float(cos(local * turn * 14)) * 0.08) * 0.35
         let middle = SIMD3<Float>(sway * 0.7, 2.9 + lift * 0.25, 0)
         let ship = Self.move(middle) * Self.turn(z: lean) * Self.turn(x: 0.04 * lift)
 
-        let eye = SIMD3<Float>(sway * 0.35, 4.5, -8)
+        let eye = SIMD3<Float>(sway * 0.35, Self.height, -8)
         let (pitch, zoom) = (Float(0.13), Float(1.4))
-        let (near, far) = (Float(0.3), Float(400))
+        let (near, far) = (Float(0.3), Float(900))
         let lens = simd_float4x4(rows: [
             SIMD4(zoom, 0, 0, 0), SIMD4(0, zoom, 0, 0),
             SIMD4(0, 0, far / (far - near), -near * far / (far - near)), SIMD4(0, 0, 1, 0),
@@ -164,7 +188,7 @@ public final class FlightRenderer: @unchecked Sendable {
             Scene(
                 camera: camera, ship: ship,
                 place: SIMD4(Float(local - local.rounded(.down)), Float(local.rounded(.down)), thrust, loud),
-                course: SIMD4(Float(course.middle), Float(course.slope), zoom * tan(pitch), size)),
+                course: SIMD4(blur, course.slope, zoom * tan(pitch - 2 * Self.height / 140), size)),
             SIMD4(eye, 1)
         )
     }
@@ -185,14 +209,14 @@ public final class FlightRenderer: @unchecked Sendable {
     // MARK: - A single picture
 
     /// For tests.
-    func pixels(size: Int, row: Double, thrust: Double = 1) -> [UInt8]? {
+    func pixels(size: Int, row: Double, thrust: Double = 1, blur: Double = 0) -> [UInt8]? {
         let description = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.format, width: size, height: size, mipmapped: false)
         description.usage = .renderTarget
         description.storageMode = .shared
         guard let target = device.makeTexture(descriptor: description), let commands = queue.makeCommandBuffer()
         else { return nil }
-        draw(to: target, row: row, thrust: thrust, in: commands)
+        draw(to: target, row: row, thrust: thrust, blur: blur, in: commands)
         commands.commit()
         commands.waitUntilCompleted()
         seconds = commands.gpuEndTime - commands.gpuStartTime

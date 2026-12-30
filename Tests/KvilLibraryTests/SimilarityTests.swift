@@ -289,6 +289,23 @@ struct SimilarAlbumsTests {
             "INSERT INTO sounds SELECT 1901, features FROM sounds WHERE track_id = 2001")
         #expect(await library.similarAlbums(to: 20).nearest.contains(19))
     }
+
+    @Test("VIN-016: the character of a track comes from its stored sound and loudness range")
+    func character() async throws {
+        let folder = try TestFolder()
+        let library = try await library(folder)
+        try await library.store.script(
+            """
+            DELETE FROM sounds WHERE track_id = 1902;
+            UPDATE sounds SET features = x'00' WHERE track_id = 2002;
+            INSERT OR REPLACE INTO measurements VALUES (1901, -10, 16, 0, 0, 1, x'', 1)
+            """)
+        let found = await library.characters([1901, 1902, 2001, 2002, 999_999])
+        #expect(Set(found.keys) == [1901, 2001])
+        #expect(found[1901]?.dynamics == 1)
+        let stored = try #require(try await library.store.character(2001))
+        #expect(found[2001] == stored && stored != SoundCharacter())
+    }
 }
 
 extension LibraryStore {

@@ -183,6 +183,10 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - **Files:** `FlightLand.swift`, `FlightShip.swift`, `FlightShader.swift`, `FlightRenderer.swift`, `FlightDisplay.swift`, `FlightView.swift` (new), `KeyRouter.swift`, `AppSession.swift`, `Browser.swift`, `NowPlayingView.swift`.
   - **Tests:** `FlightTests.swift`, `PlayerKeyTests.swift` (new), and three in `PlayingPageTests.swift`. No existing test was changed.
 
+- [x] **The speed and shape of the easter egg follow the music** (VIN-016), 2026-12-30. The user's idea, who approved the plan and asked for more speed. The mountains far away are no longer see-through, which the user reported. Nothing new is measured, and the database is the same.
+  - **Files:** `SoundCharacter.swift` (new), `FlightLand.swift`, `FlightRenderer.swift`, `FlightShader.swift`, `FlightDisplay.swift`, `FlightView.swift`, `LibraryModel.swift`.
+  - **Tests:** `SoundCharacterTests.swift` (new), and `FlightTests.swift`, which was changed with approval.
+
 ## Done: format, year and shortcuts
 - [x] **Format and year while playing, and clearer shortcuts** (UI-008, UI-038, META-017, KEY-006, KEY-007), 2026-12-30. Reported by the user, who approved the plan.
   - The page from the playback bar shows genre, year and format like the page of the album. The full window player shows the year, and the format of the track that plays.
