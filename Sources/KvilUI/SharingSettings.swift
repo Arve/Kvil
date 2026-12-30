@@ -19,11 +19,12 @@ final class SharingModel {
         didSet {
             defaults?.set(keepsSharing, forKey: Self.key)
             pauseOrResume()
-            if keepsSharing, !oldValue { Task { await checkNotices(asks: true) } }
+            if keepsSharing, !oldValue { Task { await checkNotices() } }
         }
     }
     /// The user has refused notifications, and may miss a question.
     private(set) var hasNoNotices = false
+    @ObservationIgnored private var hasAsked = false
     enum WindowKind { case main, settings }
 
     /// Without `defaults`, nothing is kept between launches.
@@ -51,11 +52,16 @@ final class SharingModel {
         pauseOrResume()
         ask()
         // The user may come back from System Settings.
-        if kind == .settings, window != nil { Task { await checkNotices() } }
+        if window != nil { Task { await checkNotices() } }
     }
-    private func checkNotices(asks: Bool = false) async {
+    /// Asks whenever the setting is on and macOS has not asked yet, because the setting can be older
+    /// than the permission. Once each time Kvil runs, in case the user does not answer.
+    private func checkNotices() async {
         guard let notices = prompt.notices else { return }
-        if asks { await notices.askForPermission() }
+        if keepsSharing, !hasAsked, await notices.permission() == .notAsked, !hasAsked {
+            hasAsked = true
+            await notices.askForPermission()
+        }
         let isRefused = await notices.permission() == .refused
         if hasNoNotices != isRefused { hasNoNotices = isRefused }
     }

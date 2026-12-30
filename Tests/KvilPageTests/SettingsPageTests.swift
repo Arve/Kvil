@@ -282,6 +282,47 @@ struct SettingsPageTests {
         #expect(notices.asked == 1)
     }
 
+    @Test("SRV-003: Kvil also asks to show notifications if the setting was on already, but only once")
+    func noticePermissionLater() async throws {
+        let name = "kvil-test-notices-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
+        func window() -> NSWindow {
+            let window = NSWindow(
+                contentRect: NSRect(x: -20_000, y: -20_000, width: 100, height: 100),
+                styleMask: [.titled], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            return window
+        }
+        func open(_ notices: PretendNotices) -> SharingModel {
+            let model = SharingModel(
+                server: PretendSharing(SharingState()), defaults: defaults, prompt: SharingPrompt(notices: notices))
+            model.attach(window())
+            return model
+        }
+        // Off: opening Kvil asks nothing.
+        let quiet = PretendNotices()
+        let first = open(quiet)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(quiet.asked == 0 && !first.keepsSharing)
+        // On since before, and the user does not answer.
+        defaults.set(true, forKey: "sharesWithoutWindow")
+        let notices = PretendNotices()
+        notices.answer = .notAsked
+        let model = open(notices)
+        #expect(await soon { notices.asked == 1 })
+        model.attach(window())
+        model.attach(window(), as: .settings)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(notices.asked == 1)
+        // Already answered: nothing to ask.
+        let answered = PretendNotices()
+        answered.current = .refused
+        let later = open(answered)
+        #expect(await soon { later.hasNoNotices })
+        #expect(answered.asked == 0)
+    }
+
     @Test("AUD-006, AUD-009, WIIM-030: the output menu chooses outputs, and offers what each network allows")
     func outputs() async throws {
         let rig = try Rig()
