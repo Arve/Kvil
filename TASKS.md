@@ -183,7 +183,7 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - **Files:** `FlightLand.swift`, `FlightShip.swift`, `FlightShader.swift`, `FlightRenderer.swift`, `FlightDisplay.swift`, `FlightView.swift` (new), `KeyRouter.swift`, `AppSession.swift`, `Browser.swift`, `NowPlayingView.swift`.
   - **Tests:** `FlightTests.swift`, `PlayerKeyTests.swift` (new), and three in `PlayingPageTests.swift`. No existing test was changed.
 
-- [x] **The speed and shape of the easter egg follow the music** (VIN-016), 2026-12-30. The user's idea, who approved the plan and asked for more speed. The mountains far away are no longer see-through, which the user reported. Nothing new is measured, and the database is the same.
+- [x] **The speed and shape of the easter egg follow the music** (VIN-016), 2026-12-30. The user's idea, who approved the plan and asked for more speed. The mountains far away are no longer see-through, which the user reported. Nothing new is measured, and the database is the same. Changed the same day after the user's test: calm music flies much slower, and an unclear tempo no longer makes it fast.
   - **Files:** `SoundCharacter.swift` (new), `FlightLand.swift`, `FlightRenderer.swift`, `FlightShader.swift`, `FlightDisplay.swift`, `FlightView.swift`, `LibraryModel.swift`.
   - **Tests:** `SoundCharacterTests.swift` (new), and `FlightTests.swift`, which was changed with approval.
 

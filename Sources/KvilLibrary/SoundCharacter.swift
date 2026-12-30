@@ -15,14 +15,14 @@ public struct SoundCharacter: Equatable, Sendable {
     public init() {}
 
     init(_ sound: Sound, range: Double?) {
+        // Few hits feel calm, whatever the tempo is. The tempo may be half or double of what a listener
+        // would say, so another is used if it fits the hits clearly better. It only counts as far as the beat is clear.
         let busy = Self.part(Double(sound[.busy]), 2, 6.5)
-        if sound[.beat] >= TrackMeasurements.clearBeat {
-            let tempo = Self.part(log2(Double(sound[.tempo])), log2(60), log2(150))
-            // Either is enough to feel fast. The tempo may be half of what a listener would say.
-            pace = 0.7 * max(tempo, busy) + 0.3 * min(tempo, busy)
-        } else {
-            pace = busy
-        }
+        func tempo(_ times: Double) -> Double { Self.part(log2(Double(sound[.tempo]) * times), log2(60), log2(150)) }
+        var best = tempo(1)
+        for other in [tempo(0.5), tempo(2)] where abs(other - busy) + 0.27 < abs(best - busy) { best = other }
+        let clear = Self.part(Double(sound[.beat]), Double(TrackMeasurements.clearBeat), 0.4)
+        pace = busy + 0.5 * clear * (best - busy)
         bass = Self.part(Double(sound[.bass]).squareRoot(), 0.1, 0.7)
         hardness =
             (Self.part(Double(sound[.attack]), 0.2, 0.9) + Self.part(Double(sound[.punch]), 0.08, 0.5)

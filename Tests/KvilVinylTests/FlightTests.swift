@@ -51,13 +51,14 @@ struct FlightTests {
 
     @Test("VIN-016: fast music is much faster, and the speed changes softly between tracks")
     func speed() {
-        #expect(FlightMood(pace: 1).rate == FlightMood(pace: 0).rate * 4)
+        #expect(abs(FlightMood(pace: 0).rate - 2) < 0.001 && FlightMood(pace: 1).rate == 28)
+        #expect(FlightMood(pace: 0.2).rate < 5 && FlightMood(pace: 0.85).rate > 22)
         // More than this, and the ground seems to roll backwards.
         #expect(FlightMood(pace: 1).rate / 60 < 0.5)
         let land = FlightLand([steady(20, 100, 100), steady(20, 100, 100)], moods: [FlightMood(pace: 0), FlightMood(pace: 1)])
         func rate(_ track: Int, _ seconds: Double) -> Double { land.rate(at: land.row(track: track, seconds: seconds)) }
-        #expect(abs(rate(0, 10) - 7) < 0.001 && abs(rate(1, 0) - 7) < 0.001)
-        #expect(abs(rate(1, 1.5) - 17.5) < 0.001 && abs(rate(1, 10) - 28) < 0.001)
+        #expect(abs(rate(0, 10) - 2) < 0.001 && abs(rate(1, 0) - 2) < 0.001)
+        #expect(abs(rate(1, 1.5) - 15) < 0.001 && abs(rate(1, 10) - 28) < 0.001)
         #expect(land.rate(at: 1e9) == 28 && FlightLand([]).rate(at: 0) > 0)
         // What is heard at a row is what shaped it.
         for seconds in [0.5, 2, 2.99, 3.01, 12] {
