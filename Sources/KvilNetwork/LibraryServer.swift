@@ -61,15 +61,16 @@ public final class LibraryServer: LibrarySharing {
     private let stream = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
     private let work = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
 
-    public convenience init(defaults: UserDefaults = .standard) {
+    public convenience init(defaults: UserDefaults = .standard, library: any ServedLibrary) {
         self.init(
-            defaults: defaults, networks: SystemNetwork(), searches: SearchSocket(),
+            defaults: defaults, library: library, networks: SystemNetwork(), searches: SearchSocket(),
             identify: { await Neighbours.id(of: $0) }, name: { await Neighbours.name(of: $0) },
             isNear: { LocalNetwork.isNear($0) })
     }
 
     init(
-        defaults: UserDefaults, networks: any NetworkSource, searches: any SearchListener,
+        defaults: UserDefaults, library: (any ServedLibrary)? = nil,
+        networks: any NetworkSource, searches: any SearchListener,
         holding: Duration = .seconds(30), retries: [Duration] = [.seconds(5), .seconds(30), .seconds(60)],
         identify: @escaping DeviceAccess.Lookup, name: @escaping DeviceAccess.Lookup,
         isNear: @escaping @Sendable (_ host: String) -> Bool
@@ -108,14 +109,20 @@ public final class LibraryServer: LibrarySharing {
                 Self.log.notice("refused a request that was meant for another address")
                 return .silence
             }
-            if !ServerDescription.isPublic(request) {
-                let isAllowed = await access.isAllowed(
-                    host, asks: ServerDescription.isBrowsing(request))
+            var isAllowed = false
+            if ServerDescription.isPublic(request) {
+                if ServerDescription.isAskingForVersion(request) {
+                    isAllowed = await access.isAllowed(host, asks: false)
+                }
+            } else {
+                isAllowed = await access.isAllowed(
+                    host, asks: ServerDescription.isWorthAsking(request))
                 guard isOpen() else { return .silence }
                 guard isAllowed else { return ServerDescription.accessDenied }
             }
-            Self.log.notice("\(request.method, privacy: .public) \(request.path, privacy: .public)")
-            return ServerDescription.answer(request, server: id)
+            Self.log.notice("asked for \(ServerDescription.kind(request), privacy: .public)")
+            return await ServerDescription.answer(
+                request, server: id, library: isAllowed ? library : nil)
         }
         networks.onChange { [weak self] in self?.moved() }
         let jobs = work.stream

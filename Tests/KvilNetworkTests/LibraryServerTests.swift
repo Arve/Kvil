@@ -108,26 +108,29 @@ struct LibraryServerTests {
         let defaults: UserDefaults
         private(set) var server: LibraryServer
         let retries: [Duration]
+        let library: (any ServedLibrary)?
         /// - Parameter isAllowed: The user has allowed the device before.
-        init(isAllowed: Bool = false, retries: [Duration] = [.seconds(60)]) {
+        init(isAllowed: Bool = false, retries: [Duration] = [.seconds(60)], library: (any ServedLibrary)? = nil) {
             self.retries = retries
+            self.library = library
             defaults = UserDefaults(suiteName: suite)!
             if isAllowed { defaults.set(["phone": true], forKey: "sharingAnswers") }
-            server = Self.make(defaults, network, searches, device, near, lookups, retries)
+            server = Self.make(defaults, network, searches, device, near, lookups, retries, library)
         }
         deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
         func restart() {
             searches = FakeSearches()
-            server = Self.make(defaults, network, searches, device, near, lookups, retries)
+            server = Self.make(defaults, network, searches, device, near, lookups, retries, library)
         }
         private static func make(
             _ defaults: UserDefaults, _ network: FakeNetwork, _ searches: FakeSearches,
             _ device: OSAllocatedUnfairLock<String?>,
             _ near: OSAllocatedUnfairLock<Set<String>>,
-            _ lookups: OSAllocatedUnfairLock<Int>, _ retries: [Duration]
+            _ lookups: OSAllocatedUnfairLock<Int>, _ retries: [Duration],
+            _ library: (any ServedLibrary)?
         ) -> LibraryServer {
             LibraryServer(
-                defaults: defaults, networks: network, searches: searches,
+                defaults: defaults, library: library, networks: network, searches: searches,
                 holding: .milliseconds(300), retries: retries, identify: { _ in device.withLock { $0 } },
                 name: { _ in "iphone" },
                 isNear: { host in
@@ -460,6 +463,165 @@ struct LibraryServerTests {
         let formats = try await call("/connections", "ConnectionManager", "GetProtocolInfo", "")
         #expect(try texts(formats.1, "Source")[0].contains("http-get:*:audio/flac:*"))
         #expect(try await client.request(URL(string: "/etc/passwd", relativeTo: base)!.absoluteURL).status == 404)
+    }
+
+    // MARK: - Browsing
+
+    /// 450 folders, an album with one odd track, and a file.
+    private struct FakeLibrary: ServedLibrary {
+        let track: URL
+        func version() async -> UInt32 { 77 }
+        func entry(_ id: String) async -> ServedEntry? {
+            id == "album" ? ServedEntry(id: "album", parent: "0", kind: .album, title: "A & B") : nil
+        }
+        func page(of id: String, from start: Int, count: Int) async -> ServedPage? {
+            if id == "album" {
+                var entry = ServedEntry(
+                    id: "album/5", parent: "album", kind: .track(5, album: 3, file: track),
+                    title: "<b>\u{1} \"Q\" & \u{1F3B5}" + String(repeating: "x", count: 5_000))
+                (entry.artist, entry.album, entry.number, entry.duration) = ("Jan", "A & B", 4, 3_725.6)
+                entry.cover = 3
+                return ServedPage(entries: [entry], total: 1)
+            }
+            guard id == "0" else { return nil }
+            let all = (0..<450).map { ServedEntry(id: "f\($0)", parent: "0", kind: .folder, title: "Folder \($0)") }
+            return ServedPage(entries: Array(all.dropFirst(start).prefix(count)), total: all.count)
+        }
+        func file(track id: Int64, album: Int64) async -> URL? { id == 5 && album == 3 ? track : nil }
+        func cover(album: Int64) async -> Data? { album == 3 ? Data([0xFF, 0xD8, 1]) : nil }
+    }
+    private static func withLibrary(_ test: (FakeLibrary, Data) async throws -> Void) async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "kvil-\(UUID()).flac")
+        let data = Data((0..<5_000).map { UInt8($0 % 251) })
+        try data.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await test(FakeLibrary(track: file), data)
+    }
+    private struct Answer {
+        var status: Int
+        var document: XMLDocument
+        func text(_ name: String) throws -> String? {
+            try document.nodes(forXPath: "//*[local-name()='\(name)']").first?.stringValue
+        }
+        func list() throws -> XMLDocument {
+            let result = try #require(try text("Result"))
+            return try XMLDocument(xmlString: result)
+        }
+    }
+    private static func ask(_ base: URL, _ arguments: String, action: String = "Browse") async throws -> Answer {
+        let answer = try await HTTPClient(timeout: 5).request(
+            URL(string: "/directory", relativeTo: base)!.absoluteURL, method: "POST",
+            fields: ["SOAPACTION": "\"\(ServerSearch.serviceTypes[0])#\(action)\""],
+            body: Data("<a>\(arguments)</a>".utf8))
+        return Answer(status: answer.status, document: try XMLDocument(data: answer.body))
+    }
+    private static func children(_ id: String, _ start: String, _ count: String) -> String {
+        """
+        <ObjectID>\(id)</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag>\
+        <StartingIndex>\(start)</StartingIndex><RequestedCount>\(count)</RequestedCount>
+        """
+    }
+
+    @Test("WIIM-001: a long list is sent in parts, and what makes no sense is refused")
+    func paging() async throws {
+        try await Self.withLibrary { library, _ in
+            let s = Setup(isAllowed: true, library: library)
+            s.server.setOn(true)
+            #expect(await s.isFound())
+            let base = try #require(s.location)
+            // The first and last entry, and how many.
+            for (start, count, first, returned) in [
+                ("0", "0", "f0", 200), ("0", "4294967295", "f0", 200), ("200", "200", "f200", 200),
+                ("400", "200", "f400", 50), ("7", "3", "f7", 3), ("450", "10", nil, 0),
+                ("4294967295", "10", nil, 0),
+            ] as [(String, String, String?, Int)] {
+                let answer = try await Self.ask(base, Self.children("0", start, count))
+                #expect(answer.status == 200)
+                #expect(try answer.text("NumberReturned") == "\(returned)" && answer.text("TotalMatches") == "450")
+                #expect(try answer.text("UpdateID") == "77")
+                let list = try answer.list().rootElement()?.children ?? []
+                #expect(list.count == returned)
+                #expect((list.first as? XMLElement)?.attribute(forName: "id")?.stringValue == first)
+            }
+            for (start, count) in [("-1", "5"), ("0", "-5"), ("x", "5"), ("99999999999999999999", "5"), ("0", "1.5")] {
+                let answer = try await Self.ask(base, Self.children("0", start, count))
+                #expect(try answer.status == 500 && answer.text("errorCode") == "402")
+            }
+            #expect(try await Self.ask(base, Self.children("nothing", "0", "0")).text("errorCode") == "701")
+            #expect(try await Self.ask(base, "", action: "GetSystemUpdateID").text("Id") == "77")
+            let top = try await Self.ask(base, "<ObjectID>0</ObjectID><BrowseFlag>BrowseMetadata</BrowseFlag>").list()
+            #expect((top.rootElement()?.children?.first as? XMLElement)?.attribute(forName: "childCount")?.stringValue == "450")
+        }
+    }
+
+    @Test("WIIM-001, SRV-004: a track tells where its original file and album art are, whatever its name is")
+    func fetching() async throws {
+        try await Self.withLibrary { library, data in
+            let s = Setup(isAllowed: true, library: library)
+            s.server.setOn(true)
+            #expect(await s.isFound())
+            let base = try #require(s.location)
+            let client = HTTPClient(timeout: 5)
+            let list = try await Self.ask(base, Self.children("album", "0", "0")).list()
+            func text(_ name: String) throws -> String? {
+                try list.nodes(forXPath: "//*[local-name()='\(name)']").first?.stringValue
+            }
+            let title = try #require(try text("title"))
+            #expect(title.hasPrefix("<b> \"Q\" & \u{1F3B5}xxx") && title.unicodeScalars.count == 499)
+            #expect(try text("artist") == "Jan" && text("album") == "A & B" && text("originalTrackNumber") == "4")
+            let res = try #require(try list.nodes(forXPath: "//*[local-name()='res']").first as? XMLElement)
+            #expect(res.attribute(forName: "duration")?.stringValue == "1:02:05")
+            #expect(res.attribute(forName: "protocolInfo")?.stringValue?.hasPrefix("http-get:*:audio/flac:") == true)
+
+            let file = try #require(res.stringValue.flatMap { URL(string: $0) })
+            #expect(file.host() == base.host() && file.port == base.port && file.path() == "/track/3/5.flac")
+            let whole = try await client.request(file)
+            #expect(whole.status == 200 && whole.body == data)
+            let part = try await client.request(file, fields: ["Range": "bytes=100-199"])
+            #expect(part.status == 206 && part.body == data[100..<200])
+            #expect(try Data(contentsOf: library.track) == data)
+            let art = try #require(try text("albumArtURI").flatMap { URL(string: $0) })
+            #expect(try await client.request(art).body == Data([0xFF, 0xD8, 1]))
+
+            // Only by numbers that belong together, and only to read.
+            for path in [
+                "/track/4/5.flac", "/track/3/6.flac", "/track/5", "/track/3/x", "/track/3/", "/cover/9.jpg",
+                "/cover/", "/", "/track/3/99999999999999999999", "/track/3/..%2F..%2Fetc%2Fpasswd",
+                "/track/3" + library.track.path,
+            ] {
+                let url = try #require(URL(string: path, relativeTo: base)).absoluteURL
+                #expect(try await client.request(url).status == 404, "\(path)")
+            }
+            #expect(try await client.request(file, method: "DELETE").status == 404)
+            #expect(try await client.request(file, method: "PUT", body: Data([1])).status == 404)
+            #expect(try Data(contentsOf: library.track) == data)
+        }
+    }
+
+    @Test("SRV-003: a device that is not allowed gets no track, album art or sign of a change, and the user is asked")
+    func fetchingUnasked() async throws {
+        try await Self.withLibrary { library, data in
+            for path in ["/track/3/5.flac", "/cover/3.jpg"] {
+                let s = Setup(library: library)
+                s.server.setOn(true)
+                #expect(await s.isFound())
+                let base = try #require(s.location)
+                let url = URL(string: path, relativeTo: base)!.absoluteURL
+                #expect(try await Self.ask(base, "", action: "GetSystemUpdateID").text("Id") == "1")
+                #expect(s.server.state.question == nil)
+                let refused = try await HTTPClient(timeout: 5).request(url)
+                #expect(refused.status == 500 && refused.body.range(of: data.prefix(50)) == nil)
+                #expect(s.server.state.question?.id == "phone")
+                async let waiting = HTTPClient(timeout: 5).request(url)
+                s.server.answer("phone", isAllowed: true)
+                #expect(try await waiting.status == 200)
+                s.server.forgetAnswers()
+                #expect(try await HTTPClient(timeout: 5).request(url).status == 500)
+                s.server.answer("phone", isAllowed: false)
+                #expect(try await HTTPClient(timeout: 5).request(url).status == 500)
+                #expect(s.server.state.question == nil)
+            }
+        }
     }
 }
 

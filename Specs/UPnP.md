@@ -40,8 +40,18 @@ Kvil uses WiiM's playlist service to play (D-058), UPnP for pause, seek, stop an
 - Pausing for so long that the device lets go of the track is not a stop. Play then loads it again at the same place.
 - If the device repeats the playlist, Kvil stops it (QUE-002). Not handled: a WiiM set to repeat one track. Kvil does not change the repeat setting of the device.
 
+## Browsing the library (WIIM-001, SRV-004)
+- `ServerDescription` answers the questions, `ServedLibrary` is what it may know, and `LibraryShelf` in `KvilUI` is the library behind it. There is nothing in `ServedLibrary` to change the library with.
+- The lists are those of Kvil's own pages: Artists, Albums, Genres, Favorites and Recently Added, after the filters for lossy music and singles. Favorites has artists first. Copies of a track are listed once (PLAY-005).
+- The number of an entry is its place, such as `artists/a5/12/345`. It never holds a name.
+- At most 200 entries are sent at a time. `TotalMatches` tells how many there are. Searching and sorting are not offered.
+- `UpdateID` changes with the library. A device that is not allowed always gets 1, because the number tells that something has changed.
+- Tracks are at `/track/<album>/<track>.<ending>` and album art at `/cover/<album>.jpg`. The addresses hold numbers and never a path. They stop working when Kvil is started again, because the port changes.
+- Names are cut after 500 characters, and characters that XML cannot hold are left out.
+- What a device plays this way is played by the device itself. It does not count as listening, is not normalized, and does not keep the Mac awake.
+
 ## Finding faults
-Searches and requests to the media server are logged under the category `server`, without addresses.
+Searches and requests to the media server are logged under the category `server`, without addresses. Requests are logged by kind, never with what they asked for.
 What the device reports, and every file it fetches, is in the log of this Mac, without names of music:
 `/usr/bin/log show --last 1h --predicate 'subsystem == "io.github.arve.kvil" AND category == "wiim"'`
 

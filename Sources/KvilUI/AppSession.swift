@@ -108,7 +108,7 @@ public final class AppSession {
         self.init(
             model: model, player: player,
             media: SystemMediaCenter(), sleep: SleepGuard(), defaults: .standard,
-            sharing: SharingModel(server: LibraryServer()),
+            sharing: SharingModel(server: LibraryServer(library: LibraryShelf(model))),
             findArt: { query in
                 try await art.find(query) { disc, releases in
                     await model.remember(disc, releases.map { DiscRelease(id: $0.id, group: $0.group) })

@@ -4,7 +4,7 @@ Kvil (nynorsk for "rest") is a local-first macOS music player for focused, album
 
 **Pronunciation:** /kʋiːl/. In English, say "kveel": one syllable that rhymes with "feel", with the *k* pronounced.
 
-**Status:** early development. The app scans music folders and groups albums. You can browse by album, artist, genre and folder, search, correct metadata, and play albums without gaps on any output of the Mac or on a WiiM. Volume normalization is optional. The full window player shows the album as a turning vinyl record, drawn from the music itself. Next are a media server for other players on your network, and local recommendations.
+**Status:** early development. The app scans music folders and groups albums. You can browse by album, artist, genre and folder, search, correct metadata, and play albums without gaps on any output of the Mac or on a WiiM. Volume normalization is optional. The full window player shows the album as a turning vinyl record, drawn from the music itself. If you turn it on, the WiiM Home app can browse the library through Kvil's media server. Next are more local recommendations.
 
 ## Build and test
 Requires an Apple silicon Mac with macOS 27.2.1 or later and Xcode Command Line Tools.
