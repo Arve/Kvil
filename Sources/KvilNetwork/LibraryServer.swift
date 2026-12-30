@@ -191,11 +191,12 @@ public final class LibraryServer: LibrarySharing {
 
     /// Every device on an open network gets an answer (D-069).
     private func heard(_ data: Data, _ host: String, _ port: UInt16) {
-        guard isNear(host), let search = ServerSearch(data) else { return }
+        guard let search = ServerSearch(data) else { return }
         let matches = search.matches(server: id)
         guard !matches.isEmpty else { return }
         let server = locked.withLock { $0.policy.isOpen ? $0.port : nil }
-        guard let server, let local = IPv4.localAddress(towards: host) else { return }
+        // Last, because it looks up the Mac's networks, and most messages are not for Kvil (PERF-004).
+        guard let server, isNear(host), let local = IPv4.localAddress(towards: host) else { return }
         Self.log.info("answered a search for \(search.target, privacy: .public)")
         for match in matches {
             searches.send(

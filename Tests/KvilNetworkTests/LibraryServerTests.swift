@@ -86,7 +86,10 @@ struct LibraryServerTests {
         var isListening: Bool { state.withLockUnchecked { $0.heard != nil } }
         var answers: [String] { state.withLockUnchecked { $0.answers } }
         func search(_ target: String = ServerSearch.deviceType) {
-            state.withLockUnchecked { $0.heard }?(ServerSearchTests.search(target), "127.0.0.1", 5000)
+            hear(ServerSearchTests.search(target))
+        }
+        func hear(_ data: Data) {
+            state.withLockUnchecked { $0.heard }?(data, "127.0.0.1", 5000)
         }
     }
     private final class Setup {
@@ -97,6 +100,8 @@ struct LibraryServerTests {
         let device = OSAllocatedUnfairLock<String?>(initialState: "phone")
         /// The addresses that count as being on this Mac's networks.
         let near = OSAllocatedUnfairLock<Set<String>>(initialState: ["127.0.0.1"])
+        /// How often the Mac's networks were looked up.
+        let lookups = OSAllocatedUnfairLock(initialState: 0)
         let suite = "kvil-test-\(UUID())"
         let defaults: UserDefaults
         private(set) var server: LibraryServer
@@ -104,23 +109,27 @@ struct LibraryServerTests {
         init(isAllowed: Bool = false) {
             defaults = UserDefaults(suiteName: suite)!
             if isAllowed { defaults.set(["phone": true], forKey: "sharingAnswers") }
-            server = Self.make(defaults, network, searches, device, near)
+            server = Self.make(defaults, network, searches, device, near, lookups)
         }
         deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
         func restart() {
             searches = FakeSearches()
-            server = Self.make(defaults, network, searches, device, near)
+            server = Self.make(defaults, network, searches, device, near, lookups)
         }
         private static func make(
             _ defaults: UserDefaults, _ network: FakeNetwork, _ searches: FakeSearches,
             _ device: OSAllocatedUnfairLock<String?>,
-            _ near: OSAllocatedUnfairLock<Set<String>>
+            _ near: OSAllocatedUnfairLock<Set<String>>,
+            _ lookups: OSAllocatedUnfairLock<Int>
         ) -> LibraryServer {
             LibraryServer(
                 defaults: defaults, networks: network, searches: searches,
                 holding: .milliseconds(300), identify: { _ in device.withLock { $0 } },
                 name: { _ in "iphone" },
-                isNear: { host in near.withLock { $0.contains(host) } })
+                isNear: { host in
+                    lookups.withLock { $0 += 1 }
+                    return near.withLock { $0.contains(host) }
+                })
         }
         /// Where the last answer says the server is.
         var location: URL? {
@@ -153,6 +162,25 @@ struct LibraryServerTests {
         s.server.setOn(false)
         #expect(await eventually { !s.searches.isListening })
         await #expect(throws: (any Error).self) { try await HTTPClient(timeout: 2).request(url) }
+    }
+
+    @Test("SRV-002, PERF-004: messages that are not for Kvil cost no look at the Mac's networks")
+    func otherMessages() async throws {
+        let s = Setup()
+        s.server.setOn(true)
+        #expect(await s.isFound())
+        let (lookups, answers) = (s.lookups.withLock { $0 }, s.searches.answers.count)
+        for _ in 0..<50 {
+            s.searches.hear(Data("NOTIFY * HTTP/1.1\r\nNTS: ssdp:alive\r\n\r\n".utf8))
+            s.searches.search("urn:dial-multiscreen-org:service:dial:1")
+        }
+        #expect(s.lookups.withLock { $0 } == lookups && s.searches.answers.count == answers)
+        // A search for Kvil is looked up once, and one from elsewhere still gets no answer.
+        s.searches.search()
+        #expect(s.lookups.withLock { $0 } == lookups + 1 && s.searches.answers.count == answers + 1)
+        s.near.withLock { $0 = [] }
+        s.searches.search()
+        #expect(s.lookups.withLock { $0 } == lookups + 2 && s.searches.answers.count == answers + 1)
     }
 
     private static func browse(_ base: URL) async throws -> Int {
