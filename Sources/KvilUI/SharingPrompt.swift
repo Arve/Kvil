@@ -12,12 +12,17 @@ final class SharingPrompt {
     private var call: (id: DeviceQuestion.ID, request: Int)?
     private let startCalling: () -> Int
     private let stopCalling: (Int) -> Void
+    /// Nil in tests that do not need it.
+    let notices: (any NoticeCenter)?
+    private let isInFront: () -> Bool
     private var shown: (id: DeviceQuestion.ID, alert: NSAlert, window: NSWindow)?
 
     init(
+        notices: (any NoticeCenter)? = nil, isInFront: @escaping () -> Bool = { NSApp?.isActive == true },
         startCalling: @escaping () -> Int = { NSApp?.requestUserAttention(.criticalRequest) ?? 0 },
         stopCalling: @escaping (Int) -> Void = { NSApp?.cancelUserAttentionRequest($0) }
     ) {
+        (self.notices, self.isInFront) = (notices, isInFront)
         (self.startCalling, self.stopCalling) = (startCalling, stopCalling)
     }
 
@@ -30,6 +35,7 @@ final class SharingPrompt {
     private func update() {
         if let call, call.id != wanted?.question.id {
             stopCalling(call.request)
+            notices?.remove()
             self.call = nil
         }
         if let shown {
@@ -41,7 +47,13 @@ final class SharingPrompt {
         }
         guard let (question, answer) = wanted else { return }
         // The user is probably looking at the other device.
-        if call == nil { call = (question.id, startCalling()) }
+        if call == nil {
+            call = (question.id, startCalling())
+            // The Dock does nothing while Kvil is in front, also when it has no window.
+            if window == nil || !isInFront() {
+                notices?.show(Self.title(question), String(localized: "Click to open Kvil and answer."))
+            }
+        }
         // Without a window the question waits until there is one.
         guard let window else { return }
         let alert = Self.alert(question)
@@ -57,9 +69,13 @@ final class SharingPrompt {
         if window.isMiniaturized { window.deminiaturize(nil) }
     }
 
+    private static func title(_ question: DeviceQuestion) -> String {
+        String(localized: "“\(question.name)” is trying to connect")
+    }
+
     static func alert(_ question: DeviceQuestion) -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = String(localized: "“\(question.name)” is trying to connect")
+        alert.messageText = title(question)
         alert.informativeText =
             String(localized: """
             It wants to browse your music library. The name comes from the network and can be false, \

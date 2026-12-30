@@ -73,3 +73,21 @@ final class PretendSharing: LibrarySharing, Sendable {
     func answer(_ device: DeviceQuestion.ID, isAllowed: Bool) { now.withLock { $0.answered += 1 } }
     func forgetAnswers() { now.withLock { $0.answered = 0 } }
 }
+
+/// Notifications that only the test sees.
+@MainActor
+final class PretendNotices: NoticeCenter {
+    var current = NoticePermission.notAsked
+    /// What the user answers.
+    var answer = NoticePermission.allowed
+    var asked = 0
+    var shown: [String] = []
+    var removed = 0
+    func permission() async -> NoticePermission { current }
+    func askForPermission() async {
+        asked += 1
+        if current == .notAsked { current = answer }
+    }
+    func show(_ title: String, _ text: String) { shown.append(title) }
+    func remove() { removed += 1 }
+}

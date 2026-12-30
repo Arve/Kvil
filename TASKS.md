@@ -227,8 +227,12 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
   - [x] The main window and Settings both count as windows, also when minimized. Nothing is shared before the first one opens.
   - [x] "Keep sharing when all windows are closed" in Settings, shown while sharing is on.
   - [x] Without a window, a question from a new device makes the icon in the Dock bounce until the user comes to Kvil or the question goes away. It is shown when a window opens. With only Settings open, it is shown there.
-  - **Files:** `HTTPServer.swift`, `LibraryServer.swift`, `SharingSettings.swift`, `SharingPrompt.swift`, `SettingsView.swift`, `AppSession.swift` and `KvilApp.swift`. `SharingPolicy`, `DeviceAccess` and `isPublic` are unchanged, and so is the database.
-  - **Tests:** two more in `LibraryServerTests.swift` and two in `SettingsPageTests.swift`. No existing test was changed.
+  - [x] Checked by the user (2026-12-30): sharing stops with the last window and comes back with it, and music that Kvil itself plays to the WiiM goes on. The WiiM first plays what it has already fetched, and then tries the next tracks one after the other.
+  - [x] A notification tells about a question that the user cannot see (D-092). In the user's test the icon in the Dock did not bounce, probably because Kvil was still in front. A small app signed like Kvil could show notifications, and kept the permission when it was built again.
+  - [ ] The user checks the notification: the permission, the click that opens Kvil, and that it goes away.
+  - [ ] The user checks browsing and playback after at least 10 minutes without a window.
+  - **Files:** `Notices.swift` (new), `HTTPServer.swift`, `LibraryServer.swift`, `SharingSettings.swift`, `SharingPrompt.swift`, `SettingsView.swift`, `AppSession.swift` and `KvilApp.swift`. `SharingPolicy`, `DeviceAccess` and `isPublic` are unchanged, and so is the database.
+  - **Tests:** two more in `LibraryServerTests.swift` and four in `SettingsPageTests.swift`. No existing test was changed.
   - **Not known until the test:** whether macOS slows Kvil down (App Nap) when it shares for a long time without a window.
 - [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
 
