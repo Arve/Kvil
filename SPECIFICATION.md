@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.59.0  
+**Version:** 0.60.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -396,11 +396,11 @@ The application SHOULD import these as temporary values.
 | VIN-010 | Vinyl playback speed and album classification MUST follow the rules below. |
 | VIN-011 | Groove rendering SHOULD use a depth map or similar derived from the stored groove data (section 9.2). |
 | VIN-012 | The user MUST be able to place the spotlight by clicking or dragging on the record. The light comes from the direction of the point. The further the point is from the centre, the lower the light, down to almost parallel with the record. This is an indication of the wanted look and MUST NOT be a linear or physical mapping. The choice MUST be kept between launches. |
-| VIN-013 | The Full Window Player shows the album art, the vinyl record or the synthwave landscape (UI-010). A button there MUST go through them in that order, a small menu beside it and a setting MUST let the user choose any of them, and Kvil MUST remember the last choice. The record is the default. Synthwave MUST be a still picture with Reduce Motion, MUST stand still when the music does, MUST have no flashes, and MUST NOT cost anything while it is not shown. |
+| VIN-013 | The Full Window Player shows the album art, the vinyl record, the synthwave landscape or the northern lights (UI-010). A button there MUST go through them in that order, a small menu beside it and a setting MUST let the user choose any of them, and Kvil MUST remember the last choice. The record is the default. Synthwave and the northern lights MUST be a still picture with Reduce Motion, MUST stand still when the music does, MUST have no flashes, and MUST NOT cost anything while it is not shown. |
 | VIN-014 | The label MUST be the album cover. Only an album without a cover has a label with its title and artist on two colours. There is no tonearm or turntable. |
 | VIN-015 | There MUST be no visible gap between tracks where the music goes on without a pause. |
-| VIN-016 | The full window player MAY hide an easter egg. It shows the synthwave landscape (VIN-013) without changing the choice that Kvil remembers. |
-| VIN-017 | The record MUST be drawn as if the whole album were cut at −16 LUFS, with one value for all its sides, but never so that its true peak goes above 0 dBTP. An album that has not been measured is drawn as it is. The synthwave landscape MUST use the same value, except that a loud album is turned down only half as many decibels, so that it keeps some drama. This MUST NOT change the sound or the stored groove data. |
+| VIN-016 | The full window player MAY hide an easter egg. It shows the chosen picture (VIN-013) alone in full screen, without controls. The landscapes MUST fill the display to its edges, and the record and the album art MAY have some space around them. Esc MUST lead back to the controls, and full screen MUST end again if it was not on before. |
+| VIN-017 | The record MUST be drawn as if the whole album were cut at −16 LUFS, with one value for all its sides, but never so that its true peak goes above 0 dBTP. An album that has not been measured is drawn as it is. The synthwave landscape and the northern lights MUST use the same value, except that a loud album is turned down only half as many decibels, so that it keeps some drama. This MUST NOT change the sound or the stored groove data. |
 
 Only 12-inch record representations are permitted.
 - Up to 25 minutes: EP, 45 RPM.
@@ -518,7 +518,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. A direction that is being considered, and the rules on copyright, are in `PORTING.md`. |
 | TBD-024 | Search. **Resolved (2026-12-28), see `Specs/SEARCH.md`.** The usual direction of every `sort` is in `Documentation/User/Search.md`. `kind` starts with album art, and remembers the last choice. |
 | TBD-025 | Client and server. Whether Kvil should be split into a server that has the library and clients that use it, on the same or other machines. Not planned. If it is, D-091 is the starting point: the server is never public. Open: how clients are paired and recognised, how the connection is encrypted, what a client may change, and whose listening history it is. |
-| TBD-026 | Visualizers (section 21). Decided: they are choices beside the album art and the record, and the landscape of the easter egg is the first (VIN-013, D-094). Open: which others, which choice counts when there are several, also on albums with several artists (TBD-017), and how they follow changes within a track. See `Specs/VISUALIZERS.md`. |
+| TBD-026 | Visualizers (section 21). Decided: they are choices beside the album art and the record, and the first two are Synthwave and Aurora (VIN-013, D-094, D-095). Open: which others, which choice counts when there are several, also on albums with several artists (TBD-017), and how they follow changes within a track. See `Specs/VISUALIZERS.md`. |
 | TBD-027 | Mixtapes and mixes (section 20, SRCH-023). Open: whether a mixtape has a length like a cassette, what the deliberate friction is, whether a mix stays the same or changes, how energy is measured, and the details of `limit:`. See `Specs/MIXTAPES.md`. |
 | TBD-028 | Syncing (section 20). Open: which players and phones, how it works, what happens to tracks that are no longer in a mix, and whether files may be converted to save space. A phone app is a separate, large decision. See `Specs/MIXTAPES.md`. |
 
@@ -595,7 +595,7 @@ A requirement change MUST be reflected here before the corresponding implementat
 | KEY-005 | Playback shortcuts MUST be the media keys, the volume shortcuts in KEY-002, Cmd-Left and Cmd-Right for the previous and next track, and Space for play and pause. While text is being edited, Cmd with an arrow MUST keep its text meaning. |
 | KEY-006 | Full screen MUST have the keyboard shortcut Ctrl-Cmd-F, and one item in the View menu. |
 | KEY-007 | The full window player MUST have the keyboard shortcut Cmd-Shift-F, as in Apple Music. |
-| KEY-008 | In the full window player, plain keys without a function MUST be silent, and Esc MUST close it. Shortcuts, Tab, and keys for a control that has the keyboard focus MUST still work. |
+| KEY-008 | In the full window player, plain keys without a function MUST be silent, and Esc MUST close it, or first lead back from the picture alone (VIN-016). Shortcuts, Tab, and keys for a control that has the keyboard focus MUST still work. |
 | WIIM-015 | The WiiM volume control MUST be unavailable until the volume has been read from the device. |
 | WIIM-016 | When a WiiM is the selected output, the app MUST show what it is playing. |
 | SRV-001 | An option, off by default, MUST let the UPnP Media Server keep running after the last window closes, discoverable by compatible streamers. Devices going offline is acceptable. |
@@ -687,7 +687,8 @@ Asked for by the user (2026-12-30). Planned as P15, and not started. Open questi
 
 | ID | Requirement |
 |---|---|
-| VIS-001 | Visualizers MUST be a proper feature that is easy to find, unlike the easter egg (VIN-016). Synthwave is the first (VIN-013). |
+| VIS-001 | Visualizers MUST be a proper feature that is easy to find, unlike the easter egg (VIN-016). Synthwave is the first, and the northern lights the second (VIN-013). |
 | VIS-002 | The user MUST be able to choose a default visualizer, and another one for an album or an artist. Kvil MUST remember the choices. |
 | VIS-003 | A visualizer SHOULD follow changes in the music through a track. |
 | VIS-004 | Visualizers SHOULD use the groove data that Kvil already has. |
+| VIS-005 | The northern lights ("Aurora") MUST be seen as by someone who lies on their back and looks north, just over the horizon, so that no landscape shows. The stars MUST be the real ones as seen from Kautokeino, whatever the place of the user, and MUST move and twinkle with the clock and not the music. Constellations MUST keep their shape as they move through the picture. The northern lights MUST be calm: quiet music gives a faint arc, and louder music more light over more of the sky. Strong sounds MAY run along the curtains, but MUST NOT flash. |

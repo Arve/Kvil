@@ -63,6 +63,8 @@ struct PlayingPageTests {
         #expect(session.picture == .vinyl)
         try await screen.press("Show Synthwave")
         #expect(session.picture == .synthwave)
+        try await screen.press("Show Aurora")
+        #expect(session.picture == .aurora)
         try await screen.press("Show Album Art")
         #expect(session.picture == .art)
         try await screen.press("Close Full Window Player")
@@ -249,7 +251,7 @@ struct PlayingPageTests {
         await check(Screen(PlaybackBar(session: shop.session), height: 200),
             controls + ["Show Now Playing", "Albums waiting: 1", "Show the full window player"])
         await check(Screen(NowPlayingView(session: shop.session)),
-            controls + ["Back to browsing", shop.session.nextPicture.help, "Choose the picture"])
+            controls + ["Back to browsing", shop.session.picture.next.help, "Choose the picture"])
         await check(Screen(TurnButton {}, width: 200, height: 200), ["Turn the Record Over"])
         shop.rig.player.togglePlay()
         await check(Screen(TransportButtons(player: shop.rig.player), width: 300, height: 100), ["Play"])
@@ -310,10 +312,12 @@ struct PlayingPageTests {
         #expect(await RecordView.surface(album(entry.id + 1_000), playing: track.id, in: model).grooves == raw)
 
         // The synthwave landscape has the same level. Only the walls change.
-        let land = await FlightView.land(album(entry.id), in: model)
-        let plain = await FlightView.land(album(entry.id + 1_000), in: model)
+        let land = await SceneryView.land(album(entry.id), in: model)
+        let plain = await SceneryView.land(album(entry.id + 1_000), in: model)
         #expect(!land.rows.isEmpty && land.rows.count == plain.rows.count)
         #expect(land.rows.map(\.heading) == plain.rows.map(\.heading) && land.rows.map(\.shape) == plain.rows.map(\.shape))
+        let (sky, plainSky) = (await SceneryView.sky(album(entry.id), in: model), await SceneryView.sky(album(entry.id + 1_000), in: model))
+        #expect(!sky.moments.isEmpty && zip(sky.moments, plainSky.moments).allSatisfy { $0.level < $1.level })
         #expect(zip(land.rows, plain.rows).allSatisfy { $0.walls.x < $1.walls.x && $0.walls.y < $1.walls.y })
     }
 
@@ -343,40 +347,91 @@ struct PlayingPageTests {
         #expect(try press(["\u{1B}"], shop, screen) == [true] && !browser.isNowPlaying)
     }
 
-    @Test("VIN-016: the hidden picture takes the place of the record until the player closes")
-    func hidden() async throws {
+    @Test("VIN-016: the hidden keys show the chosen picture alone, and Esc goes back one step at a time", arguments: PlayerPicture.allCases)
+    func hidden(_ picture: PlayerPicture) async throws {
         let shop = try await playing("Alpha")
-        let browser = shop.session.browser
+        let (session, browser) = (shop.session, shop.session.browser)
+        session.picture = picture
         let screen = shop.open(.albums)
         await screen.waitFor("Alpha, Jan")
-        func isShown() -> Bool { screen.views(NSView.self).contains { "\(type(of: $0))".contains("FlightDisplay") } }
+        func views(_ name: String) -> [NSView] { screen.views(NSView.self).filter { "\(type(of: $0))".contains(name) } }
         let keys = HiddenKeys.order
         _ = try press(keys, shop, screen)
-        #expect(!browser.isFlying, "Only in the full window player")
+        #expect(!browser.isFilling, "Only in the full window player")
         browser.isNowPlaying = true
         await screen.waitFor("One 1")
         _ = try press(Array(keys.prefix(5)), shop, screen)
         _ = try press(["\u{F702}"], shop, screen, isARepeat: true)
         _ = try press(Array(keys.dropFirst(5)), shop, screen)
-        #expect(browser.isFlying, "A key that is held down counts once")
-        #expect(await soon { isShown() })
+        #expect(browser.isFilling && session.picture == picture, "A key that is held down counts once")
+        await screen.waitUntilGone("One 1")
+        #expect(screen.buttons("Close Full Window Player").isEmpty && screen.buttons("Pause").isEmpty)
         #expect(shop.rig.player.volume == 1 && shop.rig.player.queue.trackIndex == 0)
 
-        #expect(shop.session.picture == .vinyl)
-        try await screen.press("Show Vinyl")
-        #expect(!browser.isFlying && shop.session.picture == .vinyl)
-        #expect(await soon { !isShown() })
+        let size = try #require(screen.window.contentView).bounds.size
+        switch picture {
+        case .synthwave, .aurora:
+            #expect(await soon { views("FlightDisplay").first?.frame.size == size }, "To every edge")
+        case .vinyl:
+            #expect(await soon {
+                views("VinylDisplay").first.map { $0.frame.width > size.width - 120 && $0.frame.width < size.width - 40 } == true
+            }, "Nearly as large as the window")
+        case .art: #expect(views("FlightDisplay").isEmpty && views("VinylDisplay").isEmpty)
+        }
 
+        #expect(try press([" "], shop, screen) == [true] && shop.rig.player.state == .paused)
+        #expect(try press(["\u{1B}"], shop, screen) == [true] && !browser.isFilling && browser.isNowPlaying)
+        await screen.waitFor("One 1")
         _ = try press(Array(keys.prefix(9)), shop, screen)
-        _ = try press(["\u{1B}"], shop, screen)
+        #expect(try press(["\u{1B}"], shop, screen) == [true] && !browser.isNowPlaying)
         browser.isNowPlaying = true
         _ = try press(["a"], shop, screen)
-        #expect(!browser.isFlying, "Closing starts all over")
+        #expect(!browser.isFilling, "Closing starts all over")
         _ = try press(keys, shop, screen)
-        #expect(browser.isFlying)
+        #expect(browser.isFilling)
         browser.isNowPlaying = false
         browser.isNowPlaying = true
-        #expect(!browser.isFlying)
+        #expect(!browser.isFilling)
+    }
+
+    @Test("VIN-016: the picture alone turns full screen on, and only turns off what it turned on itself")
+    func hiddenFullScreen() async throws {
+        let shop = try await playing("Alpha")
+        let (session, browser) = (shop.session, shop.session.browser)
+        let screen = shop.open(.albums)
+        await screen.waitFor("Alpha, Jan")
+        var switches = 0
+        session.switchFullScreen = { _ in switches += 1 }
+        browser.isNowPlaying = true
+        browser.isFilling = true
+        #expect(switches == 1)
+        session.setFullScreen(true)
+        browser.isFilling = false
+        #expect(switches == 2)
+        session.setFullScreen(false)
+        // Back before macOS is there.
+        browser.isFilling = true
+        browser.isFilling = false
+        #expect(switches == 3)
+        session.setFullScreen(true)
+        #expect(switches == 4)
+        session.setFullScreen(false)
+        // Out of full screen in another way, and by closing the player.
+        browser.isFilling = true
+        session.setFullScreen(true)
+        session.setFullScreen(false)
+        #expect(!browser.isFilling && switches == 5)
+        browser.isFilling = true
+        session.setFullScreen(true)
+        browser.isNowPlaying = false
+        #expect(switches == 7)
+        session.setFullScreen(false)
+        // The user's own full screen stays.
+        session.setFullScreen(true)
+        browser.isNowPlaying = true
+        browser.isFilling = true
+        browser.isFilling = false
+        #expect(switches == 7)
     }
 
     @Test("VIN-013: each picture is drawn, and the menu chooses any of them")
@@ -388,32 +443,17 @@ struct PlayingPageTests {
         func shows(_ name: String) -> Bool { screen.views(NSView.self).contains { "\(type(of: $0))".contains(name) } }
         #expect(await soon { shows("VinylDisplay") && !shows("FlightDisplay") })
         func menu() -> MenuReader { MenuReader { PictureChoices(session: session) } }
-        #expect(menu().titles() == ["Album Art", "Vinyl", "Synthwave"])
+        #expect(menu().titles() == ["Album Art", "Vinyl", "Synthwave", "Aurora"])
         #expect(menu().isOn("Vinyl") && !menu().isOn("Synthwave"))
         try menu().choose("Synthwave")
         #expect(session.picture == .synthwave && menu().isOn("Synthwave") && !menu().isOn("Vinyl"))
         #expect(await soon { shows("FlightDisplay") && !shows("VinylDisplay") })
+        try menu().choose("Aurora")
+        #expect(session.picture == .aurora)
+        #expect(await soon { shows("FlightDisplay") && !shows("VinylDisplay") })
         try menu().choose("Album Art")
         #expect(session.picture == .art)
         #expect(await soon { !shows("FlightDisplay") && !shows("VinylDisplay") })
-    }
-
-    @Test("VIN-013, VIN-016: the hidden keys change nothing when synthwave is chosen, and a choice ends the hidden picture")
-    func hiddenAndChosen() async throws {
-        let shop = try await playing("Alpha")
-        let (session, browser) = (shop.session, shop.session.browser)
-        let screen = shop.open(.albums)
-        await screen.waitFor("Alpha, Jan")
-        browser.isNowPlaying = true
-        await screen.waitFor("One 1")
-        session.picture = .synthwave
-        _ = try press(HiddenKeys.order, shop, screen)
-        #expect(!browser.isFlying && session.nextPicture == .art)
-        session.picture = .art
-        _ = try press(HiddenKeys.order, shop, screen)
-        #expect(browser.isFlying && session.shownPicture == .synthwave && session.nextPicture == .art)
-        try MenuReader { PictureChoices(session: session) }.choose("Vinyl")
-        #expect(!browser.isFlying && session.shownPicture == .vinyl)
     }
 
     @Test("VIN-013: the picture is remembered, also from before there were three")
@@ -444,6 +484,6 @@ struct PlayingPageTests {
         shop.session.browser.isNowPlaying = true
         await screen.waitFor("Nothing is playing")
         _ = try press(HiddenKeys.order, shop, screen)
-        #expect(!shop.session.browser.isFlying)
+        #expect(!shop.session.browser.isFilling)
     }
 }

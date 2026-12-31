@@ -17,13 +17,13 @@ struct NowPlayingView: View {
 
     var body: some View {
         ZStack {
-            if let entry = player.queue.current, let track = player.queue.currentTrack {
+            if session.browser.isFilling, let entry = player.queue.current, let track = player.queue.currentTrack {
+                filled(entry.album, track)
+            } else if let entry = player.queue.current, let track = player.queue.currentTrack {
                 CoverBackdrop(album: entry.album, model: session.model)
                 HStack(spacing: 48) {
                     picture(entry.album, track)
-                        .overlay(alignment: .bottomTrailing) {
-                            if player.isWaitingToTurn { TurnButton { player.turnOver() } }
-                        }
+                        .overlay(alignment: .bottomTrailing) { turnButton }
                         .frame(maxWidth: 900, maxHeight: 900)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                     details(entry.album, track)
@@ -38,21 +38,12 @@ struct NowPlayingView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
-            HStack {
-                if player.queue.current != nil {
-                    PictureButtons(session: session)
-                }
-                Button("Close Full Window Player", systemImage: "chevron.down") {
-                    session.browser.isNowPlaying = false
-                }
-                .help("Back to browsing")
-            }
-            .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
-            .controlSize(.large).padding()
+            if !isFilled { buttons }
         }
         // The backdrop is always dark, whatever the system uses.
         .environment(\.colorScheme, .dark)
         .toolbar(removing: .title)
+        .toolbarVisibility(isFilled ? .hidden : .automatic, for: .windowToolbar)
         .task(id: Reload(
             album: player.queue.current?.album.id, track: player.queue.currentTrack?.id,
             revision: session.model.revision)
@@ -66,9 +57,44 @@ struct NowPlayingView: View {
         .onDisappear { session.setTitleBar(isClear: false) }
     }
 
+    private var isFilled: Bool { session.browser.isFilling && player.queue.current != nil }
+
+    private var buttons: some View {
+        HStack {
+            if player.queue.current != nil { PictureButtons(session: session) }
+            Button("Close Full Window Player", systemImage: "chevron.down") {
+                session.browser.isNowPlaying = false
+            }
+            .help("Back to browsing")
+        }
+        .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
+        .controlSize(.large).padding()
+    }
+
+    @ViewBuilder private var turnButton: some View {
+        if player.isWaitingToTurn { TurnButton { player.turnOver() } }
+    }
+
+    /// The picture alone (VIN-016). A landscape has no edges, and the record and the cover have some air.
+    private func filled(_ album: PlayableAlbum, _ track: PlayableTrack) -> some View {
+        ZStack {
+            switch session.picture {
+            case .synthwave, .aurora:
+                SceneryView(album: album, isAurora: session.picture == .aurora, session: session, isFilling: true)
+            case .art, .vinyl:
+                CoverBackdrop(album: album, model: session.model)
+                picture(album, track).padding(40)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .bottomTrailing) { turnButton.padding(40) }
+        .ignoresSafeArea()
+    }
+
     @ViewBuilder private func picture(_ album: PlayableAlbum, _ track: PlayableTrack) -> some View {
-        switch session.shownPicture {
-        case .synthwave: FlightView(album: album, session: session)
+        switch session.picture {
+        case .synthwave, .aurora:
+            SceneryView(album: album, isAurora: session.picture == .aurora, session: session)
         case .vinyl: RecordView(album: album, track: track.id, session: session)
         case .art:
             CoverView(album, .large, model: session.model)

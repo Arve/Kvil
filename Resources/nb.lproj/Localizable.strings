@@ -50,6 +50,7 @@
 "Artists" = "Artister";
 "Artists, albums and tracks" = "Artister, album og spor";
 "Ask Again" = "Spør på nytt";
+"Aurora" = "Nordlys";
 "Automatic Grouping" = "Automatisk gruppering";
 "Back to browsing" = "Tilbake til biblioteket";
 "Browsing" = "Blaing";
@@ -108,8 +109,10 @@
 "Copy Search Results" = "Kopier søkeresultatene";
 "Copy top" = "Kopier de";
 "Picture in the Full Window Player" = "Bilde i fullvindusspilleren";
+"Show Aurora" = "Vis nordlys";
 "Show Synthwave" = "Vis synthwave";
 "Show Vinyl" = "Vis vinyl";
+"Show the northern lights" = "Vis nordlyset";
 "Show the synthwave landscape" = "Vis synthwave-landskapet";
 "Synthwave" = "Synthwave";
 "Vinyl" = "Vinyl";

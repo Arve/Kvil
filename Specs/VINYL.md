@@ -18,8 +18,8 @@ Key invariants:
 - Visual groove modulation is illustrative, not a physical reconstruction.
 
 ## The synthwave landscape
-- It is one of the three pictures in the full window player (VIN-013, D-094). `PlayerPicture` holds the choices.
-- There is also a hidden way to it (VIN-016), which does not change the choice. This documentation does not say how to find it.
+- It is one of the four pictures in the full window player (VIN-013, D-094). `PlayerPicture` holds the choices.
+- There is a hidden way to see any of the pictures alone in full screen (VIN-016). This documentation does not say how to find it.
 - It is drawn at the level of the record, but loud albums are turned down only half as many decibels (VIN-017, `VinylLevel.landscapeShare`). Only the height of the walls depends on the level.
 - `FlightLand` turns the groove data of the whole album into the walls of a valley. The left wall follows the left channel, and the right wall the right one. What is beside the ship is what is heard now. Tracks that are not measured are calm.
 - `SoundCharacter` puts the measurements of a track on a scale from 0 to 1, where ordinary music is in the middle. Each track has one value of each, so they change from track to track, over three seconds.
@@ -28,3 +28,11 @@ Key invariants:
 - The ground curves away, so that mountains come up over the horizon. Nothing is seen through them.
 - A row must take more than two pictures to pass, or the ground would seem to roll backwards.
 - `FlightShip` is a model made for Kvil. `FlightRenderer` draws everything from the place of the ship, so that a ship that stands still is a still picture. `FlightDisplay` follows the music and rests like the record does.
+
+## The northern lights
+- VIS-005, D-095. `AuroraSky` turns the groove data of the album into numbers for each tenth of a second: how bright the sky is (several seconds before and after count), the slow red light, how far the curtains have drifted, and what stands out. `AuroraRenderer` draws them.
+- The curtains are first drawn as seen from above (`auroraCurtains`), and then looked at from the ground (`auroraLight`), towards the north. The horizon is just below the picture, so there is no landscape. A 16:9 picture shows about 8 to 64 degrees up. The projection is stereographic, which keeps the shape of constellations (`look` and `seen`). The stars come last (`auroraStar`).
+- The stars are the real ones down to magnitude 6.5 (`NorthernStars`, `StarData`), fainter near the horizon and hidden by strong northern lights. They twinkle, most near the horizon. The sky turns around the pole, 69° up as in Kautokeino, once in a sidereal day (23 h 56 min). Both follow the clock and not the music. Nothing is drawn while the music is paused, so they stand still then too (VIN-013), and are in their right place when it goes on.
+- A strong sound starts in the middle and runs outwards, the left channel to the left. Bass gives wide folds, brightness and hardness sharp rays, pace a faster drift, and harmony that moves more violet.
+- The northern lights themselves follow only from the place in the album.
+- `Scenery` is what `FlightDisplay` needs from a picture that follows the music. Another one needs only that, and a case in `PlayerPicture`.

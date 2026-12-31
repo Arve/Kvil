@@ -8,7 +8,8 @@ enum FlightShader {
             float4x4 camera;
             float4x4 ship;
             float4 place;   // part of a row, the first row, how fast (0-1), how loud (0-1)
-            float4 course;  // rows that pass during one picture, the direction, the horizon, the size in pixels
+            float4 course;  // rows that pass during one picture, the direction, the horizon, the shortest side in pixels
+            float4 view;    // half the picture, where the shortest side is 1
         };
         struct Row {
             float4 walls;  // how high the left and the right are, and how far the valley is to the side
@@ -29,7 +30,7 @@ enum FlightShader {
 
         static float3 sky(float2 pixel, constant Scene &scene) {
             float size = scene.course.w;
-            float2 at = float2(pixel.x / size * 2 - 1, 1 - pixel.y / size * 2);
+            float2 at = float2(pixel.x / size * 2 - scene.view.x, scene.view.y - pixel.y / size * 2);
             float up = at.y - scene.course.z;
             float height = saturate(up / 0.9);
             float3 colour = mix(float3(0.16, 0.012, 0.13), float3(0.012, 0.006, 0.045), pow(height, 0.45));
@@ -86,7 +87,7 @@ enum FlightShader {
             float across = float(column) / columns * 2 - 1;
             int number = int(scene.place.y) + row - behind;
             int2 spot = int2(((number % period) + period) % period, column);
-            float x = across * 22 + sign(across) * pow(abs(across), 2.6) * 95;
+            float x = across * 22 + sign(across) * pow(abs(across), 2.6) * 95 * scene.view.x;
             float far = abs(x);
             float bass = rows[row].shape.x, hard = rows[row].shape.y, bright = rows[row].shape.z;
             float high = across < 0 ? rows[row].walls.x : (across > 0 ? rows[row].walls.y : 0.0);

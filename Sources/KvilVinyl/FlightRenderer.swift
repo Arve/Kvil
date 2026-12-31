@@ -3,9 +3,9 @@ import Foundation
 import Metal
 import simd
 
-/// Draws the flight through the valley. The picture is square.
+/// Draws the flight through the valley, in any shape of picture.
 /// Used from one thread at a time.
-public final class FlightRenderer: @unchecked Sendable {
+public final class FlightRenderer: Scenery, @unchecked Sendable {
     static let format = MTLPixelFormat.bgra8Unorm_srgb, depth = MTLPixelFormat.depth32Float
     static let samples = 4
     /// Of the land. Some rows are behind the ship, where the camera is.
@@ -25,9 +25,10 @@ public final class FlightRenderer: @unchecked Sendable {
         var ship: simd_float4x4
         var place: SIMD4<Float>
         var course: SIMD4<Float>
+        var view: SIMD4<Float>
     }
     public let device: any MTLDevice
-    let queue: any MTLCommandQueue
+    public let queue: any MTLCommandQueue
     public let land: FlightLand
     private let sky, ground, ship, flames: any MTLRenderPipelineState
     private let solid, open: any MTLDepthStencilState
@@ -73,13 +74,16 @@ public final class FlightRenderer: @unchecked Sendable {
         nozzles = model.nozzles.map { SIMD4($0, 1) }
     }
 
+    public func row(track: Int, seconds: Double) -> Double { land.row(track: track, seconds: seconds) }
+    public func rate(at row: Double) -> Double { land.rate(at: row) }
+
     // MARK: - Drawing
 
     /// - Parameters:
     ///   - row: Where the ship is. Everything follows from it, so a ship that stands still is a still picture.
     ///   - thrust: From 0 to 1.
     ///   - blur: How many rows pass while this picture is shown.
-    func draw(
+    public func draw(
         to target: any MTLTexture, row: Double, thrust: Double, blur: Double = 0, in commands: any MTLCommandBuffer
     ) {
         guard let buffers = buffers(target.width, target.height) else { return }
@@ -98,7 +102,7 @@ public final class FlightRenderer: @unchecked Sendable {
         let course = course(row)
         let loud = (land[Int(row)].walls + land[Int(row) + 1].walls).sum() / 4
         var (scene, eye) = scene(
-            row, course, blur: Float(blur), thrust: Float(thrust), loud: min(1, loud), size: Float(min(target.width, target.height)))
+            row, course, blur: Float(blur), thrust: Float(thrust), loud: min(1, loud), width: Float(target.width), height: Float(target.height))
         let size = MemoryLayout<Scene>.stride
         encoder.setVertexBytes(&scene, length: size, index: 0)
         encoder.setFragmentBytes(&scene, length: size, index: 0)
@@ -166,7 +170,7 @@ public final class FlightRenderer: @unchecked Sendable {
     }
 
     private func scene(
-        _ row: Double, _ course: (rows: [Row], slope: Float, turn: Float), blur: Float, thrust: Float, loud: Float, size: Float
+        _ row: Double, _ course: (rows: [Row], slope: Float, turn: Float), blur: Float, thrust: Float, loud: Float, width: Float, height: Float
     ) -> (Scene, eye: SIMD4<Float>) {
         let local = row.truncatingRemainder(dividingBy: Double(Self.period))
         // The ship leans into the bends, and floats a little from side to side.
@@ -179,8 +183,11 @@ public final class FlightRenderer: @unchecked Sendable {
         let eye = SIMD3<Float>(sway * 0.35, Self.height, -8)
         let (pitch, zoom) = (Float(0.13), Float(1.4))
         let (near, far) = (Float(0.3), Float(900))
+        // Half the picture, where the shortest side is 1.
+        let size = min(width, height)
+        let view = SIMD2(width, height) / size
         let lens = simd_float4x4(rows: [
-            SIMD4(zoom, 0, 0, 0), SIMD4(0, zoom, 0, 0),
+            SIMD4(zoom / view.x, 0, 0, 0), SIMD4(0, zoom / view.y, 0, 0),
             SIMD4(0, 0, far / (far - near), -near * far / (far - near)), SIMD4(0, 0, 1, 0),
         ])
         let camera = lens * Self.turn(x: pitch) * Self.move(-eye)
@@ -188,7 +195,8 @@ public final class FlightRenderer: @unchecked Sendable {
             Scene(
                 camera: camera, ship: ship,
                 place: SIMD4(Float(local - local.rounded(.down)), Float(local.rounded(.down)), thrust, loud),
-                course: SIMD4(blur, course.slope, zoom * tan(pitch - 2 * Self.height / 140), size)),
+                course: SIMD4(blur, course.slope, zoom * tan(pitch - 2 * Self.height / 140), size),
+                view: SIMD4(view.x, view.y, 0, 0)),
             SIMD4(eye, 1)
         )
     }

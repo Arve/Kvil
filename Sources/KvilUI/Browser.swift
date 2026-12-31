@@ -184,10 +184,13 @@ final class Browser {
         path.lazy.compactMap { if case .results(let text) = $0 { text } else { nil } }.last
     }
     var isNowPlaying = false {
-        didSet { if !isNowPlaying { (isFlying, hiddenKeys) = (false, HiddenKeys()) } }
+        didSet { if !isNowPlaying { (isFilling, hiddenKeys) = (false, HiddenKeys()) } }
     }
-    /// The hidden picture in the full window player. It has to be found again each time.
-    var isFlying = false
+    /// Only the picture, on the whole display (VIN-016). It has to be found again each time.
+    var isFilling = false {
+        didSet { if isFilling != oldValue { fillingChanged(isFilling) } }
+    }
+    @ObservationIgnored var fillingChanged: (Bool) -> Void = { _ in }
     @ObservationIgnored var hiddenKeys = HiddenKeys()
     /// The chosen group, by section.
     var selectedGroup: [BrowserSection: String] = [:]

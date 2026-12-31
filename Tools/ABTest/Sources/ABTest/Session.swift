@@ -56,7 +56,7 @@ public final class Session {
     /// Goes on with a test that was not ended, if it has the same trials.
     public init(test: String, versions: (String, String), trials: [Trial], file: URL) {
         self.file = file
-        if let old = Self.read(file), old.ended == nil, old.test == test, old.versions == [versions.0, versions.1],
+        if let old = SavedFile.read(Record.self, file), old.ended == nil, old.test == test, old.versions == [versions.0, versions.1],
             old.entries.map(\.trial).sorted(by: { $0.id < $1.id }) == trials.sorted(by: { $0.id < $1.id })
         {
             record = old
@@ -67,7 +67,7 @@ public final class Session {
         record = Record(
             test: test, versions: [versions.0, versions.1], started: .now,
             entries: Self.arrange(trials, versions, using: &generator))
-        keepOld()
+        SavedFile.keepOld(file)
         save()
     }
 
@@ -128,35 +128,5 @@ public final class Session {
         }
     }
 
-    private static func read(_ file: URL) -> Record? {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return (try? Data(contentsOf: file)).flatMap { try? decoder.decode(Record.self, from: $0) }
-    }
-
-    /// An earlier result is never written over.
-    private func keepOld() {
-        guard FileManager.default.fileExists(atPath: file.path) else { return }
-        let name = file.deletingPathExtension().lastPathComponent
-        let folder = file.deletingLastPathComponent()
-        var number = 1
-        var old: URL
-        repeat {
-            old = folder.appending(path: "\(name)-old-\(number).\(file.pathExtension)")
-            number += 1
-        } while FileManager.default.fileExists(atPath: old.path)
-        try? FileManager.default.moveItem(at: file, to: old)
-    }
-
-    private func save() {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        do {
-            try encoder.encode(record).write(to: file, options: .atomic)
-            problem = nil
-        } catch {
-            problem = error.localizedDescription
-        }
-    }
+    private func save() { problem = SavedFile.write(record, to: file) }
 }
