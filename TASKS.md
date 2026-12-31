@@ -225,10 +225,10 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The user's review: works as expected. The picture is a little fainter, and lies in `Resources/turn-record.svg` for a designer.
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
-## Northern lights, and the picture alone in full screen
-- [ ] **Aurora, a fourth picture, and full screen for all of them with the hidden keys** (VIN-013, VIN-016, VIN-017, VIS-005, KEY-008, D-095), 2026-12-31. The user's idea. Built. Changed after two trials: the view is just over the horizon, without a landscape. The user then tuned it with sliders while a playlist played, in a test app outside git built on `Tools/ABTest` (`TuneView`, new). The real stars over Kautokeino and the user's values are in, and constellations keep their shape. Merged at the user's request.
+## Done: northern lights, and the picture alone in full screen
+- [x] **Aurora, a fourth picture, and full screen for all of them with the hidden keys** (VIN-013, VIN-016, VIN-017, VIS-005, KEY-008, D-095), 2026-12-31. The user's idea. Built. Changed after two trials: the view is just over the horizon, without a landscape. The user then tuned it with sliders while a playlist played, in a test app outside git built on `Tools/ABTest` (`TuneView`, new). The real stars over Kautokeino and the user's values are in, and constellations keep their shape. Merged at the user's request.
   - Measured on an M1: about 7 ms for a picture of 4 million pixels, on the graphics processor.
-  - **Open:** the user looks at the result, and at full screen from a window and from full screen.
+  - The user approved the result, including the movement and the rays that lean towards a point above the picture (2026-12-31).
   - **Files:** `AuroraSky.swift`, `AuroraShader.swift`, `AuroraRenderer.swift`, `NorthernStars.swift`, `StarData.swift`, `Scripts/pack-stars.py`, `Scenery.swift` (new), `SceneryView.swift` (was `FlightView.swift`), `FlightRenderer.swift`, `FlightShader.swift`, `FlightDisplay.swift`, `PlayerPicture.swift`, `NowPlayingView.swift`, `AppSession.swift`, `Browser.swift`, both translations.
   - **Tests:** `AuroraTests.swift` (new), and new ones in `FlightTests.swift` and `PlayingPageTests.swift`. The tests for the hidden keys and the order of the pictures were changed, because the user asked for other behaviour.
   - **Only the user can check:** full screen itself, because the tests have no window on the screen.

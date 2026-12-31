@@ -531,7 +531,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** VIN-013, VIN-016, VIN-017, UI-010, VIS-001
 
 ## D-095 — Northern lights, and the picture alone on the whole display
-- **Status:** Accepted for a trial build (2026-12-31). The user's idea, who asked for it to be built.
+- **Status:** Accepted (2026-12-31). The user's idea, who tuned it and approved the result.
 - **Decision:** Aurora is the fourth picture. It is calm where Synthwave is fast. The green light follows the music within about a second, the red light within half a minute, as real northern lights do roughly, and the sky starts to brighten before a loud part, because Kvil knows what is coming. The hidden keys no longer show Synthwave. They show the chosen picture alone in full screen, and Esc leads back.
 - **Rationale:** The user got the idea from a track made of magnetic measurements. Synthwave is a proper choice now (D-094), so the hidden keys were free for something else.
 - **Change (2026-12-31), decided by the user after the first trial:** No mountains below. One lies on one's back to see northern lights, so the view is straight up. The rays then spread out from one point, as they do under real ones. The stars twinkle, because still ones looked dead.
