@@ -22,13 +22,18 @@ final class DeckControl {
 
     var duration: Double { deck?.duration ?? 0 }
 
+    /// The music played to its end.
+    @ObservationIgnored var ended: () -> Void = {}
+
     /// Once for each picture on the screen. All views get the same moment.
     func tick(_ views: [any VersionView]) {
         let moment = deck?.moment ?? Moment(seconds: 0, speed: 0)
         for view in views { view.show(moment) }
         if abs(moment.seconds - seconds) > 0.05 { seconds = moment.seconds }
         let plays = deck?.isPlaying ?? false
+        let isOver = isPlaying && !plays && moment.seconds > duration - 0.1
         if plays != isPlaying { isPlaying = plays }
+        if isOver { ended() }
     }
 
     func togglePlay() { deck?.isPlaying.toggle() }

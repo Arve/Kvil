@@ -55,9 +55,11 @@ struct Transport: View {
 struct Stage: View {
     let views: [any VersionView]
     let control: DeckControl
+    /// The width of each picture, where the height is 1.
+    var shape = 1.0
 
     var body: some View {
-        Pictures(views: views, control: control)
+        Pictures(views: views, control: control, shape: shape)
             .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 2)
@@ -70,6 +72,7 @@ struct Stage: View {
 private struct Pictures: NSViewRepresentable {
     let views: [any VersionView]
     let control: DeckControl
+    let shape: Double
 
     final class Area: NSView {
         var views: [any VersionView] = [] {
@@ -80,10 +83,11 @@ private struct Pictures: NSViewRepresentable {
             }
         }
         private let control: DeckControl
+        private let shape: Double
         private var link: CADisplayLink?
 
-        init(_ control: DeckControl) {
-            self.control = control
+        init(_ control: DeckControl, _ shape: Double) {
+            (self.control, self.shape) = (control, shape)
             super.init(frame: .zero)
         }
         @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -92,7 +96,7 @@ private struct Pictures: NSViewRepresentable {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func layout() {
             super.layout()
-            for (view, frame) in zip(views, Arrangement.frames(views.count, in: bounds.size)) { view.frame = frame }
+            for (view, frame) in zip(views, Arrangement.frames(views.count, in: bounds.size, shape: shape)) { view.frame = frame }
         }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -106,7 +110,7 @@ private struct Pictures: NSViewRepresentable {
     }
 
     func makeNSView(context: Context) -> Area {
-        let area = Area(control)
+        let area = Area(control, shape)
         area.views = views
         return area
     }
@@ -116,24 +120,25 @@ private struct Pictures: NSViewRepresentable {
 enum Arrangement {
     static let gap = 16.0
 
-    /// Squares in the number of rows that makes them largest. The first is at the top left.
-    static func frames(_ count: Int, in area: CGSize) -> [CGRect] {
+    /// Pictures of the same shape, squares if nothing else is said, in the number of rows that makes them largest. The first is at the top left.
+    static func frames(_ count: Int, in area: CGSize, shape: Double = 1) -> [CGRect] {
         guard count > 0 else { return [] }
         func size(_ rows: Int) -> Double {
             let columns = Double((count + rows - 1) / rows), rows = Double(rows)
-            return min((area.width - gap * (columns - 1)) / columns, (area.height - gap * (rows - 1)) / rows)
+            return min((area.width - gap * (columns - 1)) / columns / shape, (area.height - gap * (rows - 1)) / rows)
         }
         let rows = (1...count).max { size($0) < size($1) }!
         let columns = (count + rows - 1) / rows
         let side = max(1, size(rows).rounded(.down))
+        let long = (side * shape).rounded(.down)
         let height = Double(rows) * side + Double(rows - 1) * gap
         return (0..<count).map { index in
             let row = index / columns
             let inRow = min(columns, count - row * columns)
-            let width = Double(inRow) * side + Double(inRow - 1) * gap
+            let width = Double(inRow) * long + Double(inRow - 1) * gap
             return CGRect(
-                x: ((area.width - width) / 2 + Double(index % columns) * (side + gap)).rounded(),
-                y: ((area.height + height) / 2 - side - Double(row) * (side + gap)).rounded(), width: side, height: side)
+                x: ((area.width - width) / 2 + Double(index % columns) * (long + gap)).rounded(),
+                y: ((area.height + height) / 2 - side - Double(row) * (side + gap)).rounded(), width: long, height: side)
         }
     }
 }
