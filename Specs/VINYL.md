@@ -13,6 +13,7 @@ Key invariants:
 - The record turns over by itself: the surface simply changes. Opt-in: wait at the end of a side until the user presses a button, which is shown only then, or Play (D-074).
 - The picture on that button is `Resources/turn-record.svg`.
 - The label is the album cover (VIN-014).
+- The record is drawn as if the album were cut at −16 LUFS (VIN-017, D-093). `VinylLevel` makes one value from the loudness and true peak of the whole album. The stored points are the square root of the level, so they are multiplied by the square root of the gain. Tracks that are not measured get an even surface, without the value.
 - Clicking or dragging on the record places the spotlight (VIN-012).
 - Visual groove modulation is illustrative, not a physical reconstruction.
 

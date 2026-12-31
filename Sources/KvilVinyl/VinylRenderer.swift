@@ -9,8 +9,8 @@ public struct VinylSide: Sendable {
     let label: CGImage?
 
     /// Takes a moment for a long side. Not for the main thread.
-    public init(_ tracks: [VinylTrack], speed: Double, label: VinylLabel) {
-        grooves = VinylGrooves(tracks, speed: speed)
+    public init(_ tracks: [VinylTrack], speed: Double, level: VinylLevel = .unchanged, label: VinylLabel) {
+        grooves = VinylGrooves(tracks, speed: speed, level: level)
         self.label = label.image(size: 1024)
     }
 }

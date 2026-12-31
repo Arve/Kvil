@@ -97,6 +97,13 @@ extension Library {
         return result
     }
 
+    /// How loud the whole album is, in LUFS, and its highest true peak, where 1 is 0 dBTP. Nil if nothing
+    /// in it has been measured.
+    public func albumLevel(_ album: Int64) async -> (loudness: Double, peak: Double)? {
+        guard let value = (try? await store.albumGain(album)) ?? nil else { return nil }
+        return (ReplayGain.reference - value.gain, value.peak)
+    }
+
     /// What playback needs to know about an album. Albums without values are measured next.
     public func loudness(_ album: Int64, isWanted: Bool = false) async -> AlbumLoudness? {
         let loudness = try? await store.loudness(album)
