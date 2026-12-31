@@ -225,6 +225,13 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The user's review: works as expected. The picture is a little fainter, and lies in `Resources/turn-record.svg` for a designer.
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
+## Northern lights, and the picture alone in full screen
+- [ ] **Aurora, a fourth picture, and full screen for all of them with the hidden keys** (VIN-013, VIN-016, VIN-017, VIS-005, KEY-008, D-095), 2026-12-31. The user's idea. Built. The user has not yet reviewed it, and has not chosen what is below the sky.
+  - Measured on an M1: 9 to 10 ms for a picture of 4 million pixels, on the graphics processor, including the time it needs to start.
+  - **Files:** `AuroraSky.swift`, `AuroraShader.swift`, `AuroraRenderer.swift`, `Scenery.swift` (new), `SceneryView.swift` (was `FlightView.swift`), `FlightRenderer.swift`, `FlightShader.swift`, `FlightDisplay.swift`, `PlayerPicture.swift`, `NowPlayingView.swift`, `AppSession.swift`, `Browser.swift`, both translations.
+  - **Tests:** `AuroraTests.swift` (new), and new ones in `FlightTests.swift` and `PlayingPageTests.swift`. The tests for the hidden keys and the order of the pictures were changed, because the user asked for other behaviour.
+  - **Only the user can check:** full screen itself, because the tests have no window on the screen.
+
 ## Done: three pictures in the full window player
 - [x] **Album art, vinyl and synthwave are equal choices, and synthwave follows the level of the album** (VIN-013, VIN-016, VIN-017, UI-010, VIS-001, D-094), 2026-12-31. Asked for by the user, who approved the plan. Built. After the first trial, loud albums are turned down only half as far in the landscape. The user finds it much better and good enough to keep, and may ask for another tuning later.
   - **Files:** `PlayerPicture.swift` (new), `AppSession.swift`, `NowPlayingView.swift`, `SettingsView.swift`, `FlightView.swift`, `RecordView.swift`, `FlightLand.swift`, both translations.

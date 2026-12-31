@@ -1,6 +1,6 @@
 # Visualizers
 
-**Requirements:** VIS-001 to VIS-004 in section 21 of `../SPECIFICATION.md`. The first one, Synthwave, is built (VIN-013, D-094). The rest is not started. The open questions are in TBD-026. The rest of this file is background and ideas from a discussion (2026-12-30), and is not approved for implementation. The words MUST and SHOULD are not used here on purpose.
+**Requirements:** VIS-001 to VIS-004 in section 21 of `../SPECIFICATION.md`. The first two, Synthwave and Aurora, are built (VIN-013, VIS-005, D-094, D-095, `VINYL.md`). The rest is not started. The open questions are in TBD-026. The rest of this file is background and ideas from a discussion (2026-12-30), and is not approved for implementation. The words MUST and SHOULD are not used here on purpose.
 
 ## What the user wants
 - Visualizers become a proper feature of Kvil. The idea came from using the easter egg (VIN-016).
@@ -28,5 +28,5 @@ Suggested in the discussion. The user has not decided on any of them.
 - **Slow signals move large things, and fast signals small ones.** Sections of a track can change the place, and accents only small lights.
 - Colours from the album art, scenes that follow a whole album, and a few scenes with variations rather than many.
 
-## What already applies to Synthwave
+## What already applies to Synthwave and Aurora
 VIN-013 asks for no flashes, a still picture with Reduce Motion, stillness when the music stops, and no cost while it is not shown. The suggestion is that all visualizers follow the same rules, with no cost when they are not shown.

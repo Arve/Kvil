@@ -1,10 +1,10 @@
 import MetalKit
 
-/// The flight on screen.
+/// A picture that follows the music, on screen.
 @MainActor
 public final class FlightDisplay: MTKView, MTKViewDelegate {
     /// Another album takes over where it is asked to be.
-    public var renderer: FlightRenderer {
+    public var renderer: any Scenery {
         didSet {
             guard renderer !== oldValue else { return }
             row = nil
@@ -22,7 +22,7 @@ public final class FlightDisplay: MTKView, MTKViewDelegate {
     private(set) var speed = 0.0
     private var last: CFTimeInterval?
 
-    public init(renderer: FlightRenderer, heard: @escaping () -> Double?) {
+    public init(renderer: any Scenery, heard: @escaping () -> Double?) {
         self.renderer = renderer
         self.heard = heard
         super.init(frame: .zero, device: renderer.device)
@@ -30,9 +30,30 @@ public final class FlightDisplay: MTKView, MTKViewDelegate {
         colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         preferredFramesPerSecond = 60
         delegate = self
+        autoResizeDrawable = false
         rest()
     }
     @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
+
+    /// A large display has several times the pixels that anyone sees in a moving picture. macOS scales it up.
+    static let mostPixels = 4_000_000.0
+    static func pixels(_ size: CGSize) -> CGSize {
+        guard size.width >= 1, size.height >= 1 else { return .zero }
+        let part = min(1, (mostPixels / (size.width * size.height)).squareRoot())
+        return CGSize(width: (size.width * part).rounded(.down), height: (size.height * part).rounded(.down))
+    }
+    private func fit() {
+        let size = Self.pixels(convertToBacking(bounds.size))
+        if size != drawableSize { drawableSize = size }
+    }
+    public override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        fit()
+    }
+    public override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        fit()
+    }
 
     /// Clicks belong to the view around it.
     public override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -66,7 +87,7 @@ public final class FlightDisplay: MTKView, MTKViewDelegate {
         guard window?.occlusionState.contains(.visible) != false, drawableSize.width >= 1,
             let drawable = currentDrawable, let commands = renderer.queue.makeCommandBuffer()
         else { return }
-        let usual = renderer.land.rate(at: row ?? 0)
+        let usual = renderer.rate(at: row ?? 0)
         renderer.draw(
             to: drawable.texture, row: row ?? 0, thrust: min(1, speed / usual), blur: speed / Double(preferredFramesPerSecond),
             in: commands)
@@ -77,7 +98,7 @@ public final class FlightDisplay: MTKView, MTKViewDelegate {
     func advance(_ time: Double) {
         let heard = heard()
         // After a jump in the music, the ship is simply there.
-        let usual = renderer.land.rate(at: row ?? heard ?? 0)
+        let usual = renderer.rate(at: row ?? heard ?? 0)
         guard var row, heard.map({ abs($0 - row) < usual * 4 }) != false else {
             row = heard
             return

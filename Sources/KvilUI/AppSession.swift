@@ -58,6 +58,8 @@ public final class AppSession {
     /// False while the window is closed or covered, or the display sleeps.
     private(set) var isWindowVisible = true
     private(set) var isFullScreen = false
+    /// Full screen was turned on for the picture, not by the user.
+    @ObservationIgnored private var openedFullScreen = false
     private var isWindowClosed = false
     /// The panel for music folders is open (LIB-001).
     var isChoosingFolders = false
@@ -78,17 +80,10 @@ public final class AppSession {
             applyAppearance()
         }
     }
-    /// UI-010, VIN-013. Kept between launches. A choice also ends the hidden picture.
+    /// UI-010, VIN-013. Kept between launches.
     var picture: PlayerPicture {
-        didSet {
-            defaults?.set(picture.rawValue, forKey: Key.picture)
-            browser.isFlying = false
-        }
+        didSet { defaults?.set(picture.rawValue, forKey: Key.picture) }
     }
-    /// The hidden picture (VIN-016) takes the place of the chosen one, which is kept.
-    var shownPicture: PlayerPicture { browser.isFlying ? .synthwave : picture }
-    /// Where the button leads. Out of the hidden picture, it is back to what was there.
-    var nextPicture: PlayerPicture { browser.isFlying ? picture : picture.next }
     /// VIN-012
     var recordLight: VinylLight {
         didSet { defaults?.set(try? JSONEncoder().encode(recordLight), forKey: Key.recordLight) }
@@ -196,6 +191,7 @@ public final class AppSession {
         player.setCovers { [weak model] in await model?.coverData($0, .grid) }
         followPlayer()
         followFullScreen()
+        browser.fillingChanged = { [weak self] in self?.setFilling($0) }
         followNetworkPlayback()
         followHome()
         let playing = Observations { [player] in player.state == .playing }
@@ -677,10 +673,32 @@ public final class AppSession {
     }
 
     func toggleFullScreen() {
-        if let window, window.isVisible { window.toggleFullScreen(nil) }
+        if let window { switchFullScreen(window) }
+    }
+    /// Tests have no window on the screen.
+    @ObservationIgnored var switchFullScreen: (NSWindow) -> Void = { if $0.isVisible { $0.toggleFullScreen(nil) } }
+
+    func setFullScreen(_ value: Bool) {
+        isFullScreen = value
+        if !value {
+            browser.isFilling = false
+        } else if openedFullScreen, !browser.isFilling {
+            // The user went back while macOS was still on its way.
+            setFilling(false)
+        }
     }
 
-    func setFullScreen(_ value: Bool) { isFullScreen = value }
+    /// The picture alone needs the whole display, and leaves full screen again if it was not on before (VIN-016).
+    private func setFilling(_ isFilling: Bool) {
+        if isFilling {
+            openedFullScreen = !isFullScreen
+            if openedFullScreen { toggleFullScreen() }
+            if window?.isVisible == true { NSCursor.setHiddenUntilMouseMoves(true) }
+        } else if openedFullScreen, isFullScreen {
+            openedFullScreen = false
+            toggleFullScreen()
+        }
+    }
 
     /// AUD-012
     private func followFullScreen() {
@@ -733,10 +751,9 @@ public final class AppSession {
         guard let window, event.window === window, window.attachedSheet == nil else { return false }
         let isPlain = event.modifierFlags.isDisjoint(with: [.command, .control, .option])
         if browser.isNowPlaying, !event.isARepeat,
-            browser.hiddenKeys.take(isPlain ? event.characters ?? "" : ""), player.queue.current != nil,
-            picture != .synthwave
+            browser.hiddenKeys.take(isPlain ? event.characters ?? "" : ""), player.queue.current != nil
         {
-            browser.isFlying = true
+            browser.isFilling = true
         }
         guard isPlain, let characters = event.characters else { return false }
         if handle(characters, isEditing: window.firstResponder is NSText) { return true }
@@ -747,7 +764,9 @@ public final class AppSession {
             // Other views only have the focus if the user moves between controls with the keyboard.
             isOnControl: responder is NSControl || responder !== window && NSApp.isFullKeyboardAccessEnabled)
         {
-        case .close: browser.isNowPlaying = false
+        case .close:
+            // Back the same way: first to the controls.
+            if browser.isFilling { browser.isFilling = false } else { browser.isNowPlaying = false }
         case .ignored: break
         case .passed: return false
         }

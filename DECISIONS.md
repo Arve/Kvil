@@ -529,3 +529,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Consequences:** The first visualizer (VIS-001) comes earlier than planned. Choosing one for an album or an artist (VIS-002) is still for later. Loud albums get lower walls, but not as low as at −16 LUFS.
 - **Change (2026-12-31), asked for by the user after the first trial:** At the full −16 LUFS, loud albums lost some of their drama. In a sample of 150 albums from a real library, the tall walls of the loudest fell from 0.80 to 0.35 of the full height. With half the decibels they are at 0.52, and other loud albums at about 0.6, like ordinary ones.
 - **Requirements:** VIN-013, VIN-016, VIN-017, UI-010, VIS-001
+
+## D-095 — Northern lights, and the picture alone on the whole display
+- **Status:** Accepted for a trial build (2026-12-31). The user's idea, who asked for it to be built.
+- **Decision:** Aurora is the fourth picture. It is calm where Synthwave is fast. The green light follows the music within about a second, the red light within half a minute, as real northern lights do roughly, and the sky starts to brighten before a loud part, because Kvil knows what is coming. The hidden keys no longer show Synthwave. They show the chosen picture alone in full screen, and Esc leads back.
+- **Rationale:** The user got the idea from a track made of magnetic measurements. Synthwave is a proper choice now (D-094), so the hidden keys were free for something else.
+- **Consequences:** Stars and dark mountains are a suggestion, because the user has not chosen what is below the sky. The pictures that follow the music are drawn with at most 4 million pixels, and macOS scales them up on larger displays. All code is written for Kvil.
+- **Requirements:** VIN-013, VIN-016, VIN-017, VIS-001, VIS-003, VIS-004, VIS-005, KEY-008

@@ -138,6 +138,26 @@ struct FlightTests {
         }
     }
 
+    @Test("VIN-016: a wide or tall picture has the same middle, and ground out to its edges")
+    func shapes() throws {
+        let renderer = try #require(FlightRenderer(FlightLand([steady(60, 100, 100)])))
+        func pixel(_ width: Int, _ height: Int, _ x: Int, _ y: Int) throws -> [Int] {
+            let pixels = try #require(renderer.pixels(width: width, height: height, row: 100)).pixels
+            return pixels[(y * width + x) * 4..<(y * width + x) * 4 + 3].map(Int.init)
+        }
+        // The sun, which is round in every shape.
+        let sun = try pixel(200, 200, 100, 70)
+        for (width, height) in [(480, 200), (200, 400)] {
+            let same = try pixel(width, height, width / 2, height / 2 - 30)
+            #expect(zip(same, sun).allSatisfy { abs($0 - $1) < 12 }, "\(same) \(sun)")
+        }
+        // Below the horizon there is no pink light of the sky at the sides.
+        for x in [2, 477] {
+            let side = try pixel(480, 200, x, 125)
+            #expect(side[2] < 90 || side[0] > side[2], "\(side)")
+        }
+    }
+
     @Test("VIN-016: a wall in the picture is on the side of its channel")
     func sides() throws {
         func light(_ left: UInt8, _ right: UInt8) throws -> (left: Int, right: Int) {
