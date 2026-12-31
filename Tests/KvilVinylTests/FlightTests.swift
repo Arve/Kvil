@@ -30,10 +30,13 @@ struct FlightTests {
     @Test("VIN-017: what the music adds to the walls follows the level of the album, and calm stays calm")
     func level() {
         let music = [steady(10, 200, 100)]
-        // 12 dB down, so a quarter of the level.
+        // 12 dB down on the record, but only 6 here, so half the level.
         let down = VinylLevel(loudness: -4, peak: 1)
         let (plain, lower) = (FlightLand(music)[10].walls - 0.06, FlightLand(music, level: down)[10].walls - 0.06)
-        #expect(abs(lower.x / plain.x - 0.25) < 0.01 && abs(lower.y / plain.y - 0.25) < 0.01)
+        #expect(abs(lower.x / plain.x - 0.5) < 0.01 && abs(lower.y / plain.y - 0.5) < 0.01)
+        // Quiet albums are turned up all the way: 12 dB.
+        let quiet = VinylLevel(loudness: -28, peak: 0.1)
+        #expect(quiet.landscapeFactor == quiet.factor && abs(quiet.factor - 2) < 0.01)
         // Turned up, a point ends at full level.
         let up = VinylLevel(loudness: -40, peak: 0.01)
         #expect(FlightLand(music, level: up)[10].walls == FlightLand([steady(10, 255, 255)])[10].walls)

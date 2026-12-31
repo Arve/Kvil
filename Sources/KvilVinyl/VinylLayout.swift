@@ -19,6 +19,12 @@ public struct VinylLevel: Equatable, Sendable {
     /// What each stored point is multiplied by. A point is the square root of the level.
     let factor: Float
 
+    /// For the synthwave landscape: a loud album is turned down only this part of the way, in decibels,
+    /// so that it keeps some of its drama. Measured on a real library: its tall walls are then about as
+    /// high as those of ordinary albums.
+    static let landscapeShare: Float = 0.5
+    var landscapeFactor: Float { factor < 1 ? pow(factor, Self.landscapeShare) : factor }
+
     /// The album as it is in its files.
     public static let unchanged = VinylLevel()
     private init() { factor = 1 }

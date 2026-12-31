@@ -400,7 +400,7 @@ The application SHOULD import these as temporary values.
 | VIN-014 | The label MUST be the album cover. Only an album without a cover has a label with its title and artist on two colours. There is no tonearm or turntable. |
 | VIN-015 | There MUST be no visible gap between tracks where the music goes on without a pause. |
 | VIN-016 | The full window player MAY hide an easter egg. It shows the synthwave landscape (VIN-013) without changing the choice that Kvil remembers. |
-| VIN-017 | The record and the synthwave landscape MUST be drawn as if the whole album were cut at −16 LUFS, with one value for all its sides, but never so that its true peak goes above 0 dBTP. An album that has not been measured is drawn as it is. This MUST NOT change the sound or the stored groove data. |
+| VIN-017 | The record MUST be drawn as if the whole album were cut at −16 LUFS, with one value for all its sides, but never so that its true peak goes above 0 dBTP. An album that has not been measured is drawn as it is. The synthwave landscape MUST use the same value, except that a loud album is turned down only half as many decibels, so that it keeps some drama. This MUST NOT change the sound or the stored groove data. |
 
 Only 12-inch record representations are permitted.
 - Up to 25 minutes: EP, 45 RPM.

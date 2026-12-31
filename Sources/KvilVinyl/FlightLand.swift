@@ -76,7 +76,7 @@ public struct FlightLand: Sendable {
             var place = Track(
                 start: start, end: start, seconds: seconds, blend: min(Self.blend, seconds / 2), from: before.rate, to: mood.rate)
             place.end = start + place.distance(seconds)
-            let levels = Levels(track.levels, level.factor)
+            let levels = Levels(track.levels, level.landscapeFactor)
             while rows.count < Self.limit, Double(rows.count) < place.end {
                 let time = place.time(max(0, Double(rows.count) - start))
                 let part = place.blend > 0 ? min(1, time / place.blend) : 1

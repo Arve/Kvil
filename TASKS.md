@@ -226,7 +226,7 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
 ## Three pictures in the full window player
-- [ ] **Album art, vinyl and synthwave are equal choices, and synthwave is drawn at −16 LUFS** (VIN-013, VIN-016, VIN-017, UI-010, VIS-001, D-094), 2026-12-31. Asked for by the user, who approved the plan. Built. The user reviews the level of the landscape before it is kept or changed.
+- [ ] **Album art, vinyl and synthwave are equal choices, and synthwave follows the level of the album** (VIN-013, VIN-016, VIN-017, UI-010, VIS-001, D-094), 2026-12-31. Asked for by the user, who approved the plan. Built. After the first trial, loud albums are turned down only half as far in the landscape. The user reviews it again.
   - **Files:** `PlayerPicture.swift` (new), `AppSession.swift`, `NowPlayingView.swift`, `SettingsView.swift`, `FlightView.swift`, `RecordView.swift`, `FlightLand.swift`, both translations.
   - **Tests:** new ones in `PlayingPageTests.swift`, `SettingsPageTests.swift` and `FlightTests.swift`. The tests for the button, its tooltip, the hidden keys and the old switch in Settings were changed, with approval.
 

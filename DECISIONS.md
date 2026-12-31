@@ -524,7 +524,8 @@ Record settled product and technical decisions here. Each decision should have a
 
 ## D-094 — Album art, vinyl and synthwave are equal choices
 - **Status:** Accepted for a trial build (2026-12-31). Asked for by the user, who approved the plan.
-- **Decision:** The full window player has three pictures. A button goes through them, a small menu beside it and Settings choose one, and Kvil remembers it. The landscape that was only an easter egg is one of them, called Synthwave. The hidden keys still show it, without changing what is remembered. It is drawn at the same level as the record (D-093).
+- **Decision:** The full window player has three pictures. A button goes through them, a small menu beside it and Settings choose one, and Kvil remembers it. The landscape that was only an easter egg is one of them, called Synthwave. The hidden keys still show it, without changing what is remembered. It is drawn at the level of the record (D-093), except that loud albums are turned down only half as many decibels.
 - **Rationale:** The user wants to see how the level changes the landscape, and to have it as a proper picture. The hidden keys may be used for something else later.
-- **Consequences:** The first visualizer (VIS-001) comes earlier than planned. Choosing one for an album or an artist (VIS-002) is still for later. Loud albums get lower walls, also for the beats that stand out. If that looks dull, all walls can be made higher by the same amount. The user decides after the trial.
+- **Consequences:** The first visualizer (VIS-001) comes earlier than planned. Choosing one for an album or an artist (VIS-002) is still for later. Loud albums get lower walls, but not as low as at −16 LUFS.
+- **Change (2026-12-31), asked for by the user after the first trial:** At the full −16 LUFS, loud albums lost some of their drama. In a sample of 150 albums from a real library, the tall walls of the loudest fell from 0.80 to 0.35 of the full height. With half the decibels they are at 0.52, and other loud albums at about 0.6, like ordinary ones.
 - **Requirements:** VIN-013, VIN-016, VIN-017, UI-010, VIS-001
