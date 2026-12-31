@@ -27,6 +27,26 @@ struct DiscMarker: Equatable {
     }
 }
 
+/// A number at the end of a folder name, such as "Rites #2" (section 5.2.1). It can be a disc of a
+/// set, but also a volume of a series, so it counts only with other evidence. Never used for titles.
+struct FolderNumber: Equatable {
+    let title: String
+    let number: Int
+
+    private static let pattern = try! NSRegularExpression(
+        pattern: #"^(.*?)(?<![\p{L}\p{N}])#(\d{1,3})$"#)
+
+    init?(_ name: String) {
+        let range = NSRange(name.startIndex..., in: name)
+        guard let match = Self.pattern.firstMatch(in: name, range: range),
+            let before = Range(match.range(at: 1), in: name),
+            let digits = Range(match.range(at: 2), in: name), let number = Int(name[digits])
+        else { return nil }
+        title = name[before].trimmingCharacters(in: .whitespaces)
+        self.number = number
+    }
+}
+
 /// Folds case and extra spaces, for comparing names.
 func comparisonKey(_ text: String) -> String {
     text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")

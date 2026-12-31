@@ -74,6 +74,8 @@ struct GroupingResult: Sendable {
 
 /// Groups tracks into albums (sections 5.2.1 and 5.2.2). Pure and deterministic.
 struct AlbumGrouper {
+    /// Raise it when the rules change, so that existing libraries are grouped again.
+    static let version = 1
     static let variousArtists = "various artists"
     private static let variousNames: Set<String> = ["various artists", "various", "va"]
 
@@ -83,6 +85,9 @@ struct AlbumGrouper {
         let marker: DiscMarker?
         /// Equal for sibling folders whose names differ only by disc marker.
         let discSetKey: String
+        let number: FolderNumber?
+        /// Equal for sibling folders whose names differ only by "#" and a number.
+        let numberSetKey: String?
 
         init(_ path: String) {
             let url = path as NSString
@@ -90,6 +95,8 @@ struct AlbumGrouper {
             name = url.lastPathComponent
             marker = DiscMarker(name)
             discSetKey = parent + "\u{0}" + comparisonKey(marker?.title ?? name)
+            number = marker == nil ? FolderNumber(name) : nil
+            numberSetKey = number.map { [parent] in parent + "\u{0}" + comparisonKey($0.title) }
         }
     }
 
@@ -182,15 +189,22 @@ struct AlbumGrouper {
                 placements[track.id]!.reason = "Placed by your choice"
             }
             let compilation = rule.kind == .compilation || members.contains(where: isCompilation)
+            let folders = Set(members.map(\.folder))
+            if areNumberedSet(folders) { useFolderNumbers(members) }
+            let titles = Set(members.compactMap(\.album).map { titleKey($0) })
             units.append(
                 Unit(
-                    tracks: members, folders: Set(members.map(\.folder)),
+                    tracks: members, folders: folders,
                     titleKey: mostCommon(members.compactMap(\.album)).map { titleKey($0) },
                     artistKey: compilation
                         ? Self.variousArtists
                         : mostCommon(members.compactMap { $0.albumArtist ?? $0.artist })
                             .map(comparisonKey),
                     canMerge: false))
+            // A choice about one folder says nothing about the other discs of its set.
+            if rule.folders.count == 1, titles.count == 1, units[units.count - 1].artistKey != nil {
+                units[units.count - 1].canMerge = true
+            }
         }
         for path in byFolder.keys {
             byFolder[path]!.removeAll { owner[$0.id] != nil }
@@ -332,18 +346,14 @@ struct AlbumGrouper {
 
     private mutating func mergeAcrossFolders(_ units: [Unit]) -> [Unit] {
         var result = units.filter { !$0.canMerge }
-        let candidates = Dictionary(grouping: units.filter(\.canMerge)) {
-            [$0.titleKey!, $0.artistKey!]
-        }
-        for key in candidates.keys.sorted(by: { $0.lexicographicallyPrecedes($1) }) {
+        let (candidates, joined) = joinPartlyFlaggedSets(units.filter(\.canMerge))
+        result += joined
+        let byAlbum = Dictionary(grouping: candidates) { [$0.titleKey!, $0.artistKey!] }
+        for key in byAlbum.keys.sorted(by: { $0.lexicographicallyPrecedes($1) }) {
             var clusters: [Unit] = []
-            let bySiblings = Dictionary(grouping: candidates[key]!) {
-                folder($0.folders.first!).parent
-            }
+            let bySiblings = Dictionary(grouping: byAlbum[key]!) { parent(of: $0) }
             for parent in bySiblings.keys.sorted() {
-                let siblings = mergeMarkedSiblings(bySiblings[parent]!)
-                // Sibling folders with distinct disc-number tags.
-                clusters += haveDistinctDiscTags(siblings) ? [combine(siblings)] : siblings
+                clusters += mergeSiblings(bySiblings[parent]!)
             }
             if clusters.count > 1, haveDistinctDiscTags(clusters) {
                 suggestMerge(
@@ -354,25 +364,127 @@ struct AlbumGrouper {
         return result
     }
 
+    /// Joins sets where only some discs carry the compilation flag, although all name the same
+    /// album artist. Returns the units that are left, and the sets that were joined.
+    private mutating func joinPartlyFlaggedSets(_ units: [Unit]) -> ([Unit], [Unit]) {
+        /// The artist that every track of a flagged unit names.
+        func namedArtist(_ unit: Unit) -> String? {
+            guard unit.artistKey == Self.variousArtists else { return nil }
+            let artists = Set(unit.tracks.map { $0.albumArtist.map(comparisonKey) })
+            guard artists.count == 1, let artist = artists.first!, !Self.variousNames.contains(artist)
+            else { return nil }
+            return artist
+        }
+        var sets: [[String]: [Int]] = [:]
+        for (index, unit) in units.enumerated() {
+            guard let artist = namedArtist(unit) ?? unit.artistKey else { continue }
+            sets[[parent(of: unit), unit.titleKey!, artist], default: []].append(index)
+        }
+        var taken: Set<Int> = []
+        var joined: [Unit] = []
+        for key in sets.keys.sorted(by: { $0.lexicographicallyPrecedes($1) }) {
+            let members = sets[key]!
+            let flagged = members.filter { namedArtist(units[$0]) != nil }
+            // Tracks of one folder that differ are not discs.
+            guard !flagged.isEmpty, flagged.count < members.count,
+                Set(members.flatMap { units[$0].folders }).count == members.count
+            else { continue }
+            let earlier = (suggestions, placements)
+            let merged = mergeSiblings(
+                members.map { index in
+                    var unit = units[index]
+                    unit.artistKey = key[2]
+                    return unit
+                })
+            guard merged.count == 1 else {
+                (suggestions, placements) = earlier
+                continue
+            }
+            taken.formUnion(members)
+            joined += merged
+        }
+        return (units.indices.filter { !taken.contains($0) }.map { units[$0] }, joined)
+    }
+
+    /// Joins the discs among folders of one parent that agree on title and album artist.
+    private mutating func mergeSiblings(_ units: [Unit]) -> [Unit] {
+        let earlier = suggestions
+        var siblings = mergeMarkedSiblings(units)
+        if haveDistinctDiscTags(siblings), !isRejected(siblings) { return [combine(siblings)] }
+        siblings = mergeNumberedSiblings(siblings)
+        guard siblings.count > 1, !isRejected(siblings) else { return siblings }
+        switch numbering(siblings) {
+        case .continues:
+            suggestions = earlier
+            return [combine(siblings)]
+        case .hasGap:
+            if suggestions.count == earlier.count {
+                suggestMerge(siblings, "The track numbers go on from folder to folder, with a gap.")
+            }
+        case .unrelated: break
+        }
+        return siblings
+    }
+
     private mutating func mergeMarkedSiblings(_ units: [Unit]) -> [Unit] {
         var result: [Unit] = []
         let sets = Dictionary(grouping: units) { folder($0.folders.first!).discSetKey }
         for key in sets.keys.sorted() {
             let set = sets[key]!.sorted { $0.folders.first! < $1.folders.first! }
             let discs = set.map { folder($0.folders.first!).marker?.disc }
-            guard set.count > 1, discs.contains(where: { $0 != nil }) else {
+            guard set.count > 1, discs.contains(where: { $0 != nil }), !isRejected(set) else {
                 result += set
                 continue
             }
-            let merged = combine(set)
             if Set(discs).count < discs.count {
                 suggestMerge(set, "Several folders have the same disc number.")
                 result += set
-            } else if hasNumberClash(merged.tracks) {
+            } else if haveNumberClash(set) {
                 suggestMerge(set, "Disc and track numbers clash.")
                 result += set
             } else {
-                result.append(merged)
+                result.append(combine(set))
+            }
+        }
+        return result
+    }
+
+    /// Folders such as "Rites #1" and "Rites #2". They can be volumes with the same title, so
+    /// the file or track numbers have to agree.
+    private mutating func mergeNumberedSiblings(_ units: [Unit]) -> [Unit] {
+        var result: [Unit] = []
+        var sets: [String: [Unit]] = [:]
+        for unit in units {
+            if unit.folders.count == 1, let key = folder(unit.folders.first!).numberSetKey {
+                sets[key, default: []].append(unit)
+            } else {
+                result.append(unit)
+            }
+        }
+        for key in sets.keys.sorted() {
+            let numbered = sets[key]!.map { (folder($0.folders.first!).number!.number, $0) }
+                .sorted { ($0.0, $0.1.folders.first!) < ($1.0, $1.1.folders.first!) }
+            let set = numbered.map(\.1)
+            guard set.count > 1, !isRejected(set) else {
+                result += set
+                continue
+            }
+            let isDistinct = Set(numbered.map(\.0)).count == set.count
+            let namesAgree = numbered.allSatisfy { fileNamesAgree($0.1.tracks, disc: $0.0) }
+            guard isDistinct, namesAgree || numbering(set, inOrder: true) == .continues else {
+                suggestMerge(
+                    set, "The folder names are numbered like discs, but nothing else confirms it.")
+                result += set
+                continue
+            }
+            let earlier = placements
+            for unit in set { useFolderNumbers(unit.tracks) }
+            if haveNumberClash(set) {
+                placements = earlier
+                suggestMerge(set, "Disc and track numbers clash.")
+                result += set
+            } else {
+                result.append(combine(set))
             }
         }
         return result
@@ -472,6 +584,87 @@ struct AlbumGrouper {
             seen.formUnion(discs)
         }
         return true
+    }
+
+    /// Whether the same number on the same disc is used in two of the units. A number that is used
+    /// twice in one folder does not matter here, because it is most often a copy of a file.
+    private func haveNumberClash(_ units: [Unit]) -> Bool {
+        var owner: [[Int]: Int] = [:]
+        for (index, unit) in units.enumerated() {
+            for track in unit.tracks {
+                guard let number = track.trackNumber else { continue }
+                let key = [placements[track.id]?.disc ?? 0, number]
+                guard owner[key, default: index] == index else { return true }
+                owner[key] = index
+            }
+        }
+        return false
+    }
+
+    private mutating func parent(of unit: Unit) -> String { folder(unit.folders.first!).parent }
+
+    /// Whether the user has said that these folders are not one album.
+    private func isRejected(_ units: [Unit]) -> Bool {
+        let folders = units.reduce(into: Set<String>()) { $0.formUnion($1.folders) }
+        return rules.contains { rule in
+            guard rule.kind == .rejectedMerge, rule.folders.intersection(folders).count > 1
+            else { return false }
+            return switch rule.scope {
+            case .allTracks: true
+            case .title(let key, _): key == nil || key == units.first?.titleKey
+            }
+        }
+    }
+
+    private mutating func areNumberedSet(_ paths: Set<String>) -> Bool {
+        guard paths.count > 1 else { return false }
+        let keys = Set(paths.map { folder($0).numberSetKey })
+        let numbers = Set(paths.map { folder($0).number?.number })
+        return keys.count == 1 && keys.first! != nil && numbers.count == paths.count
+    }
+
+    /// The disc tag still wins (section 5.2.1).
+    private mutating func useFolderNumbers(_ tracks: [GroupingTrack]) {
+        for track in tracks where track.discNumber == nil {
+            placements[track.id]!.disc = folder(track.folder).number?.number
+        }
+    }
+
+    /// Whether the file names start with disc and track, such as "203" for track 3 of disc 2, and
+    /// the track tags agree. One or two odd files are accepted, as long as most of them fit.
+    private func fileNamesAgree(_ tracks: [GroupingTrack], disc: Int) -> Bool {
+        let odd = tracks.count { track in
+            let digits = track.filename.prefix { $0.isASCII && $0.isNumber }
+            guard (3...5).contains(digits.count), let number = Int(digits), number / 100 == disc,
+                number % 100 > 0,
+                let next = track.filename.dropFirst(digits.count).first, " ._-".contains(next)
+            else { return true }
+            return track.trackNumber.map { $0 != number % 100 } ?? false
+        }
+        return odd <= 2 && odd * 2 < tracks.count
+    }
+
+    private enum Numbering { case continues, hasGap, unrelated }
+
+    /// Whether the track numbers start at 1 and go on from one folder to the next.
+    /// - Parameter inOrder: The units must follow each other as they are listed.
+    private func numbering(_ units: [Unit], inOrder: Bool = false) -> Numbering {
+        var ranges: [ClosedRange<Int>] = []
+        for unit in units {
+            let numbers = unit.tracks.compactMap(\.trackNumber)
+            guard numbers.count == unit.tracks.count, let low = numbers.min(), let high = numbers.max()
+            else { return .unrelated }
+            ranges.append(low...high)
+        }
+        // Different disc tags say something else than the track numbers do.
+        guard Set(units.flatMap { $0.tracks.map(\.discNumber) }).count == 1 else { return .unrelated }
+        if !inOrder { ranges.sort { $0.lowerBound < $1.lowerBound } }
+        guard ranges.count > 1, ranges[0].lowerBound == 1,
+            zip(ranges, ranges.dropFirst()).allSatisfy({ $0.upperBound < $1.lowerBound })
+        else { return .unrelated }
+        // The numbers come from outside, so subtract from what is known to be larger.
+        return zip(ranges, ranges.dropFirst()).allSatisfy { $1.lowerBound - 1 == $0.upperBound }
+            ? .continues : .hasGap
     }
 
     private func hasNumberClash(_ tracks: [GroupingTrack]) -> Bool {
