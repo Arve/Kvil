@@ -5,18 +5,22 @@
 ## Next, before anything else: the groove test
 **All other tasks are blocked by this one**, at the user's request (2026-12-30), until the test app is ready for the user. Approved: building starts when the user writes on 2026-12-31, without asking again.
 
+**Status (2026-12-31):** the app is built, and waits for the user to take the test. The framework is in `Tools/ABTest`, with 9 tests. For all 37 tracks on the ten record sides, the higher of each pair of the 40 points is exactly what Kvil has stored.
+- [ ] The user takes the test.
+- [ ] The result is read and written down here.
+
 **Question:** do the record and the synthwave landscape (the easter egg, VIN-016) look better with 40 groove points a second than with the 20 that Kvil stores today (VIN-011)?
 
 **From the user**
-- [ ] 1. A test app for preferences, comparing two versions.
-- [ ] 2. 10 tracks, somewhat different from each other, that have plays in the user's database. The database is read, never changed.
-- [ ] 3. Two separate tests for each track, so 20 in all: which record looks more pleasing, and which synthwave landscape does.
-- [ ] 4. The tracks include quiet and loud ones, and ones with low and with high busyness and hardness, because these shape the valleys so much.
-- [ ] 5. The versions with 20 and 40 points are drawn side by side, at the same time. The use of the processor and graphics does not matter in this app.
-- [ ] 6. The user can move backwards and forwards in a track, and scratch in it, to listen and look again without making a selection.
-- [ ] 7. The user can go back to earlier tests.
-- [ ] 8. When the user ends the test, the result is saved in a format that an agent can read.
-- [ ] 15. A/B testing is a framework, from which custom test apps are built. The groove test is the first of them. (Added 2026-12-30, after the plan was approved.)
+- [x] 1. A test app for preferences, comparing two versions.
+- [x] 2. 10 tracks, somewhat different from each other, that have plays in the user's database. The database is read, never changed.
+- [x] 3. Two separate tests for each track, so 20 in all: which record looks more pleasing, and which synthwave landscape does.
+- [x] 4. The tracks include quiet and loud ones, and ones with low and with high busyness and hardness, because these shape the valleys so much.
+- [x] 5. The versions with 20 and 40 points are drawn side by side, at the same time. The use of the processor and graphics does not matter in this app.
+- [x] 6. The user can move backwards and forwards in a track, and scratch in it, to listen and look again without making a selection.
+- [x] 7. The user can go back to earlier tests.
+- [x] 8. When the user ends the test, the result is saved in a format that an agent can read.
+- [x] 15. A/B testing is a framework, from which custom test apps are built. The groove test is the first of them. (Added 2026-12-30, after the plan was approved.)
 
 **How the framework is divided** (suggested, not yet confirmed by the user)
 - **The framework** has what every test needs: the list of tests, random and hidden sides, the answers, going back, playing and scratching, one clock for both sides, and saving the result.
@@ -25,12 +29,12 @@
 - The test apps, their tracks and their results stay outside git, because they can hold names from the user's library.
 
 **How it is built** (the plan that the user approved)
-- [ ] 9. The groove test is a separate app in `.build/groove-test/`, outside git, built on the framework (15), with its own copy of `KvilVinyl`. Kvil is not changed, and audio files are only read.
-- [ ] 10. Which side has 40 points is random for each test, and hidden until the end.
-- [ ] 11. The answers are Left, Right and No difference. Only these count as an answer. A test can be left open, and answers can be changed.
-- [ ] 12. The music plays. Both sides follow the same clock, also while the user drags, with the same light, camera, speed and other values. Only the groove data differs. A key jumps back a few seconds.
-- [ ] 13. Tracks: quiet and calm 2, quiet and hard 1, loud and calm 1, loud and hard 2, mixed 2 (one quiet, one loud), and 2 that change a lot along the way. If a kind is missing, the nearest is used, and the user is told.
-- [ ] 14. The result is JSON in the same folder, also when the test is stopped early: the answers, which side was which, and the values of each track.
+- [x] 9. The groove test is a separate app in `.build/groove-test/`, outside git, built on the framework (15), with its own copy of `KvilVinyl`. Kvil is not changed, and audio files are only read.
+- [x] 10. Which side has 40 points is random for each test, and hidden until the end.
+- [x] 11. The answers are Left, Right and No difference. Only these count as an answer. A test can be left open, and answers can be changed.
+- [x] 12. The music plays. Both sides follow the same clock, also while the user drags, with the same light, camera, speed and other values. Only the groove data differs. A key jumps back a few seconds.
+- [x] 13. Tracks: quiet and calm 2, quiet and hard 1, loud and calm 1, loud and hard 2, mixed 2 (one quiet, one loud), and 2 that change a lot along the way. If a kind is missing, the nearest is used, and the user is told.
+- [x] 14. The result is JSON in the same folder, also when the test is stopped early: the answers, which side was which, and the values of each track.
 
 **To remember**
 - `VinylLayout.pointRate` is a constant (20). `VinylGrooves` has 64 columns for each turn, too few for 40 points at 33⅓ rpm (72 for each turn), so that version needs 128.

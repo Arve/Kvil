@@ -1,0 +1,13 @@
+# ABTest
+
+A small framework for tests of preference: two versions side by side, and the user says which is better. It is a tool for development. Kvil does not depend on it.
+
+**The framework has:** the list of tests in random order, hidden sides (each version is on the left in half of the tests of a kind), the answers Left, Right and No Difference, going back, playing and scratching, one clock for both sides, and the result as JSON. It is saved after every answer. A test that was not ended goes on where it was, and an ended result is never written over.
+
+**A test app has:** a type that follows `Experiment` (name, versions, trials, where to save, and how to prepare a trial), and views that follow `VersionView`, which show one version at a given moment. Put `TestView(experiment)` in a window.
+
+- Start the app directly, not from an `async` main function. Otherwise nothing is ever loaded.
+- Keep test apps and results outside git if they hold names from someone's library.
+- Never tell the user what separates the versions before the test has ended.
+
+Tests: `swift test --package-path Tools/ABTest`. With only the Command Line Tools, SwiftPM may need the plugin path that `Scripts/test.sh` uses.
