@@ -225,6 +225,11 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The user's review: works as expected. The picture is a little fainter, and lies in `Resources/turn-record.svg` for a designer.
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
+## Three pictures in the full window player
+- [ ] **Album art, vinyl and synthwave are equal choices, and synthwave is drawn at −16 LUFS** (VIN-013, VIN-016, VIN-017, UI-010, VIS-001, D-094), 2026-12-31. Asked for by the user, who approved the plan. Built. The user reviews the level of the landscape before it is kept or changed.
+  - **Files:** `PlayerPicture.swift` (new), `AppSession.swift`, `NowPlayingView.swift`, `SettingsView.swift`, `FlightView.swift`, `RecordView.swift`, `FlightLand.swift`, both translations.
+  - **Tests:** new ones in `PlayingPageTests.swift`, `SettingsPageTests.swift` and `FlightTests.swift`. The tests for the button, its tooltip, the hidden keys and the old switch in Settings were changed, with approval.
+
 ## Done: the record at −16 LUFS
 - [x] **The record is drawn at −16 LUFS for the whole album** (VIN-017, D-093), 2026-12-31. The user's decision, who approved the plan, and the merge after a trial build.
   - **Files:** `VinylLayout.swift`, `VinylGrooves.swift`, `VinylRenderer.swift`, `Loudness.swift`, `LibraryModel.swift`, `RecordView.swift`, `Package.swift` (the page tests can see `KvilVinyl`).

@@ -78,10 +78,17 @@ public final class AppSession {
             applyAppearance()
         }
     }
-    /// UI-010, VIN-013. On by default.
-    var showsRecord: Bool {
-        didSet { defaults?.set(!showsRecord, forKey: Key.hidesRecord) }
+    /// UI-010, VIN-013. Kept between launches. A choice also ends the hidden picture.
+    var picture: PlayerPicture {
+        didSet {
+            defaults?.set(picture.rawValue, forKey: Key.picture)
+            browser.isFlying = false
+        }
     }
+    /// The hidden picture (VIN-016) takes the place of the chosen one, which is kept.
+    var shownPicture: PlayerPicture { browser.isFlying ? .synthwave : picture }
+    /// Where the button leads. Out of the hidden picture, it is back to what was there.
+    var nextPicture: PlayerPicture { browser.isFlying ? picture : picture.next }
     /// VIN-012
     var recordLight: VinylLight {
         didSet { defaults?.set(try? JSONEncoder().encode(recordLight), forKey: Key.recordLight) }
@@ -112,6 +119,8 @@ public final class AppSession {
         static let appearance = "appearance"
         static let place = "browserPlace"
         static let queue = "playbackQueue"
+        static let picture = "playerPicture"
+        /// Only read, for a choice that was made before there were three pictures.
         static let hidesRecord = "hidesRecord"
         static let recordLight = "recordLight"
     }
@@ -165,7 +174,9 @@ public final class AppSession {
         let count = defaults?.integer(forKey: Key.copiedResults) ?? 0
         copiedResults = ResultsTable.counts.contains(count) ? count : ResultsTable.usualCount
         keepsDisplayAwake = defaults?.bool(forKey: Key.letsDisplaySleep) != true
-        showsRecord = defaults?.bool(forKey: Key.hidesRecord) != true
+        picture =
+            defaults?.string(forKey: Key.picture).flatMap(PlayerPicture.init)
+            ?? (defaults?.bool(forKey: Key.hidesRecord) == true ? .art : .vinyl)
         listsSearchResults = defaults?.bool(forKey: Key.listsSearchResults) == true
         recordLight =
             defaults?.data(forKey: Key.recordLight)
@@ -722,7 +733,8 @@ public final class AppSession {
         guard let window, event.window === window, window.attachedSheet == nil else { return false }
         let isPlain = event.modifierFlags.isDisjoint(with: [.command, .control, .option])
         if browser.isNowPlaying, !event.isARepeat,
-            browser.hiddenKeys.take(isPlain ? event.characters ?? "" : ""), player.queue.current != nil
+            browser.hiddenKeys.take(isPlain ? event.characters ?? "" : ""), player.queue.current != nil,
+            picture != .synthwave
         {
             browser.isFlying = true
         }

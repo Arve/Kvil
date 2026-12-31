@@ -1,6 +1,6 @@
 # Visualizers
 
-**Requirements:** VIS-001 to VIS-004 in section 21 of `../SPECIFICATION.md`. Not started. The open questions are in TBD-026. The rest of this file is background and ideas from a discussion (2026-12-30), and is not approved for implementation. The words MUST and SHOULD are not used here on purpose.
+**Requirements:** VIS-001 to VIS-004 in section 21 of `../SPECIFICATION.md`. The first one, Synthwave, is built (VIN-013, D-094). The rest is not started. The open questions are in TBD-026. The rest of this file is background and ideas from a discussion (2026-12-30), and is not approved for implementation. The words MUST and SHOULD are not used here on purpose.
 
 ## What the user wants
 - Visualizers become a proper feature of Kvil. The idea came from using the easter egg (VIN-016).
@@ -23,12 +23,10 @@ The engines in the easter egg follow how much the music stands out from the 1.5 
 ## Ideas, not decided
 Suggested in the discussion. The user has not decided on any of them.
 
-- **Scenes:** album art, the record and the visualizers are choices of the same kind in the full window player, instead of the choice between record and album art today (VIN-013).
 - **Order:** the choice for the album counts first, then that for the artist, then the default.
 - **Automatic:** one choice lets Kvil pick a scene from the character of the music.
 - **Slow signals move large things, and fast signals small ones.** Sections of a track can change the place, and accents only small lights.
 - Colours from the album art, scenes that follow a whole album, and a few scenes with variations rather than many.
-- The easter egg stays hidden until it is found, and is then one of the scenes.
 
-## What already applies to the easter egg
-VIN-016 asks for no flashes, a still picture with Reduce Motion, stillness when the music stops, and no cost until it is found. The suggestion is that all visualizers follow the same rules, with no cost when they are not shown.
+## What already applies to Synthwave
+VIN-013 asks for no flashes, a still picture with Reduce Motion, stillness when the music stops, and no cost while it is not shown. The suggestion is that all visualizers follow the same rules, with no cost when they are not shown.
