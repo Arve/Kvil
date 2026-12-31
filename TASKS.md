@@ -15,6 +15,10 @@
 
 Differences this small are common by chance. No pattern was found for quiet or loud, or for calm or hard music, but there are only one or two tracks of each kind. **So the rate stays at 20.** The test says nothing about uses other than these two pictures, such as beat detection.
 
+**Afterwards, not blind (2026-12-31):** the user remembered one record where the version with 40 points looked unreal, and was jarring while it turned. In that track, about 135 beats a minute fall almost exactly three times on each turn at 45 rpm, so the hits line up as spokes. The likely reason that it is jarring is that they flicker as they pass through the light. The same record with 20, 30, 40, 50 and 60 points looked worse and worse to the user as the rate went up. The record with 20 was drawn as in Kvil, and the others with twice as many steps around the record.
+
+- [ ] For the review of the vinyl record: suggested, not decided: the light on the record must not flicker while it turns, whatever the music is. Not tested: whether it flickers a little with 20 points too, and whether fewer look better still. That can be tried with the data Kvil has.
+
 **Question:** do the record and the synthwave landscape (the easter egg, VIN-016) look better with 40 groove points a second than with the 20 that Kvil stores today (VIN-011)?
 
 **From the user**
