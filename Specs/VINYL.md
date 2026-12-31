@@ -31,8 +31,8 @@ Key invariants:
 
 ## The northern lights
 - VIS-005, D-095. `AuroraSky` turns the groove data of the album into numbers for each tenth of a second: how bright the sky is (several seconds before and after count), the slow red light, how far the curtains have drifted, and what stands out. `AuroraRenderer` draws them.
-- The curtains are first drawn as seen from above (`auroraCurtains`), and then looked at from below (`auroraLight`), straight up, with north at the top. The rays follow the magnetic field, which leans a little, so they spread out from a point near the middle. Stars and the Milky Way come last (`auroraPicture`).
-- The stars twinkle with several waves each, and the bright ones also change colour. The whole sky turns around the pole in 50 minutes. Both follow the music, so they stop when it does (VIN-013).
+- The curtains are first drawn as seen from above (`auroraCurtains`), and then looked at from the ground (`auroraLight`), towards the north. The horizon is just below the picture, so there is no landscape. The stars come last (`auroraPicture`).
+- The stars twinkle a little, most near the horizon. The sky turns around the pole, 62° up, once in a sidereal day (23 h 56 min). Both follow the clock and not the music. Nothing is drawn while the music is paused, so they stand still then too (VIN-013), and are in their right place when it goes on.
 - A strong sound starts in the middle and runs outwards, the left channel to the left. Bass gives wide folds, brightness and hardness sharp rays, pace a faster drift, and harmony that moves more violet.
-- Everything follows from the place in the album, so music that stands still gives a still picture.
+- The northern lights themselves follow only from the place in the album.
 - `Scenery` is what `FlightDisplay` needs from a picture that follows the music. Another one needs only that, and a case in `PlayerPicture`.

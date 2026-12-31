@@ -2,13 +2,13 @@ import Foundation
 import Metal
 import simd
 
-/// Draws northern lights as seen by someone who lies on their back (VIS-005), in any shape of picture. The
-/// curtains are first drawn as seen from above, and then looked at from below, so that folds behind each other
-/// add up.
+/// Draws northern lights as seen by someone who lies on their back and looks north, just over the horizon
+/// (VIS-005), in any shape of picture. The curtains are first drawn as seen from above, and then looked at from
+/// the ground, so that folds behind each other add up.
 /// Used from one thread at a time.
 public final class AuroraRenderer: Scenery, @unchecked Sendable {
     private static let light = MTLPixelFormat.rgba16Float
-    private static let above = (width: 1024, height: 585)
+    private static let above = (width: 1024, height: 320)
     private static let mostLight = 700_000.0
 
     private struct Scene {
@@ -20,12 +20,18 @@ public final class AuroraRenderer: Scenery, @unchecked Sendable {
     public let device: any MTLDevice
     public let queue: any MTLCommandQueue
     let sky: AuroraSky
+    /// Seconds. The stars follow the time of day, and not the music.
+    private let clock: @Sendable () -> Double
+    /// For one turn of the real sky.
+    private static let day = 86_164.1
     private let curtains, lights, picture: any MTLRenderPipelineState
     private let map: any MTLTexture
     private var glow: (any MTLTexture)?
 
     /// Nil on a Mac without Metal. Takes a moment. Not for the main thread.
-    public init?(_ sky: AuroraSky) {
+    public init?(
+        _ sky: AuroraSky, clock: @escaping @Sendable () -> Double = { Date().timeIntervalSinceReferenceDate }
+    ) {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
             let library = try? device.makeLibrary(source: AuroraShader.source, options: nil)
         else { return nil }
@@ -40,7 +46,7 @@ public final class AuroraRenderer: Scenery, @unchecked Sendable {
             let picture = pipeline("auroraPicture", FlightRenderer.format),
             let map = Self.texture(device, Self.above.width, Self.above.height)
         else { return nil }
-        (self.device, self.queue, self.sky, self.map) = (device, queue, sky, map)
+        (self.device, self.queue, self.sky, self.clock, self.map) = (device, queue, sky, clock, map)
         (self.curtains, self.lights, self.picture) = (curtains, lights, picture)
     }
 
@@ -65,16 +71,16 @@ public final class AuroraRenderer: Scenery, @unchecked Sendable {
         guard let glow else { return }
         let now = sky.moment(row)
         var (pulses, part) = sky.past(row)
-        // Seconds from the start of the album. A turn takes most of an hour, much faster than the real sky.
-        let seconds = row.isFinite ? min(max(0, row), 1e9) : 0
-        let turn = seconds * 2 * .pi / 3_000
+        let time = clock()
+        // Against the clock, as in the north.
+        let turn = -time.truncatingRemainder(dividingBy: Self.day) / Self.day * 2 * .pi
         let shortest = Float(min(target.width, target.height))
         var scene = Scene(
             size: SIMD4(
                 Float(target.width), Float(target.height), Float(target.width) / shortest, Float(target.height) / shortest),
             light: SIMD4(now.level, now.red, now.drift, part), shape: SIMD4(now.shape, 0),
             // Twinkling starts again after a while, which nobody sees.
-            stars: SIMD4(Float(seconds.truncatingRemainder(dividingBy: 1_000)), Float(cos(turn)), Float(sin(turn)), 0))
+            stars: SIMD4(Float(time.truncatingRemainder(dividingBy: 1_000)), Float(cos(turn)), Float(sin(turn)), 0))
         func pass(_ target: any MTLTexture, _ pipeline: any MTLRenderPipelineState, from sources: [any MTLTexture]) {
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = target

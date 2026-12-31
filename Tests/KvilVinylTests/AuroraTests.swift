@@ -69,7 +69,8 @@ struct AuroraTests {
     @Test("VIS-005: the picture fills any shape, stands still when the music does, and grows with it")
     func picture() throws {
         let sky = AuroraSky([steady(60, 60), steady(60, 230)])
-        let renderer = try #require(AuroraRenderer(sky))
+        let made = AuroraRenderer(sky, clock: { 1_000 })
+        let renderer = try #require(made)
         let first = try #require(renderer.pixels(width: 320, height: 180, row: 30)).pixels
         #expect(try #require(renderer.pixels(width: 320, height: 180, row: 30)).pixels == first)
         #expect(try #require(renderer.pixels(width: 320, height: 180, row: 31)).pixels != first)
@@ -84,21 +85,34 @@ struct AuroraTests {
         }
     }
 
-    @Test("VIS-005: the stars twinkle while the music plays, each in its own way")
-    func twinkling() throws {
-        // Silence, so that most of the sky is only stars.
-        let renderer = try #require(AuroraRenderer(AuroraSky([steady(60, 0)])))
+    private final class Clock: @unchecked Sendable { var now = 50_000.0 }
+
+    @Test("VIS-005: the stars twinkle a little, each in its own way, and follow the clock and not the music")
+    func stars() throws {
+        let clock = Clock()
+        let made = AuroraRenderer(AuroraSky([steady(60, 0)]), clock: { clock.now })
+        let renderer = try #require(made)
         let (width, height) = (640, 360)
-        let series = try (0..<8).map { try #require(renderer.pixels(width: width, height: height, row: 20 + Double($0) * 0.1)).pixels }
-        // The brightest pixels below the arc, and how much their light goes up and down.
-        let below = (height / 2 * width..<height * width).sorted { series[0][$0 * 4 + 1] > series[0][$1 * 4 + 1] }.prefix(60)
-        let swings = below.map { place in
-            let values = series.map { Int($0[place * 4 + 1]) }
-            return values.max()! - values.min()!
+        func picture(_ time: Double, row: Double = 20) throws -> [Int] {
+            clock.now = time
+            let pixels = try #require(renderer.pixels(width: width, height: height, row: row)).pixels
+            // The upper half, where there is no light in silence.
+            return (0..<height / 2 * width).map { Int(pixels[$0 * 4 + 1]) }
         }
-        #expect(swings.count { $0 > 25 } > 40, "\(swings)")
-        let brightest = below.map { place in series.indices.max { series[$0][place * 4 + 1] < series[$1][place * 4 + 1] }! }
-        #expect(Set(brightest).count > 4, "Not all at the same time")
+        let series = try (0..<8).map { try picture(50_000 + Double($0) * 0.1) }
+        let bright = series[0].indices.sorted { series[0][$0] > series[0][$1] }.prefix(40)
+        let swings = bright.map { place in series.map { $0[place] }.max()! - series.map { $0[place] }.min()! }
+        #expect(swings.count { $0 > 4 } > 30, "\(swings)")
+        #expect(swings.max()! < 110, "Not too much: \(swings)")
+        #expect(Set(bright.map { place in series.indices.max { series[$0][place] < series[$1][place] }! }).count > 4)
+        #expect(series[0].count { $0 > 60 } < 400, "Not too many")
+        #expect(try picture(50_000, row: 40) == series[0], "The music does not matter")
+
+        // The real speed: nothing to see in a second, some in an hour, and all is back after a day.
+        func same(_ picture: [Int]) -> Int { bright.count { abs(picture[$0] - series[0][$0]) < 90 && picture[$0] > 45 } }
+        #expect(same(try picture(50_001)) > 35)
+        #expect(same(try picture(53_600)) < 10)
+        #expect(same(try picture(50_000 + 86_164.1)) > 35)
     }
 
     /// WCAG 2.3.1 counts a change of a tenth of the full light as half a flash.

@@ -226,8 +226,8 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
 ## Northern lights, and the picture alone in full screen
-- [ ] **Aurora, a fourth picture, and full screen for all of them with the hidden keys** (VIN-013, VIN-016, VIN-017, VIS-005, KEY-008, D-095), 2026-12-31. The user's idea. Built. After the first trial, the user wanted to look straight up, without mountains, and stars that twinkle. The user reviews it again.
-  - Measured on an M1: 9 to 10 ms for a picture of 4 million pixels, on the graphics processor, including the time it needs to start.
+- [ ] **Aurora, a fourth picture, and full screen for all of them with the hidden keys** (VIN-013, VIN-016, VIN-017, VIS-005, KEY-008, D-095), 2026-12-31. The user's idea. Built. Changed after two trials: the view is just over the horizon, without a landscape, and a moderate number of stars twinkle a little and move with the clock. The user reviews it a third time.
+  - Measured on an M1: 10 to 11 ms for a picture of 4 million pixels, on the graphics processor, including the time it needs to start.
   - **Files:** `AuroraSky.swift`, `AuroraShader.swift`, `AuroraRenderer.swift`, `Scenery.swift` (new), `SceneryView.swift` (was `FlightView.swift`), `FlightRenderer.swift`, `FlightShader.swift`, `FlightDisplay.swift`, `PlayerPicture.swift`, `NowPlayingView.swift`, `AppSession.swift`, `Browser.swift`, both translations.
   - **Tests:** `AuroraTests.swift` (new), and new ones in `FlightTests.swift` and `PlayingPageTests.swift`. The tests for the hidden keys and the order of the pictures were changed, because the user asked for other behaviour.
   - **Only the user can check:** full screen itself, because the tests have no window on the screen.
