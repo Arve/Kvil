@@ -691,4 +691,4 @@ Asked for by the user (2026-12-30). Planned as P15, and not started. Open questi
 | VIS-002 | The user MUST be able to choose a default visualizer, and another one for an album or an artist. Kvil MUST remember the choices. |
 | VIS-003 | A visualizer SHOULD follow changes in the music through a track. |
 | VIS-004 | Visualizers SHOULD use the groove data that Kvil already has. |
-| VIS-005 | The northern lights ("Aurora") MUST be calm: quiet music gives a faint arc, and louder music more light over more of the sky. Strong sounds MAY run along the curtains, but MUST NOT flash. |
+| VIS-005 | The northern lights ("Aurora") MUST be seen as by someone who lies on their back and looks straight up, without a landscape, among stars that twinkle. They MUST be calm: quiet music gives a faint arc, and louder music more light over more of the sky. Strong sounds MAY run along the curtains, but MUST NOT flash. |

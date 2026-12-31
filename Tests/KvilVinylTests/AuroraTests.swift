@@ -84,6 +84,23 @@ struct AuroraTests {
         }
     }
 
+    @Test("VIS-005: the stars twinkle while the music plays, each in its own way")
+    func twinkling() throws {
+        // Silence, so that most of the sky is only stars.
+        let renderer = try #require(AuroraRenderer(AuroraSky([steady(60, 0)])))
+        let (width, height) = (640, 360)
+        let series = try (0..<8).map { try #require(renderer.pixels(width: width, height: height, row: 20 + Double($0) * 0.1)).pixels }
+        // The brightest pixels below the arc, and how much their light goes up and down.
+        let below = (height / 2 * width..<height * width).sorted { series[0][$0 * 4 + 1] > series[0][$1 * 4 + 1] }.prefix(60)
+        let swings = below.map { place in
+            let values = series.map { Int($0[place * 4 + 1]) }
+            return values.max()! - values.min()!
+        }
+        #expect(swings.count { $0 > 25 } > 40, "\(swings)")
+        let brightest = below.map { place in series.indices.max { series[$0][place * 4 + 1] < series[$1][place * 4 + 1] }! }
+        #expect(Set(brightest).count > 4, "Not all at the same time")
+    }
+
     /// WCAG 2.3.1 counts a change of a tenth of the full light as half a flash.
     @Test("VIS-005: strong beats make no flashes, anywhere in the picture")
     func flashes() throws {

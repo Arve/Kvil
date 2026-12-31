@@ -2,26 +2,27 @@ import Foundation
 import Metal
 import simd
 
-/// Draws northern lights over dark mountains (VIS-005), in any shape of picture. The curtains are first drawn
-/// as seen from above, and then looked at from the ground, so that folds behind each other add up.
+/// Draws northern lights as seen by someone who lies on their back (VIS-005), in any shape of picture. The
+/// curtains are first drawn as seen from above, and then looked at from below, so that folds behind each other
+/// add up.
 /// Used from one thread at a time.
 public final class AuroraRenderer: Scenery, @unchecked Sendable {
     private static let light = MTLPixelFormat.rgba16Float
-    private static let above = (width: 1024, height: 320)
+    private static let above = (width: 1024, height: 585)
     private static let mostLight = 700_000.0
 
     private struct Scene {
         var size: SIMD4<Float>
         var light: SIMD4<Float>
         var shape: SIMD4<Float>
+        var stars: SIMD4<Float>
     }
     public let device: any MTLDevice
     public let queue: any MTLCommandQueue
     let sky: AuroraSky
-    private let curtains, lights, ridges, picture: any MTLRenderPipelineState
+    private let curtains, lights, picture: any MTLRenderPipelineState
     private let map: any MTLTexture
     private var glow: (any MTLTexture)?
-    private var mountains: (texture: any MTLTexture, width: Int, height: Int)?
 
     /// Nil on a Mac without Metal. Takes a moment. Not for the main thread.
     public init?(_ sky: AuroraSky) {
@@ -36,11 +37,11 @@ public final class AuroraRenderer: Scenery, @unchecked Sendable {
             return try? device.makeRenderPipelineState(descriptor: description)
         }
         guard let curtains = pipeline("auroraCurtains", Self.light), let lights = pipeline("auroraLight", Self.light),
-            let ridges = pipeline("auroraRidges", Self.light), let picture = pipeline("auroraPicture", FlightRenderer.format),
+            let picture = pipeline("auroraPicture", FlightRenderer.format),
             let map = Self.texture(device, Self.above.width, Self.above.height)
         else { return nil }
         (self.device, self.queue, self.sky, self.map) = (device, queue, sky, map)
-        (self.curtains, self.lights, self.ridges, self.picture) = (curtains, lights, ridges, picture)
+        (self.curtains, self.lights, self.picture) = (curtains, lights, picture)
     }
 
     private static func texture(_ device: any MTLDevice, _ width: Int, _ height: Int) -> (any MTLTexture)? {
@@ -64,11 +65,16 @@ public final class AuroraRenderer: Scenery, @unchecked Sendable {
         guard let glow else { return }
         let now = sky.moment(row)
         var (pulses, part) = sky.past(row)
+        // Seconds from the start of the album. A turn takes most of an hour, much faster than the real sky.
+        let seconds = row.isFinite ? min(max(0, row), 1e9) : 0
+        let turn = seconds * 2 * .pi / 3_000
         let shortest = Float(min(target.width, target.height))
         var scene = Scene(
             size: SIMD4(
                 Float(target.width), Float(target.height), Float(target.width) / shortest, Float(target.height) / shortest),
-            light: SIMD4(now.level, now.red, now.drift, part), shape: SIMD4(now.shape, 0))
+            light: SIMD4(now.level, now.red, now.drift, part), shape: SIMD4(now.shape, 0),
+            // Twinkling starts again after a while, which nobody sees.
+            stars: SIMD4(Float(seconds.truncatingRemainder(dividingBy: 1_000)), Float(cos(turn)), Float(sin(turn)), 0))
         func pass(_ target: any MTLTexture, _ pipeline: any MTLRenderPipelineState, from sources: [any MTLTexture]) {
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = target
@@ -82,14 +88,9 @@ public final class AuroraRenderer: Scenery, @unchecked Sendable {
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }
-        if mountains?.width != target.width || mountains?.height != target.height {
-            mountains = Self.texture(device, target.width, 1).map { ($0, target.width, target.height) }
-            if let mountains { pass(mountains.texture, ridges, from: []) }
-        }
-        guard let mountains else { return }
         pass(map, curtains, from: [])
         pass(glow, lights, from: [map])
-        pass(target, picture, from: [glow, mountains.texture])
+        pass(target, picture, from: [glow])
     }
 }
 
