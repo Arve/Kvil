@@ -82,7 +82,8 @@ public struct AuroraSky: Sendable {
             if index == 0 { (now.red, now.shape) = (now.level * 0.6, shape) }
             now.red += (now.level - now.red) * toward(30)
             now.shape += (shape - now.shape) * toward(4)
-            drift += step * (0.12 + 0.75 * mood.pace)
+            // Overhead, faster curtains would sweep across like flashes.
+            drift += step * (0.07 + 0.18 * mood.pace)
             now.drift = Float(drift)
             moments.append(now)
         }

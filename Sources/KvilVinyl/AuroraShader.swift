@@ -82,7 +82,7 @@ enum AuroraShader {
                 rays = mix(0.55, smoothstep(0.18, 0.85, rays) * 1.25, 0.35 + 0.6 * sharp);
                 // Some parts are nearly dark, and they move.
                 float patch = smoothstep(0.22, 0.75, noise(float2(q.x * 0.33 - drift * 0.17 + float(i) * 19, drift * 0.11 + float(i) * 7)));
-                float strength = sheet * there * (0.18 + 0.82 * patch) * (0.55 + 1.3 * ripple);
+                float strength = sheet * there * (0.18 + 0.82 * patch) * (0.6 + 0.6 * ripple);
                 light += strength * rays;
                 high += strength * (0.5 + 0.5 * rays);
             }

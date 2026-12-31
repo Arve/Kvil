@@ -122,12 +122,14 @@ struct AuroraTests {
             }
             return sums.map { $0 / Double(cell * cell) }
         }
-        let series = try (0..<40).map { try cells(30 + Double($0) / 20) }
         var most = 0.0
-        for place in series[0].indices {
-            // Between any two pictures within a third of a second.
-            for first in series.indices {
-                for second in first..<min(series.count, first + 7) { most = max(most, abs(series[first][place] - series[second][place])) }
+        // Many moments, because the curtains are in other places each time.
+        for start in stride(from: 6.0, to: 58, by: 2) {
+            // Any two pictures within a third of a second.
+            let series = try (0..<6).map { try cells(start + Double($0) / 15) }
+            for place in series[0].indices {
+                let values = series.map { $0[place] }
+                most = max(most, values.max()! - values.min()!)
             }
         }
         #expect(most < 0.1 && most > 0.001, "\(most)")
