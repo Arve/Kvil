@@ -2,12 +2,18 @@
 
 **Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Album art (P13) and translation (P14) are complete (2026-12-27). Search is a view of its own, with operators and saved searches (2026-12-28). P7 is in progress: only the network in Home (step 7) and "Other versions" are left. One hardware check is left for later.
 
-## Next, before anything else: the groove test
-**All other tasks are blocked by this one**, at the user's request (2026-12-30), until the test app is ready for the user. Approved: building starts when the user writes on 2026-12-31, without asking again.
+## Done: the groove test
+**Status:** complete (2026-12-31). The framework is in `Tools/ABTest`, with 9 tests. It no longer blocks other tasks.
 
-**Status (2026-12-31):** the app is built, and waits for the user to take the test. The framework is in `Tools/ABTest`, with 9 tests. For all 37 tracks on the ten record sides, the higher of each pair of the 40 points is exactly what Kvil has stored.
-- [ ] The user takes the test.
-- [ ] The result is read and written down here.
+**Result:** no clear preference. All 20 tests were answered, blind.
+
+| | 20 points | 40 points | No difference |
+|---|---|---|---|
+| Vinyl record | 2 | 5 | 3 |
+| Synthwave landscape | 6 | 3 | 1 |
+| Together | 8 | 8 | 4 |
+
+Differences this small are common by chance. No pattern was found for quiet or loud, or for calm or hard music, but there are only one or two tracks of each kind. **So the rate stays at 20.** The test says nothing about uses other than these two pictures, such as beat detection.
 
 **Question:** do the record and the synthwave landscape (the easter egg, VIN-016) look better with 40 groove points a second than with the 20 that Kvil stores today (VIN-011)?
 
