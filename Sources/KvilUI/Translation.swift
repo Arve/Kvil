@@ -54,6 +54,8 @@ enum StoredText {
         "The disc numbers complement each other, but the folders are apart.",
         "Several folders have the same disc number.",
         "Disc and track numbers clash.",
+        "The folder names are numbered like discs, but nothing else confirms it.",
+        "The track numbers go on from folder to folder, with a gap.",
         "The folder names differ only by disc number, but some tags are missing.",
         // Searching
         "Kvil does not understand a value in this search.",

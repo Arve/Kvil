@@ -228,7 +228,7 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
 ## Box sets that were shown as several albums
 - [ ] **More ways to recognise a set** (META-011, META-012, UI-012, section 5.2.1, D-096), 2026-12-31. Reported by the user, who approved the plan. Built, and waiting for the user's trial.
   - Compared on a copy of the data of a real library with about 12,000 tracks: only the two sets that should be joined changed. Grouping takes 0.23 s in an unoptimised build.
-  - **Files:** `AlbumGrouper.swift`, `DiscMarker.swift`, `Library.swift`, `LibraryStore.swift`.
+  - **Files:** `AlbumGrouper.swift`, `DiscMarker.swift`, `Library.swift`, `LibraryStore.swift`, `Translation.swift`, both translations.
   - **Tests:** `DiscSetTests.swift` (new). They fail for 13 deliberate mistakes in the rules. No existing test was changed.
 
 ## Done: northern lights, and the picture alone in full screen
