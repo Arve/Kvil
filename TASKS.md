@@ -225,6 +225,12 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The user's review: works as expected. The picture is a little fainter, and lies in `Resources/turn-record.svg` for a designer.
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
+## Box sets that were shown as several albums
+- [ ] **More ways to recognise a set** (META-011, META-012, UI-012, section 5.2.1, D-096), 2026-12-31. Reported by the user, who approved the plan. Built, and waiting for the user's trial.
+  - Compared on a copy of the data of a real library with about 12,000 tracks: only the two sets that should be joined changed. Grouping takes 0.23 s in an unoptimised build.
+  - **Files:** `AlbumGrouper.swift`, `DiscMarker.swift`, `Library.swift`, `LibraryStore.swift`.
+  - **Tests:** `DiscSetTests.swift` (new). They fail for 13 deliberate mistakes in the rules. No existing test was changed.
+
 ## Done: northern lights, and the picture alone in full screen
 - [x] **Aurora, a fourth picture, and full screen for all of them with the hidden keys** (VIN-013, VIN-016, VIN-017, VIS-005, KEY-008, D-095), 2026-12-31. The user's idea. Built. Changed after two trials: the view is just over the horizon, without a landscape. The user then tuned it with sliders while a playlist played, in a test app outside git built on `Tools/ABTest` (`TuneView`, new). The real stars over Kautokeino and the user's values are in, and constellations keep their shape. Merged at the user's request.
   - Measured on an M1: about 7 ms for a picture of 4 million pixels, on the graphics processor.
@@ -510,6 +516,7 @@ The order is a suggestion, as above. P10 to P12 are not placed yet.
 
 ## Later, without a phase
 In the specification, or mentioned by the user, but not planned. Discuss with the user first.
+- [ ] **Collections of albums** (TBD-029). Asked for by the user (2026-12-31). Albums that belong together but stay separate, such as a numbered series or an anthology, in an order that the user can change. Titles and years do not give the right order: Roman numerals are sorted wrongly, reissues have later years, and some albums in a series have no number. Needs a design with the user first, and a new table in the database.
 - [ ] **An application lock** (SEC-004). Optional.
 - [ ] **Encryption of the database** (SEC-005, SEC-006, TBD-009). Optional, and off by default. The method is open.
 - [ ] **Automatic tests on GitHub** (remote CI), and building the files for a release. A way to build the documentation for users comes after it. Deferred by the user (2026-12-30), who will bring it up again.

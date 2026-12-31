@@ -541,3 +541,11 @@ Record settled product and technical decisions here. Each decision should have a
 - **Data:** 4,242 stars in 25 KB, made by `Scripts/pack-stars.py`. The HYG database is under CC BY-SA 4.0, and so is `StarData.swift`. That licence allows use in a work under version 3 of the GPL. The Yale Bright Star Catalogue was not used, because it is not clear that changed versions may be shared.
 - **Consequences:** The pictures that follow the music are drawn with at most 4 million pixels, and macOS scales them up on larger displays. All code is written for Kvil.
 - **Requirements:** VIN-013, VIN-016, VIN-017, VIS-001, VIS-003, VIS-004, VIS-005, KEY-008
+
+## D-096 — Box sets are recognised from more than disc markers
+- **Status:** Accepted (2026-12-31). Reported by the user, who approved the plan.
+- **Decision:** Folders beside each other with the same title and album artist are also joined when they are numbered with `#` and the file names or track numbers confirm it, or when the track numbers go on from folder to folder. Copies in one folder, a choice about one folder, and a compilation flag on only some discs no longer split a set.
+- **Rationale:** A box set without disc tags was shown as one album for each disc. Some artists number the tracks through all discs. Ripping programs can flag one disc of a set as a compilation.
+- **Limits:** `#` alone is only a suggestion, and never counts in album titles, because it is also used for volumes. Editions beside each other (D-020, META-014) have overlapping numbers, and stay apart without a question.
+- **Consequences:** Two folders with different names are joined if their numbers go on. The user can undo it with Separate Albums. The version of the rules is kept in a number that SQLite sets aside for applications (`application_id`), so earlier versions of Kvil can still open the database.
+- **Requirements:** META-011, META-012, META-013, META-014, UI-012
