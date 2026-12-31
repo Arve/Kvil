@@ -109,15 +109,23 @@ These rules apply to all albums (META-012). Compare album titles ignoring case, 
 **Merge automatically** when titles and album artists agree and the tracks are:
 1. in the same folder; or
 2. in sibling folders whose names differ only by disc marker, or in marker-named subfolders of one parent; or
-3. in sibling folders with distinct disc-number tags.
+3. in sibling folders with distinct disc-number tags; or
+4. in sibling folders whose names differ only by `#` and a number at the end, such as `Rites #2`, when either the file names start with disc and track (`203` for track 3 of disc 2) and agree with the track tags, or the track numbers go on as in 5. One or two odd files in a folder are accepted, as long as most of them fit; or
+5. in sibling folders where the track numbers start at 1 and go on from one folder to the next without a gap, and the disc tags do not differ.
+
+A compilation flag on only some discs MUST NOT split a set, when all its tracks name the same album artist and the discs otherwise fit together.
 
 **Suggest a merge at scan confirmation** when there is reasonable suspicion but the tags do not fully support it, for example:
 - sibling folders differ only by disc marker, but album title or album artist tags are missing;
-- titles and album artists agree and disc tags complement each other, but the folders are not siblings.
+- titles and album artists agree and disc tags complement each other, but the folders are not siblings;
+- sibling folders are numbered with `#`, but nothing else confirms that they are discs, because they can also be volumes or editions (META-014);
+- the track numbers go on from folder to folder, but with a gap.
 
-Show the reason and let the user accept or reject. Store the answer in the database, keep it across rescans, and never write it to the audio files. Clashing disc and track numbers MUST be shown, not merged silently. User corrections take precedence.
+Show the reason and let the user accept or reject. Store the answer in the database, keep it across rescans, and never write it to the audio files. Clashing disc and track numbers MUST be shown, not merged silently. Only a clash between folders prevents a merge. A number that is used twice in one folder, often a copy of a file, is shown on the album. User corrections take precedence. Folders that the user has declined to merge MUST NOT be merged automatically. A choice about a single folder does not keep it out of its set, except Separate Albums.
 
-A merged set is one album for album gain, across all its discs. Disc number comes from the tag, then from the folder marker.
+When these rules change, an existing library MUST be grouped again once, without reading the files.
+
+A merged set is one album for album gain, across all its discs. Disc number comes from the tag, then from the folder marker, then from the number after `#` if the folders were merged.
 
 A disc marker is `disc`, `disk` or `CD` (any case) followed by a number. It MAY have zero padding; a space, `.`, `_`, `-`, `:` or `#` before the number; and parentheses or brackets around it. It MAY follow a title and precede a subtitle set off by `-`, `:`, parentheses or brackets. It MUST NOT be part of a longer word. Compare the text before the marker ignoring case and trailing separators.
 
@@ -138,6 +146,8 @@ Test cases (folder, title part, disc):
 | `Rites-CD:4` | `rites` | 4 |
 | `Rites CD5 - Live` | `rites` | 5 |
 | `Rites - Disc 6 (Bonus)` | `rites` | 6 |
+
+A number after `#` is not a disc marker, and MUST NOT be read from album titles, where it most often is the volume of a series.
 
 These MUST NOT match: `Rites`, `Discovery 1`, `ABCD1`, `Disco 2000`, `CD Baby Hits`, `1999`.
 
@@ -521,6 +531,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-026 | Visualizers (section 21). Decided: they are choices beside the album art and the record, and the first two are Synthwave and Aurora (VIN-013, D-094, D-095). Open: which others, which choice counts when there are several, also on albums with several artists (TBD-017), and how they follow changes within a track. See `Specs/VISUALIZERS.md`. |
 | TBD-027 | Mixtapes and mixes (section 20, SRCH-023). Open: whether a mixtape has a length like a cassette, what the deliberate friction is, whether a mix stays the same or changes, how energy is measured, and the details of `limit:`. See `Specs/MIXTAPES.md`. |
 | TBD-028 | Syncing (section 20). Open: which players and phones, how it works, what happens to tracks that are no longer in a mix, and whether files may be converted to save space. A phone app is a separate, large decision. See `Specs/MIXTAPES.md`. |
+| TBD-029 | Collections of albums that belong together but stay separate, such as a numbered series or an anthology, in an order that the user decides. Open: whether an album can be in several collections, where they are shown, whether a whole collection can be played in order, how much Kvil places by the numbers in the titles (also Roman numerals), and whether it may suggest collections. |
 
 ## 16. Agent implementation rules
 

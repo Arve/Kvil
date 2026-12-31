@@ -585,6 +585,12 @@ actor LibraryStore {
         return (tracks, Set(roots), try rules())
     }
 
+    /// Whether the albums were made by earlier rules. The version is in a number that SQLite sets
+    /// aside for applications, so the structure of the database is the same.
+    func isGroupingOutdated() throws -> Bool {
+        try db.query("PRAGMA application_id") { $0.int(0) }.first != AlbumGrouper.version
+    }
+
     /// Writes only what changed. An album keeps its ID as long as most of its tracks stay.
     func apply(_ result: GroupingResult) throws {
         struct Existing: Equatable {
@@ -596,6 +602,9 @@ actor LibraryStore {
             var flags: [Bool]
         }
         try db.transaction {
+            if try isGroupingOutdated() {
+                try db.script("PRAGMA application_id = \(AlbumGrouper.version)")
+            }
             let tracks = Dictionary(
                 uniqueKeysWithValues: try db.query(
                     "SELECT id, album_id, effective_disc, tagging_fidelity, fidelity_reason FROM tracks"

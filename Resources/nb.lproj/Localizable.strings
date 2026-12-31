@@ -373,6 +373,8 @@
 "The disc numbers complement each other, but the folders are apart." = "Platenumrene utfyller hverandre, men mappene ligger ikke sammen.";
 "Several folders have the same disc number." = "Flere mapper har samme platenummer.";
 "Disc and track numbers clash." = "Platenumre og spornumre kolliderer.";
+"The folder names are numbered like discs, but nothing else confirms it." = "Mappenavnene er nummerert som plater, men ikke noe annet bekrefter det.";
+"The track numbers go on from folder to folder, with a gap." = "Spornumrene fortsetter fra mappe til mappe, men med et hull.";
 "The folder names differ only by disc number, but some tags are missing." = "Bare platenummeret skiller mappenavnene, men noen tagger mangler.";
 "The file cannot be opened as audio." = "Filen kan ikke åpnes som lyd.";
 "The file cannot be opened as audio (%@)." = "Filen kan ikke åpnes som lyd (%@).";

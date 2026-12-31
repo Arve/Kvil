@@ -95,6 +95,8 @@ public actor Library {
                 if root.isScanPending { needsGrouping = true }
             }
         }
+        // After an update with new rules, also when no files have changed.
+        await attempt { if try await store.isGroupingOutdated() { await regroup() } }
         await restartMonitor()
         measureLoudness()
         updateSidecars()
