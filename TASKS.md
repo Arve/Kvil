@@ -2,21 +2,35 @@
 
 **Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Album art (P13) and translation (P14) are complete (2026-12-27). Search is a view of its own, with operators and saved searches (2026-12-28). P7 is in progress: only the network in Home (step 7) and "Other versions" are left. One hardware check is left for later.
 
-## Next, before anything else: the groove test
-**All other tasks are blocked by this one**, at the user's request (2026-12-30), until the test app is ready for the user. Approved: building starts when the user writes on 2026-12-31, without asking again.
+## Done: the groove test
+**Status:** complete (2026-12-31). The framework is in `Tools/ABTest`, with 9 tests. It no longer blocks other tasks.
+
+**Result:** no clear preference. All 20 tests were answered, blind.
+
+| | 20 points | 40 points | No difference |
+|---|---|---|---|
+| Vinyl record | 2 | 5 | 3 |
+| Synthwave landscape | 6 | 3 | 1 |
+| Together | 8 | 8 | 4 |
+
+Differences this small are common by chance. No pattern was found for quiet or loud, or for calm or hard music, but there are only one or two tracks of each kind. **So the rate stays at 20.** The test says nothing about uses other than these two pictures, such as beat detection.
+
+**Afterwards, not blind (2026-12-31):** the user remembered one record where the version with 40 points looked unreal, and was jarring while it turned. In that track, about 135 beats a minute fall almost exactly three times on each turn at 45 rpm, so the hits line up as spokes. The likely reason that it is jarring is that they flicker as they pass through the light. The same record with 20, 30, 40, 50 and 60 points looked worse and worse to the user as the rate went up. The record with 20 was drawn as in Kvil, and the others with twice as many steps around the record.
+
+- [ ] For the review of the vinyl record: suggested, not decided: the light on the record must not flicker while it turns, whatever the music is. Not tested: whether it flickers a little with 20 points too, and whether fewer look better still. That can be tried with the data Kvil has.
 
 **Question:** do the record and the synthwave landscape (the easter egg, VIN-016) look better with 40 groove points a second than with the 20 that Kvil stores today (VIN-011)?
 
 **From the user**
-- [ ] 1. A test app for preferences, comparing two versions.
-- [ ] 2. 10 tracks, somewhat different from each other, that have plays in the user's database. The database is read, never changed.
-- [ ] 3. Two separate tests for each track, so 20 in all: which record looks more pleasing, and which synthwave landscape does.
-- [ ] 4. The tracks include quiet and loud ones, and ones with low and with high busyness and hardness, because these shape the valleys so much.
-- [ ] 5. The versions with 20 and 40 points are drawn side by side, at the same time. The use of the processor and graphics does not matter in this app.
-- [ ] 6. The user can move backwards and forwards in a track, and scratch in it, to listen and look again without making a selection.
-- [ ] 7. The user can go back to earlier tests.
-- [ ] 8. When the user ends the test, the result is saved in a format that an agent can read.
-- [ ] 15. A/B testing is a framework, from which custom test apps are built. The groove test is the first of them. (Added 2026-12-30, after the plan was approved.)
+- [x] 1. A test app for preferences, comparing two versions.
+- [x] 2. 10 tracks, somewhat different from each other, that have plays in the user's database. The database is read, never changed.
+- [x] 3. Two separate tests for each track, so 20 in all: which record looks more pleasing, and which synthwave landscape does.
+- [x] 4. The tracks include quiet and loud ones, and ones with low and with high busyness and hardness, because these shape the valleys so much.
+- [x] 5. The versions with 20 and 40 points are drawn side by side, at the same time. The use of the processor and graphics does not matter in this app.
+- [x] 6. The user can move backwards and forwards in a track, and scratch in it, to listen and look again without making a selection.
+- [x] 7. The user can go back to earlier tests.
+- [x] 8. When the user ends the test, the result is saved in a format that an agent can read.
+- [x] 15. A/B testing is a framework, from which custom test apps are built. The groove test is the first of them. (Added 2026-12-30, after the plan was approved.)
 
 **How the framework is divided** (suggested, not yet confirmed by the user)
 - **The framework** has what every test needs: the list of tests, random and hidden sides, the answers, going back, playing and scratching, one clock for both sides, and saving the result.
@@ -25,12 +39,12 @@
 - The test apps, their tracks and their results stay outside git, because they can hold names from the user's library.
 
 **How it is built** (the plan that the user approved)
-- [ ] 9. The groove test is a separate app in `.build/groove-test/`, outside git, built on the framework (15), with its own copy of `KvilVinyl`. Kvil is not changed, and audio files are only read.
-- [ ] 10. Which side has 40 points is random for each test, and hidden until the end.
-- [ ] 11. The answers are Left, Right and No difference. Only these count as an answer. A test can be left open, and answers can be changed.
-- [ ] 12. The music plays. Both sides follow the same clock, also while the user drags, with the same light, camera, speed and other values. Only the groove data differs. A key jumps back a few seconds.
-- [ ] 13. Tracks: quiet and calm 2, quiet and hard 1, loud and calm 1, loud and hard 2, mixed 2 (one quiet, one loud), and 2 that change a lot along the way. If a kind is missing, the nearest is used, and the user is told.
-- [ ] 14. The result is JSON in the same folder, also when the test is stopped early: the answers, which side was which, and the values of each track.
+- [x] 9. The groove test is a separate app in `.build/groove-test/`, outside git, built on the framework (15), with its own copy of `KvilVinyl`. Kvil is not changed, and audio files are only read.
+- [x] 10. Which side has 40 points is random for each test, and hidden until the end.
+- [x] 11. The answers are Left, Right and No difference. Only these count as an answer. A test can be left open, and answers can be changed.
+- [x] 12. The music plays. Both sides follow the same clock, also while the user drags, with the same light, camera, speed and other values. Only the groove data differs. A key jumps back a few seconds.
+- [x] 13. Tracks: quiet and calm 2, quiet and hard 1, loud and calm 1, loud and hard 2, mixed 2 (one quiet, one loud), and 2 that change a lot along the way. If a kind is missing, the nearest is used, and the user is told.
+- [x] 14. The result is JSON in the same folder, also when the test is stopped early: the answers, which side was which, and the values of each track.
 
 **To remember**
 - `VinylLayout.pointRate` is a constant (20). `VinylGrooves` has 64 columns for each turn, too few for 40 points at 33⅓ rpm (72 for each turn), so that version needs 128.
