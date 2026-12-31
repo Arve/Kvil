@@ -64,4 +64,6 @@ The copyright holder may also distribute Kvil under other terms, for example thr
 
 `ThirdParty/libebur128` has its own licence, in `ThirdParty/libebur128/COPYING`.
 
+The stars in `Sources/KvilVinyl/StarData.swift` come from the [HYG database](https://codeberg.org/astronexus/hyg) 4.4 by David Nash, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were selected, rounded and packed for Kvil, and that file is under the same licence.
+
 Code from others is not accepted for now.

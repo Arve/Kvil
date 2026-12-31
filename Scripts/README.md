@@ -41,3 +41,6 @@ Setting `DEVELOPER_DIR` per command avoids changing the system-wide `xcode-selec
 
 ## Translations
 Write new texts in English in the code, as `Text("…")` or `String(localized: "…")`, and add them to `Localizable.strings` in each folder `Resources/<language>.lproj`. Words that depend on a number go through `LibraryText.count` and into `Localizable.stringsdict`. `Scripts/test.sh` names what is missing (`check-translations.py`). To add a language, copy the folder `Resources/nb.lproj`, and add its code to the check in `Scripts/test.sh`.
+
+## The stars
+`Scripts/pack-stars.py` makes the text in `Sources/KvilVinyl/StarData.swift` from `hyg_v44.csv`, which is in the [HYG database](https://codeberg.org/astronexus/hyg). It is only needed if the list changes.
