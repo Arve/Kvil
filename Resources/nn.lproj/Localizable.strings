@@ -57,8 +57,10 @@
 "Checking for missing album art" = "Ser etter manglande omslagsbilete";
 "Checking which album art is already saved" = "Kontrollerer kva for omslagsbilete som alt er lagra";
 "Choose Album Art…" = "Vel omslagsbilete …";
+"Choose Picture" = "Vel bilete";
 "Choose a section" = "Vel ein del av biblioteket";
 "Choose the folders that hold your music. Your files are never changed." = "Vel mappene der musikken din ligg. Filene dine blir aldri endra.";
+"Choose the picture" = "Vel biletet";
 "Clear" = "Tøm";
 "Close" = "Lukk";
 "Close Full Window Player" = "Lukk fullvindaugsspelaren";
@@ -105,6 +107,12 @@
 "Copy All Search Results" = "Kopier alle søkjeresultata";
 "Copy Search Results" = "Kopier søkjeresultata";
 "Copy top" = "Kopier dei";
+"Picture in the Full Window Player" = "Bilete i fullvindaugsspelaren";
+"Show Synthwave" = "Vis synthwave";
+"Show Vinyl" = "Vis vinyl";
+"Show the synthwave landscape" = "Vis synthwave-landskapet";
+"Synthwave" = "Synthwave";
+"Vinyl" = "Vinyl";
 "results" = "øvste treffa";
 "Length" = "Lengd";
 "Number of results" = "Talet på treff";
@@ -262,8 +270,6 @@
 "Show Album Art" = "Vis omslagsbilete";
 "Show Full Window Player" = "Vis fullvindaugsspelaren";
 "Show Now Playing" = "Vis det som blir spelt no";
-"Show Record" = "Vis plate";
-"Show a vinyl record in the Full Window Player" = "Vis ei vinylplate i fullvindaugsspelaren";
 "Show again as similar" = "Vis igjen som liknande";
 "Show all" = "Vis alle";
 "Show all results for “%@”" = "Vis alle treff for «%@»";

@@ -17,8 +17,10 @@ Key invariants:
 - Clicking or dragging on the record places the spotlight (VIN-012).
 - Visual groove modulation is illustrative, not a physical reconstruction.
 
-## The easter egg
-- There is a hidden picture in the full window player (VIN-016). This documentation does not say how to find it.
+## The synthwave landscape
+- It is one of the three pictures in the full window player (VIN-013, D-094). `PlayerPicture` holds the choices.
+- There is also a hidden way to it (VIN-016), which does not change the choice. This documentation does not say how to find it.
+- It is drawn at the level of the record, but loud albums are turned down only half as many decibels (VIN-017, `VinylLevel.landscapeShare`). Only the height of the walls depends on the level.
 - `FlightLand` turns the groove data of the whole album into the walls of a valley. The left wall follows the left channel, and the right wall the right one. What is beside the ship is what is heard now. Tracks that are not measured are calm.
 - `SoundCharacter` puts the measurements of a track on a scale from 0 to 1, where ordinary music is in the middle. Each track has one value of each, so they change from track to track, over three seconds.
   - Hits per second and tempo make the speed, from 2 to 28 rows a second. The tempo counts up to half, as far as the beat is clear. Half or double of the measured tempo is used if it fits the hits clearly better. Calm music is meant to feel serene. The ground cannot follow the beat itself, because Kvil does not know where each beat is.

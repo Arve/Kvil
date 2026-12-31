@@ -40,14 +40,7 @@ struct NowPlayingView: View {
         .overlay(alignment: .topTrailing) {
             HStack {
                 if player.queue.current != nil {
-                    Button(
-                        offersRecord ? "Show Record" : "Show Album Art",
-                        systemImage: offersRecord ? "opticaldisc" : "photo"
-                    ) {
-                        // Out of the hidden picture, back to what was there.
-                        if session.browser.isFlying { session.browser.isFlying = false } else { session.showsRecord.toggle() }
-                    }
-                    .help(offersRecord ? "Show the vinyl record" : "Show the album art")
+                    PictureButtons(session: session)
                 }
                 Button("Close Full Window Player", systemImage: "chevron.down") {
                     session.browser.isNowPlaying = false
@@ -73,15 +66,11 @@ struct NowPlayingView: View {
         .onDisappear { session.setTitleBar(isClear: false) }
     }
 
-    /// What the button leads to.
-    private var offersRecord: Bool { session.showsRecord == session.browser.isFlying }
-
     @ViewBuilder private func picture(_ album: PlayableAlbum, _ track: PlayableTrack) -> some View {
-        if session.browser.isFlying {
-            FlightView(album: album, session: session)
-        } else if session.showsRecord {
-            RecordView(album: album, track: track.id, session: session)
-        } else {
+        switch session.shownPicture {
+        case .synthwave: FlightView(album: album, session: session)
+        case .vinyl: RecordView(album: album, track: track.id, session: session)
+        case .art:
             CoverView(album, .large, model: session.model)
                 .shadow(color: .black.opacity(0.5), radius: 30, y: 12)
         }

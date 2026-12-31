@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.58.0  
+**Version:** 0.59.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -396,11 +396,11 @@ The application SHOULD import these as temporary values.
 | VIN-010 | Vinyl playback speed and album classification MUST follow the rules below. |
 | VIN-011 | Groove rendering SHOULD use a depth map or similar derived from the stored groove data (section 9.2). |
 | VIN-012 | The user MUST be able to place the spotlight by clicking or dragging on the record. The light comes from the direction of the point. The further the point is from the centre, the lower the light, down to almost parallel with the record. This is an indication of the wanted look and MUST NOT be a linear or physical mapping. The choice MUST be kept between launches. |
-| VIN-013 | The record takes the place of the cover in the Full Window Player. A button there and a setting MUST let the user show the cover instead (UI-010). The record is the default. |
+| VIN-013 | The Full Window Player shows the album art, the vinyl record or the synthwave landscape (UI-010). A button there MUST go through them in that order, a small menu beside it and a setting MUST let the user choose any of them, and Kvil MUST remember the last choice. The record is the default. Synthwave MUST be a still picture with Reduce Motion, MUST stand still when the music does, MUST have no flashes, and MUST NOT cost anything while it is not shown. |
 | VIN-014 | The label MUST be the album cover. Only an album without a cover has a label with its title and artist on two colours. There is no tonearm or turntable. |
 | VIN-015 | There MUST be no visible gap between tracks where the music goes on without a pause. |
-| VIN-016 | The full window player MAY hide an easter egg that is drawn from the groove data. It MUST NOT cost anything until it is found, MUST stand still when the music does, MUST be a still picture with Reduce Motion, and MUST have no flashes. |
-| VIN-017 | The record MUST be drawn as if the whole album were cut at −16 LUFS, with one value for all its sides, but never so that its true peak goes above 0 dBTP. An album that has not been measured is drawn as it is. This MUST NOT change the sound, the stored groove data or the easter egg (VIN-016). |
+| VIN-016 | The full window player MAY hide an easter egg. It shows the synthwave landscape (VIN-013) without changing the choice that Kvil remembers. |
+| VIN-017 | The record MUST be drawn as if the whole album were cut at −16 LUFS, with one value for all its sides, but never so that its true peak goes above 0 dBTP. An album that has not been measured is drawn as it is. The synthwave landscape MUST use the same value, except that a loud album is turned down only half as many decibels, so that it keeps some drama. This MUST NOT change the sound or the stored groove data. |
 
 Only 12-inch record representations are permitted.
 - Up to 25 minutes: EP, 45 RPM.
@@ -518,7 +518,7 @@ These are deliberately unresolved and MUST NOT be guessed.
 | TBD-023 | Linux and Windows. Whether Kvil should be released for either, and which first. macOS remains the only platform until this is decided. Much of the logic for the library, network and playback could be shared. The interface, the drawing of the record, the decoding of audio and the sound output would have to be replaced, probably with new dependencies. Suggested first step: a trial that runs the library module and its tests on Linux. A direction that is being considered, and the rules on copyright, are in `PORTING.md`. |
 | TBD-024 | Search. **Resolved (2026-12-28), see `Specs/SEARCH.md`.** The usual direction of every `sort` is in `Documentation/User/Search.md`. `kind` starts with album art, and remembers the last choice. |
 | TBD-025 | Client and server. Whether Kvil should be split into a server that has the library and clients that use it, on the same or other machines. Not planned. If it is, D-091 is the starting point: the server is never public. Open: how clients are paired and recognised, how the connection is encrypted, what a client may change, and whose listening history it is. |
-| TBD-026 | Visualizers (section 21). Open: which visualizers, how they relate to the record and the album art (VIN-013), which choice counts when there are several, also on albums with several artists (TBD-017), how they follow changes within a track, and what happens to the easter egg (VIN-016). See `Specs/VISUALIZERS.md`. |
+| TBD-026 | Visualizers (section 21). Decided: they are choices beside the album art and the record, and the landscape of the easter egg is the first (VIN-013, D-094). Open: which others, which choice counts when there are several, also on albums with several artists (TBD-017), and how they follow changes within a track. See `Specs/VISUALIZERS.md`. |
 | TBD-027 | Mixtapes and mixes (section 20, SRCH-023). Open: whether a mixtape has a length like a cassette, what the deliberate friction is, whether a mix stays the same or changes, how energy is measured, and the details of `limit:`. See `Specs/MIXTAPES.md`. |
 | TBD-028 | Syncing (section 20). Open: which players and phones, how it works, what happens to tracks that are no longer in a mix, and whether files may be converted to save space. A phone app is a separate, large decision. See `Specs/MIXTAPES.md`. |
 
@@ -687,7 +687,7 @@ Asked for by the user (2026-12-30). Planned as P15, and not started. Open questi
 
 | ID | Requirement |
 |---|---|
-| VIS-001 | Visualizers MUST be a proper feature that is easy to find, unlike the easter egg (VIN-016). |
+| VIS-001 | Visualizers MUST be a proper feature that is easy to find, unlike the easter egg (VIN-016). Synthwave is the first (VIN-013). |
 | VIS-002 | The user MUST be able to choose a default visualizer, and another one for an album or an artist. Kvil MUST remember the choices. |
 | VIS-003 | A visualizer SHOULD follow changes in the music through a track. |
 | VIS-004 | Visualizers SHOULD use the groove data that Kvil already has. |

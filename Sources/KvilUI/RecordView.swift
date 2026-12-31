@@ -100,7 +100,7 @@ struct RecordView: View {
     static func surface(_ album: PlayableAlbum, playing track: Int64, in model: LibraryModel) async -> VinylSide {
         let (tracks, speed) = side(album, playing: track)
         let levels = await model.grooves(tracks.map(\.id))
-        let level = await model.albumLevel(album.id).map { VinylLevel(loudness: $0.loudness, peak: $0.peak) }
+        let level = await model.vinylLevel(album.id)
         let cover = await model.cover(album.id, .large)?
             .cgImage(forProposedRect: nil, context: nil, hints: nil)
         let (title, artist) = (album.title, album.artist ?? "")
@@ -108,7 +108,7 @@ struct RecordView: View {
         return await Task.detached(priority: .userInitiated) {
             VinylSide(
                 tracks.map { VinylTrack(duration: $0.duration ?? 0, levels: levels[$0.id] ?? Data()) },
-                speed: speed, level: level ?? .unchanged,
+                speed: speed, level: level,
                 label: VinylLabel(
                     cover: cover, title: title, artist: artist, upper: plain.upper, lower: plain.lower))
         }.value
@@ -159,5 +159,13 @@ private struct Turning: NSViewRepresentable {
         view.renderer = renderer
         view.isTurning = isTurning
         view.light = light
+    }
+}
+
+extension LibraryModel {
+    /// What the album is drawn at, on the record and in the synthwave landscape (VIN-017).
+    func vinylLevel(_ album: Int64) async -> VinylLevel {
+        guard let level = await albumLevel(album) else { return .unchanged }
+        return VinylLevel(loudness: level.loudness, peak: level.peak)
     }
 }

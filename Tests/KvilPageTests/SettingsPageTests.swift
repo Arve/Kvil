@@ -38,7 +38,7 @@ struct SettingsPageTests {
         _ = toggle.object.accessibilityPerformPress?()
     }
 
-    @Test("PLAY-007, VIN-010, AUD-012, VIN-013, LIB-010, LIB-011, SEC-003: every switch changes its own setting")
+    @Test("PLAY-007, VIN-010, AUD-012, LIB-010, LIB-011, SEC-003: every switch changes its own setting")
     func switches() async throws {
         let rig = try Rig()
         let session = session(rig, rig.player)
@@ -47,7 +47,6 @@ struct SettingsPageTests {
             ("Allow seeking within tracks", { rig.player.allowsSeeking }),
             ("Pause until I turn the record over", { rig.player.pausesBetweenSides }),
             ("Keep the display on while Now Playing is in full screen", { session.keepsDisplayAwake }),
-            ("Show a vinyl record in the Full Window Player", { session.showsRecord }),
             ("Allow searching online for missing album art", { session.artFinder.isAllowed }),
             ("Hide lossy music", { rig.model.filter.hidesLossy }),
             ("Hide singles", { rig.model.filter.hidesSingles }),
@@ -78,6 +77,20 @@ struct SettingsPageTests {
         rig.player.setNormalization(Normalization(mode: .integratedLoudness, target: -20))
         await screen.waitFor("Other")
         await screen.waitFor("-20 LUFS")
+    }
+
+    @Test("VIN-013: the picture in the full window player is shown in Settings, and follows the choice")
+    func picture() async throws {
+        let rig = try Rig()
+        let session = session(rig, rig.player)
+        let screen = settings(session)
+        await screen.waitFor("Picture in the Full Window Player")
+        for picture in PlayerPicture.allCases {
+            session.picture = picture
+            #expect(await soon {
+                screen.elements.contains { $0.role == "AXPopUpButton" && $0.value == picture.title }
+            }, "\(picture)")
+        }
     }
 
     @Test("UI-031: the appearance is chosen, and has a macOS counterpart")

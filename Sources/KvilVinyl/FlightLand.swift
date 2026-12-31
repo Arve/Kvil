@@ -65,7 +65,7 @@ public struct FlightLand: Sendable {
     private let tracks: [Track]
 
     /// Takes a moment for a long album. Not for the main thread.
-    public init(_ tracks: [VinylTrack], moods: [FlightMood] = []) {
+    public init(_ tracks: [VinylTrack], moods: [FlightMood] = [], level: VinylLevel = .unchanged) {
         var rows: [Row] = []
         var places: [Track] = []
         var before = moods.first ?? FlightMood()
@@ -76,7 +76,7 @@ public struct FlightLand: Sendable {
             var place = Track(
                 start: start, end: start, seconds: seconds, blend: min(Self.blend, seconds / 2), from: before.rate, to: mood.rate)
             place.end = start + place.distance(seconds)
-            let levels = Levels(track.levels)
+            let levels = Levels(track.levels, level.landscapeFactor)
             while rows.count < Self.limit, Double(rows.count) < place.end {
                 let time = place.time(max(0, Double(rows.count) - start))
                 let part = place.blend > 0 ? min(1, time / place.blend) : 1
@@ -124,11 +124,12 @@ public struct FlightLand: Sendable {
         private var loud: [SIMD2<Float>] = []
         private var sums = [SIMD2<Float>.zero]
 
-        init(_ data: Data) {
+        init(_ data: Data, _ factor: Float) {
             let bytes = [UInt8](data)
             for point in 0..<bytes.count / 2 {
-                let level = SIMD2(Float(bytes[point * 2]), Float(bytes[point * 2 + 1])) / 255
-                loud.append(level * level)  // Stored as the square root of the level.
+                let level = SIMD2(Float(bytes[point * 2]), Float(bytes[point * 2 + 1])) / 255 * factor
+                let scaled = level.clamped(lowerBound: .zero, upperBound: .one)
+                loud.append(scaled * scaled)  // Stored as the square root of the level.
                 sums.append(sums[point] + loud[point])
             }
         }

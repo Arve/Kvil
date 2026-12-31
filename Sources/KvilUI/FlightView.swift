@@ -3,12 +3,14 @@ import KvilPlayback
 import KvilVinyl
 import SwiftUI
 
-/// A hidden picture in the full window player: a flight through the grooves of the playing album.
+/// The synthwave landscape: a flight through the grooves of the playing album (VIN-013, VIN-016).
 struct FlightView: View {
     let album: PlayableAlbum
     let session: AppSession
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @ViewState private var flight: Flight?
+    /// This Mac has no Metal.
+    @ViewState private var isMissing = false
 
     struct Flight {
         var album: PlayableAlbum
@@ -17,6 +19,14 @@ struct FlightView: View {
     }
 
     var body: some View {
+        if isMissing {
+            CoverView(album, .large, model: session.model)
+        } else {
+            picture
+        }
+    }
+
+    private var picture: some View {
         ZStack {
             Color(red: 0.05, green: 0.03, blue: 0.1)
             if let flight {
@@ -37,18 +47,26 @@ struct FlightView: View {
 
     private func prepare() async {
         let album = album
-        let levels = await session.model.grooves(album.tracks.map(\.id))
-        let characters = await session.model.characters(album.tracks.map(\.id))
-        let made = await Task.detached(priority: .userInitiated) { () -> Flight? in
-            let land = FlightLand(
-                album.tracks.map { VinylTrack(duration: $0.duration ?? 0, levels: levels[$0.id] ?? Data()) },
-                moods: album.tracks.map { Self.mood(characters[$0.id] ?? SoundCharacter()) })
-            return FlightRenderer(land).map { Flight(album: album, renderer: $0, land: land) }
+        let land = await Self.land(album, in: session.model)
+        let made = await Task.detached(priority: .userInitiated) {
+            FlightRenderer(land).map { Flight(album: album, renderer: $0, land: land) }
         }.value
         guard !Task.isCancelled else { return }
-        // Without Metal there is nothing to see here.
-        guard let made else { return session.browser.isFlying = false }
+        guard let made else { return isMissing = true }
         withAnimation(.easeInOut(duration: 0.8)) { flight = made }
+    }
+
+    /// The ground of the whole album, at the same level as the record (VIN-017).
+    static func land(_ album: PlayableAlbum, in model: LibraryModel) async -> FlightLand {
+        let tracks = album.tracks
+        let levels = await model.grooves(tracks.map(\.id))
+        let characters = await model.characters(tracks.map(\.id))
+        let level = await model.vinylLevel(album.id)
+        return await Task.detached(priority: .userInitiated) {
+            FlightLand(
+                tracks.map { VinylTrack(duration: $0.duration ?? 0, levels: levels[$0.id] ?? Data()) },
+                moods: tracks.map { mood(characters[$0.id] ?? SoundCharacter()) }, level: level)
+        }.value
     }
 
     nonisolated static func mood(_ sound: SoundCharacter) -> FlightMood {

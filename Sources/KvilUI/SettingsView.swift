@@ -44,7 +44,9 @@ struct SettingsView: View {
                     ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                Toggle("Show a vinyl record in the Full Window Player", isOn: $session.showsRecord)
+                Picker("Picture in the Full Window Player", selection: $session.picture) {
+                    ForEach(PlayerPicture.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
             }
             if let language = AppLanguage.main { LanguageSettings(language: language) }
             AlbumArtSettings(finder: session.artFinder)
