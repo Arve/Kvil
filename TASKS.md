@@ -3,7 +3,7 @@
 **Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Album art (P13) and translation (P14) are complete (2026-12-27). Search is a view of its own, with operators and saved searches (2026-12-28). P7 is in progress: only the network in Home (step 7) and "Other versions" are left. One hardware check is left for later.
 
 ## Done: the groove test
-**Status:** complete (2026-12-31). The framework is in `Tools/ABTest`, with 9 tests. It no longer blocks other tasks.
+**Status:** complete (2026-12-31). The framework is in `Tools/ABTest`, with 11 tests. It no longer blocks other tasks.
 
 **Result:** no clear preference. All 20 tests were answered, blind.
 
@@ -17,7 +17,14 @@ Differences this small are common by chance. No pattern was found for quiet or l
 
 **Afterwards, not blind (2026-12-31):** the user remembered one record where the version with 40 points looked unreal, and was jarring while it turned. In that track, about 135 beats a minute fall almost exactly three times on each turn at 45 rpm, so the hits line up as spokes. The likely reason that it is jarring is that they flicker as they pass through the light. The same record with 20, 30, 40, 50 and 60 points looked worse and worse to the user as the rate went up. The record with 20 was drawn as in Kvil, and the others with twice as many steps around the record.
 
-- [ ] For the review of the vinyl record: suggested, not decided: the light on the record must not flicker while it turns, whatever the music is. Not tested: whether it flickers a little with 20 points too, and whether fewer look better still. That can be tried with the data Kvil has.
+**More comparisons, not blind (2026-12-31):**
+- A higher rate is not worse for all music. Only that one track got worse with the rate. Two others, at 33⅓ rpm, had spokes with 20 points already. It depends on how well a steady beat fits the speed of the record.
+- MP3 and AAC of high quality gave nearly the same groove data as lossless files (0.1 to 0.2 % apart), and no meaningful difference to the user.
+- Records drawn from much more data, or directly from the audio, looked better to the user as still pictures, but did not seem real.
+- Compared with a real record, the level mattered: the user preferred −16 LUFS, with 20 points (VIN-017, D-093).
+
+- [ ] For the review of the vinyl record: an idea from the comparison: on the user's real record the smooth band inside the music is much wider than the 10 mm that Kvil draws (VIN-007).
+- [ ] For the review of the vinyl record: suggested, not decided: the light on the record must not flicker while it turns, whatever the music is. Measured on that track: the brightness varies by 1.1 % with 20 points and 1.8 % with 40. Not tested: whether fewer points look better still.
 
 **Question:** do the record and the synthwave landscape (the easter egg, VIN-016) look better with 40 groove points a second than with the 20 that Kvil stores today (VIN-011)?
 
@@ -218,8 +225,8 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The user's review: works as expected. The picture is a little fainter, and lies in `Resources/turn-record.svg` for a designer.
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
-## The record at −16 LUFS
-- [ ] **The record is drawn at −16 LUFS for the whole album** (VIN-017, D-093), 2026-12-31. The user's decision, who approved the plan. Built. The user has not yet reviewed the look.
+## Done: the record at −16 LUFS
+- [x] **The record is drawn at −16 LUFS for the whole album** (VIN-017, D-093), 2026-12-31. The user's decision, who approved the plan, and the merge after a trial build.
   - **Files:** `VinylLayout.swift`, `VinylGrooves.swift`, `VinylRenderer.swift`, `Loudness.swift`, `LibraryModel.swift`, `RecordView.swift`, `Package.swift` (the page tests can see `KvilVinyl`).
   - **Tests:** 4 new in `VinylTests.swift`, 1 in `LoudnessTests.swift` and 1 in `PlayingPageTests.swift`. No existing test was changed.
 

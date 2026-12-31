@@ -516,7 +516,7 @@ Record settled product and technical decisions here. Each decision should have a
 - **Requirements:** SRV-001, SRV-003
 
 ## D-093 — The record is drawn at −16 LUFS
-- **Status:** Accepted for a trial build (2026-12-31). Decided by the user, who approved the plan.
+- **Status:** Accepted (2026-12-31). Decided by the user, who approved the plan, and the merge after a trial build.
 - **Decision:** The groove data of an album is multiplied by one value when the record is drawn, so that the whole album is at −16 LUFS. The value is limited so that the true peak of the album does not go above 0 dBTP. Quiet albums are turned up, as far as that limit allows. There are still 20 points a second.
 - **Rationale:** Real records are not cut as loud as many files are, because a groove that is cut too loud can be unplayable. The user compared the drawings with a real record. −16 looked better than the level of the file, and the difference from −18 was not meaningful.
 - **Consequences:** Loud albums get shallower and narrower grooves. The loudness and true peak are already in the database, so nothing is stored or measured again, and another target needs only a new constant. Whether there is a gap between tracks (VIN-015) is still decided from the stored data.
