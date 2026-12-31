@@ -29,7 +29,7 @@ private struct Running: View {
                     Text(entry.trial.question).font(.title2.bold())
                 }
                 pictures(entry)
-                transport
+                Transport(control: model.control)
                 answers(entry)
                 overview
             }
@@ -46,14 +46,8 @@ private struct Running: View {
     private func pictures(_ entry: Record.Entry) -> some View {
         ZStack {
             if let material = model.material {
-                Stage(material: material, tick: model.tick)
+                Stage(views: [material.left, material.right], control: model.control)
                     .id(entry.trial.id)
-                    .contentShape(.rect)
-                    .gesture(
-                        DragGesture(minimumDistance: 2)
-                            .onChanged { model.scratch($0.translation.width) }
-                            .onEnded { _ in model.letGo() })
-                    .help("Drag sideways to scratch")
             } else if let problem = model.problem {
                 Text(problem).foregroundStyle(.red)
             } else {
@@ -61,47 +55,6 @@ private struct Running: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var transport: some View {
-        HStack(spacing: 14) {
-            Button("Back 5 Seconds", systemImage: "gobackward.5") { model.skip(-5) }
-                .keyboardShortcut(.leftArrow, modifiers: [])
-            Button(model.isPlaying ? "Pause" : "Play", systemImage: model.isPlaying ? "pause.fill" : "play.fill") {
-                model.togglePlay()
-            }
-            .keyboardShortcut(.space, modifiers: [])
-            Button("Forward 5 Seconds", systemImage: "goforward.5") { model.skip(5) }
-                .keyboardShortcut(.rightArrow, modifiers: [])
-            Text(time(model.seconds)).monospacedDigit()
-            line
-            Text(time(model.duration)).monospacedDigit()
-            Image(systemName: "speaker.wave.2").accessibilityHidden(true)
-            Slider(value: $model.volume, in: 0...1) { Text("Volume") }.labelsHidden().frame(width: 100)
-        }
-        .labelStyle(.iconOnly)
-        .disabled(model.material?.deck == nil)
-    }
-
-    private var line: some View {
-        GeometryReader { area in
-            let part = model.duration > 0 ? model.seconds / model.duration : 0
-            ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary).frame(height: 6)
-                Capsule().fill(.tint).frame(width: area.size.width * part, height: 6)
-                Circle().fill(.white).frame(width: 14).offset(x: area.size.width * part - 7)
-            }
-            .frame(maxHeight: .infinity)
-            .contentShape(.rect)
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { model.move(to: $0.location.x / max(1, area.size.width) * model.duration) }
-                    .onEnded { _ in model.letGo() })
-        }
-        .frame(height: 22)
-        .accessibilityElement()
-        .accessibilityLabel("Position")
-        .accessibilityValue(time(model.seconds))
     }
 
     private func answers(_ entry: Record.Entry) -> some View {
@@ -148,11 +101,6 @@ private struct Running: View {
             Button("End Test…") { model.asksToEnd = true }
         }
     }
-
-    private func time(_ seconds: Double) -> String {
-        let seconds = Int(max(0, seconds))
-        return "\(seconds / 60):" + (seconds % 60 < 10 ? "0" : "") + "\(seconds % 60)"
-    }
 }
 
 private struct Outcome: View {
@@ -185,48 +133,4 @@ private struct Outcome: View {
         }
         .padding(30)
     }
-}
-
-/// The two pictures, drawn from one clock.
-private struct Stage: NSViewRepresentable {
-    let material: Material
-    let tick: () -> Void
-
-    final class Pair: NSView {
-        private let sides: [NSView]
-        private let tick: () -> Void
-        private var link: CADisplayLink?
-
-        init(_ material: Material, tick: @escaping () -> Void) {
-            sides = [material.left, material.right]
-            self.tick = tick
-            super.init(frame: .zero)
-            for side in sides { addSubview(side) }
-        }
-        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-        /// Dragging belongs to the view around it.
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        override func layout() {
-            super.layout()
-            let gap = 16.0
-            let size = max(1, min((bounds.width - gap) / 2, bounds.height).rounded(.down))
-            for (index, side) in sides.enumerated() {
-                let x = index == 0 ? bounds.midX - gap / 2 - size : bounds.midX + gap / 2
-                side.frame = NSRect(x: x, y: (bounds.midY - size / 2).rounded(), width: size, height: size)
-            }
-        }
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            link?.invalidate()
-            link = nil
-            guard window != nil else { return }
-            link = displayLink(target: self, selector: #selector(refresh(_:)))
-            link?.add(to: .main, forMode: .common)
-        }
-        @objc private func refresh(_ link: CADisplayLink) { tick() }
-    }
-
-    func makeNSView(context: Context) -> Pair { Pair(material, tick: tick) }
-    func updateNSView(_ view: Pair, context: Context) {}
 }

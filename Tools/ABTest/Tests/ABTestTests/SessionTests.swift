@@ -168,3 +168,34 @@ struct PlatterTests {
         #expect(platter.position >= 0)
     }
 }
+
+@MainActor
+struct ArrangementTests {
+    @Test("Pictures are inside the area, equally large and apart from each other, in reading order")
+    func frames() {
+        for area in [CGSize(width: 1_660, height: 780), CGSize(width: 500, height: 900), CGSize(width: 900, height: 300)] {
+            for count in 1...7 {
+                let frames = Arrangement.frames(count, in: area)
+                #expect(frames.count == count && Set(frames.map(\.width)).count == 1)
+                for (index, frame) in frames.enumerated() {
+                    #expect(CGRect(origin: .zero, size: area).insetBy(dx: -1, dy: -1).contains(frame))
+                    for other in frames[(index + 1)...] {
+                        #expect(!frame.intersects(other))
+                        #expect(other.minY < frame.minY || other.minX > frame.minX)
+                    }
+                }
+            }
+        }
+        #expect(Arrangement.frames(5, in: CGSize(width: 1_660, height: 780))[0].width == 382)
+        #expect(Arrangement.frames(0, in: .zero).isEmpty)
+    }
+
+    @Test("Versions can be hidden, but never all of them")
+    func hiding() {
+        let model = CompareModel(title: "", names: ["a", "b", "c"]) { (nil, []) }
+        for index in 0..<3 { model.show(index, false) }
+        #expect(model.hidden == [0, 1])
+        model.show(0, true)
+        #expect(model.hidden == [1])
+    }
+}
