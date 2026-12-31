@@ -9,6 +9,8 @@ public struct AuroraSky: Sendable {
     static let limit = 500_000
     /// Of the past, which the ripples need to run along the curtains.
     static let history = 64
+    /// There is always some light, also in silence.
+    static let silence: Float = 0.17
     /// What is not measured gets a faint arc.
     private static let calm = SIMD2<Float>(0.08, 0.08)
 
@@ -78,12 +80,12 @@ public struct AuroraSky: Sendable {
             pulses.append(pulse)
 
             let shape = SIMD3(Float(mood.bass), Float((mood.brightness + mood.hardness) / 2), Float(mood.movement))
-            now.level = 1 - exp(-3 * (wide[index].x + wide[index].y) / 2)
+            now.level = 1 - (1 - Self.silence) * exp(-3 * (wide[index].x + wide[index].y) / 2)
             if index == 0 { (now.red, now.shape) = (now.level * 0.6, shape) }
             now.red += (now.level - now.red) * toward(30)
             now.shape += (shape - now.shape) * toward(4)
             // Faster curtains would sweep across like flashes.
-            drift += step * (0.10 + 0.40 * mood.pace)
+            drift += step * (0.13 + 0.40 * mood.pace)
             now.drift = Float(drift)
             moments.append(now)
         }

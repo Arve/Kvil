@@ -14,7 +14,7 @@ struct AuroraTests {
     @Test("VIS-005: the light grows with the music, knows what is coming, and the red light is slower")
     func light() {
         let sky = AuroraSky([steady(60, 60), steady(60, 210)])
-        #expect(sky.moment(30).level < 0.25 && sky.moment(90).level > 0.7)
+        #expect(sky.moment(30).level < 0.35 && sky.moment(90).level > 0.7)
         #expect(sky.moment(58).level > sky.moment(30).level + 0.05, "Before the loud part")
         #expect(sky.moment(66).level > sky.moment(66).red + 0.3 && sky.moment(119).red > 0.6)
         // One picture to the next.
@@ -85,9 +85,80 @@ struct AuroraTests {
         }
     }
 
-    private final class Clock: @unchecked Sendable { var now = 50_000.0 }
+    private final class Clock: @unchecked Sendable { var now = 0.0 }
+    /// 2025-12-21 23:00 UTC, a night without a Moon in Kautokeino.
+    private let night = 788_050_800.0
+    /// Right ascension and declination in degrees, from the usual tables and not from Kvil's own data.
+    private let dipper = [
+        (206.885, 49.313), (200.981, 54.925), (193.507, 55.960), (183.857, 57.033), (178.458, 53.695), (165.460, 56.383),
+        (165.932, 61.751),
+    ]
+    /// Where a star must be in a picture of 1280 by 720, calculated apart from the shader.
+    private func place(_ star: (Double, Double), _ time: Double) -> (x: Double, y: Double)? {
+        let turn = (280.46061837 + 360.98564736629 * (time / 86_400 + 365.5) + 23.04 - star.0) * .pi / 180
+        let (up, north) = (star.1 * .pi / 180, 69.01 * .pi / 180)
+        let high = sin(up) * sin(north) + cos(up) * cos(turn) * cos(north)
+        let far = sin(up) * cos(north) - cos(up) * cos(turn) * sin(north)
+        let scale = 3.618 / (1 + far)
+        let (x, y) = (-cos(up) * sin(turn) * scale, high * scale - 1.2605)
+        return high > 0 && abs(x) < 1.75 && abs(y) < 0.98 ? (640 + x * 360, 360 - y * 360) : nil
+    }
 
-    @Test("VIS-005: the stars twinkle a little, each in its own way, and follow the clock and not the music")
+    @Test("VIS-005: the stars are the real ones over Kautokeino, and move with the clock")
+    func realStars() throws {
+        let clock = Clock()
+        let made = AuroraRenderer(AuroraSky([steady(60, 0)]), clock: { clock.now })
+        let renderer = try #require(made)
+        #expect(NorthernStars.all.count == 4_242)
+        for hours in [0.0, 5] {
+            clock.now = night + hours * 3_600
+            let pixels = try #require(renderer.pixels(width: 1_280, height: 720, row: 20)).pixels
+            func light(_ star: (Double, Double)) throws -> Int {
+                let at = try #require(place(star, clock.now))
+                return (Int(at.y) - 1...Int(at.y) + 1).flatMap { y in (Int(at.x) - 1...Int(at.x) + 1).map { Int(pixels[(y * 1_280 + $0) * 4 + 1]) } }
+                    .max()!
+            }
+            // Vega, Deneb and Eltanin, and later the Dipper.
+            for star in hours == 0 ? [(279.235, 38.784), (310.358, 45.280), (269.152, 51.489)] : [(269.152, 51.489)] {
+                #expect(try light(star) > 70, "\(hours) \(star)")
+            }
+        }
+    }
+
+    @Test("VIS-005: the Big Dipper keeps its shape when it comes in from above")
+    func shapes() throws {
+        let clock = Clock()
+        let made = AuroraRenderer(AuroraSky([steady(60, 0)]), clock: { clock.now })
+        let renderer = try #require(made)
+        var checked = 0
+        for step in 0..<96 {
+            let time = night + Double(step) * 900
+            let places = dipper.compactMap { place($0, time) }
+            guard places.count == dipper.count else { continue }
+            // Compared with the real angles between the stars. An ordinary lens gives more than 2 here.
+            var scales: [Double] = []
+            for one in 0..<7 {
+                for other in 0..<one {
+                    let (a, b) = (dipper[one], dipper[other])
+                    let (up, over) = (a.1 * Double.pi / 180, b.1 * Double.pi / 180)
+                    let angle = acos(sin(up) * sin(over) + cos(up) * cos(over) * cos((a.0 - b.0) * .pi / 180))
+                    scales.append(hypot(places[one].x - places[other].x, places[one].y - places[other].y) / angle)
+                }
+            }
+            #expect(scales.max()! / scales.min()! < 1.3, "\(step)")
+            checked += 1
+            guard checked % 5 == 1 else { continue }
+            clock.now = time
+            let pixels = try #require(renderer.pixels(width: 1_280, height: 720, row: 20)).pixels
+            for at in places {
+                let near = (Int(at.y) - 1...Int(at.y) + 1).flatMap { y in (Int(at.x) - 1...Int(at.x) + 1).map { pixels[(y * 1_280 + $0) * 4 + 1] } }
+                #expect(near.max()! > 50, "\(step) \(at)")
+            }
+        }
+        #expect(checked > 10)
+    }
+
+    @Test("VIS-005: the stars twinkle, each in its own way, and the music does not matter to them")
     func stars() throws {
         let clock = Clock()
         let made = AuroraRenderer(AuroraSky([steady(60, 0)]), clock: { clock.now })
@@ -99,20 +170,13 @@ struct AuroraTests {
             // The upper half, where there is no light in silence.
             return (0..<height / 2 * width).map { Int(pixels[$0 * 4 + 1]) }
         }
-        let series = try (0..<8).map { try picture(50_000 + Double($0) * 0.1) }
+        let series = try (0..<8).map { try picture(night + Double($0) * 0.1) }
         let bright = series[0].indices.sorted { series[0][$0] > series[0][$1] }.prefix(40)
         let swings = bright.map { place in series.map { $0[place] }.max()! - series.map { $0[place] }.min()! }
-        #expect(swings.count { $0 > 4 } > 30, "\(swings)")
-        #expect(swings.max()! < 110, "Not too much: \(swings)")
+        #expect(swings.count { $0 > 8 } > 30, "\(swings)")
         #expect(Set(bright.map { place in series.indices.max { series[$0][place] < series[$1][place] }! }).count > 4)
-        #expect(series[0].count { $0 > 60 } < 400, "Not too many")
-        #expect(try picture(50_000, row: 40) == series[0], "The music does not matter")
-
-        // The real speed: nothing to see in a second, some in an hour, and all is back after a day.
-        func same(_ picture: [Int]) -> Int { bright.count { abs(picture[$0] - series[0][$0]) < 90 && picture[$0] > 45 } }
-        #expect(same(try picture(50_001)) > 35)
-        #expect(same(try picture(53_600)) < 10)
-        #expect(same(try picture(50_000 + 86_164.1)) > 35)
+        #expect(series.allSatisfy { picture in bright.count { picture[$0] > 15 } > 35 }, "They never go out")
+        #expect(try picture(night, row: 40) == series[0])
     }
 
     /// WCAG 2.3.1 counts a change of a tenth of the full light as half a flash.
