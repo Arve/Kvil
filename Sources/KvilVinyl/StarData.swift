@@ -1,5 +1,5 @@
 /// The stars of the northern half of the sky that can be seen without a telescope, brightest first. Made by
-/// `Scripts/pack-stars.py` from the HYG database 4.4 by David Nash, https://codeberg.org/astronexus/hyg, under
+/// `Scripts/pack-stars.py` from the HYG database 4.4 by Astronexus, https://codeberg.org/astronexus/hyg, under
 /// CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/. Changed: only these stars, only place,
 /// magnitude and colour, rounded, and close doubles as one. This file is under the same licence.
 ///
