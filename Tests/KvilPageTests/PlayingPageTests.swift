@@ -6,6 +6,7 @@ import SwiftUI
 import Testing
 
 @testable import KvilUI
+@testable import KvilVinyl
 
 @MainActor
 @Suite("Pages for playing", .onePageAtATime)
@@ -270,6 +271,41 @@ struct PlayingPageTests {
         let track = try #require(shop.rig.player.queue.currentTrack)
         let screen = Screen(RecordView(album: entry.album, track: track.id, session: shop.session), width: 400, height: 400)
         #expect(await soon { screen.views(NSView.self).contains { "\(type(of: $0))".contains("VinylDisplay") } })
+    }
+
+    @Test("VIN-017: the record is drawn at the level of the whole album, and not measured music as it is")
+    func recordLevel() async throws {
+        let rig = try Rig()
+        let format: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16]
+        try rig.tone("A/tone.wav", format, 0..<88_200)
+        let suite = "kvil-test-\(UUID())"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let model = LibraryModel(
+            databaseURL: rig.folder.appending(path: "db/Measured.sqlite"),
+            defaults: try #require(UserDefaults(suiteName: suite)), measuresLoudness: true)
+        await model.start()
+        model.addFolders([rig.folder.appending(path: "music")])
+        var level: (loudness: Double, peak: Double)?
+        for _ in 0..<200 where level == nil {
+            if let album = model.albums.first { level = await model.albumLevel(album.id) }
+            if level == nil { try await Task.sleep(for: .milliseconds(50)) }
+        }
+        let found = try #require(level)
+        let entry = try #require(model.albums.first)
+        let track = try #require(await model.tracks(entry).first)
+        func album(_ id: Int64) -> PlayableAlbum {
+            PlayableAlbum(id: id, title: "A", tracks: [
+                PlayableTrack(id: track.id, url: URL(filePath: "/x"), title: "", duration: 2)
+            ])
+        }
+        let points = try #require(await model.grooves([track.id])[track.id])
+        let raw = VinylGrooves([VinylTrack(duration: 2, levels: points)], speed: 45)
+        let expected = VinylGrooves(
+            [VinylTrack(duration: 2, levels: points)], speed: 45,
+            level: VinylLevel(loudness: found.loudness, peak: found.peak))
+        #expect(raw != expected)
+        #expect(await RecordView.surface(album(entry.id), playing: track.id, in: model).grooves == expected)
+        #expect(await RecordView.surface(album(entry.id + 1_000), playing: track.id, in: model).grooves == raw)
     }
 
     private func press(_ keys: [String], _ shop: Shop, _ screen: Screen, _ flags: NSEvent.ModifierFlags = [], isARepeat: Bool = false) throws -> [Bool] {

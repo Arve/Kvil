@@ -9,6 +9,34 @@ public struct VinylTrack: Equatable, Sendable {
     public init(duration: Double, levels: Data) { (self.duration, self.levels) = (duration, levels) }
 }
 
+/// How much louder or quieter than its file an album is cut into the record (VIN-017). One value for the
+/// whole album, so that quiet and loud tracks keep their difference. It only changes the picture.
+public struct VinylLevel: Equatable, Sendable {
+    /// In LUFS and dBTP.
+    static let target = -16.0
+    static let highestPeak = 0.0
+
+    /// What each stored point is multiplied by. A point is the square root of the level.
+    let factor: Float
+
+    /// The album as it is in its files.
+    public static let unchanged = VinylLevel()
+    private init() { factor = 1 }
+
+    /// - Parameters:
+    ///   - loudness: Of the whole album, in LUFS.
+    ///   - peak: The highest true peak of the album, where 1 is 0 dBTP.
+    public init(loudness: Double, peak: Double) {
+        // Values that make no sense change nothing.
+        guard (-100...30).contains(loudness), (0.00001...1000).contains(peak) else {
+            self = .unchanged
+            return
+        }
+        let gain = min(Self.target - loudness, Self.highestPeak - 20 * log10(peak))
+        factor = Float(pow(10, gain / 40))
+    }
+}
+
 /// Which tracks are on which side, and how fast the record turns (VIN-010).
 public struct VinylLayout: Equatable, Sendable {
     static let pointRate = 20.0

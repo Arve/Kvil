@@ -95,20 +95,29 @@ struct RecordView: View {
             cover: session.model.coverRevision[album.id] ?? 0)
     }
 
-    private func press() async {
-        let (tracks, speed) = Self.side(album, playing: track)
-        let id = sideID
-        let levels = await session.model.grooves(tracks.map(\.id))
-        let cover = await session.model.cover(album.id, .large)?
+    /// Everything about the side that is drawn. The level is the same for every side of
+    /// the album (VIN-017).
+    static func surface(_ album: PlayableAlbum, playing track: Int64, in model: LibraryModel) async -> VinylSide {
+        let (tracks, speed) = side(album, playing: track)
+        let levels = await model.grooves(tracks.map(\.id))
+        let level = await model.albumLevel(album.id).map { VinylLevel(loudness: $0.loudness, peak: $0.peak) }
+        let cover = await model.cover(album.id, .large)?
             .cgImage(forProposedRect: nil, context: nil, hints: nil)
         let (title, artist) = (album.title, album.artist ?? "")
-        let plain = Self.plainInks(title + artist)
-        let renderer = await Task.detached(priority: .userInitiated) {
-            let side = VinylSide(
+        let plain = plainInks(title + artist)
+        return await Task.detached(priority: .userInitiated) {
+            VinylSide(
                 tracks.map { VinylTrack(duration: $0.duration ?? 0, levels: levels[$0.id] ?? Data()) },
-                speed: speed,
+                speed: speed, level: level ?? .unchanged,
                 label: VinylLabel(
                     cover: cover, title: title, artist: artist, upper: plain.upper, lower: plain.lower))
+        }.value
+    }
+
+    private func press() async {
+        let (id, speed) = (sideID, Self.side(album, playing: track).speed)
+        let side = await Self.surface(album, playing: track, in: session.model)
+        let renderer = await Task.detached(priority: .userInitiated) {
             let renderer = VinylRenderer()
             renderer?.show(side)
             return renderer

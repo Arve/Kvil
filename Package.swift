@@ -30,7 +30,7 @@ let package = Package(
         // Apart from the integration tests, whose timing the drawing of pages would disturb.
         .testTarget(
             name: "KvilPageTests",
-            dependencies: ["KvilLibrary", "KvilNetwork", "KvilPlayback", "KvilUI"]),
+            dependencies: ["KvilLibrary", "KvilNetwork", "KvilPlayback", "KvilUI", "KvilVinyl"]),
         .testTarget(
             name: "KvilUITests",
             dependencies: ["KvilNetwork", "KvilPlayback", "KvilUI", "KvilVinyl"]),

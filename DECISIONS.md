@@ -514,3 +514,10 @@ Record settled product and technical decisions here. Each decision should have a
 - **Consequences:** Music that was started from the WiiM Home app stops when the last window closes, because the WiiM fetches it from this server. Music that Kvil itself plays to a WiiM comes from another server and goes on.
 - **Change (2026-12-30), approved by the user:** A question that the user cannot see is also told in a notification from macOS, because the icon does not bounce while Kvil is in front, also when it has no window. A click opens Kvil with the question. The notification has no button to allow the device, because the name can be false and the dialog says so. It goes away with the question. macOS asks for permission when the user turns on "Keep sharing when all windows are closed", or when a window opens if the setting is on and macOS has not asked yet. Without it, sharing works all the same, and Settings tells that a question can be missed.
 - **Requirements:** SRV-001, SRV-003
+
+## D-093 — The record is drawn at −16 LUFS
+- **Status:** Accepted for a trial build (2026-12-31). Decided by the user, who approved the plan.
+- **Decision:** The groove data of an album is multiplied by one value when the record is drawn, so that the whole album is at −16 LUFS. The value is limited so that the true peak of the album does not go above 0 dBTP. Quiet albums are turned up, as far as that limit allows. There are still 20 points a second.
+- **Rationale:** Real records are not cut as loud as many files are, because a groove that is cut too loud can be unplayable. The user compared the drawings with a real record. −16 looked better than the level of the file, and the difference from −18 was not meaningful.
+- **Consequences:** Loud albums get shallower and narrower grooves. The loudness and true peak are already in the database, so nothing is stored or measured again, and another target needs only a new constant. Whether there is a gap between tracks (VIN-015) is still decided from the stored data.
+- **Requirements:** VIN-011, VIN-017

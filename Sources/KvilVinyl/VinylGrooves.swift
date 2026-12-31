@@ -29,7 +29,7 @@ struct VinylGrooves: Equatable, Sendable {
     var rows: Int
     var musicEnd: Float
 
-    init(_ tracks: [VinylTrack], speed: Double) {
+    init(_ tracks: [VinylTrack], speed: Double, level: VinylLevel = .unchanged) {
         let pointsPerTurn = VinylLayout.pointRate * 60 / speed
         let columns = Self.columns
         (levels, profile, rows, musicEnd) = ([], [], 1, Self.musicStart)
@@ -44,7 +44,7 @@ struct VinylGrooves: Equatable, Sendable {
                 var sum: Float = 0
                 for column in 0...columns {
                     let time = (Double(turn) + Double(column) / Double(columns)) * pointsPerTurn
-                    let (left, right) = Self.level(track.levels, points, time)
+                    let (left, right) = Self.level(track.levels, points, time, level.factor)
                     levels.append(UInt8(left))
                     levels.append(UInt8(right))
                     sum += left + right
@@ -106,13 +106,15 @@ struct VinylGrooves: Equatable, Sendable {
         return first.levels.suffix(near).min()! >= silence && second.levels.prefix(near).min()! >= silence
     }
 
-    private static func level(_ data: Data, _ points: Int, _ time: Double) -> (Float, Float) {
+    private static func level(_ data: Data, _ points: Int, _ time: Double, _ factor: Float) -> (Float, Float) {
         // Not measured yet: an even surface.
         guard points > 0 else { return (140, 140) }
         let first = min(points - 1, Int(time))
         let second = min(points - 1, first + 1)
         let part = Float(time - time.rounded(.down))
-        func value(_ point: Int, _ side: Int) -> Float { Float(data[data.startIndex + point * 2 + side]) }
+        func value(_ point: Int, _ side: Int) -> Float {
+            min(255, Float(data[data.startIndex + point * 2 + side]) * factor)
+        }
         return (
             value(first, 0) * (1 - part) + value(second, 0) * part,
             value(first, 1) * (1 - part) + value(second, 1) * part

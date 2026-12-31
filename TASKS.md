@@ -204,6 +204,11 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] The user's review: works as expected. The picture is a little fainter, and lies in `Resources/turn-record.svg` for a designer.
   - [x] The maximum volume of a WiiM is chosen from a menu (WIIM-013).
 
+## The record at −16 LUFS
+- [ ] **The record is drawn at −16 LUFS for the whole album** (VIN-017, D-093), 2026-12-31. The user's decision, who approved the plan. Built. The user has not yet reviewed the look.
+  - **Files:** `VinylLayout.swift`, `VinylGrooves.swift`, `VinylRenderer.swift`, `Loudness.swift`, `LibraryModel.swift`, `RecordView.swift`, `Package.swift` (the page tests can see `KvilVinyl`).
+  - **Tests:** 4 new in `VinylTests.swift`, 1 in `LoudnessTests.swift` and 1 in `PlayingPageTests.swift`. No existing test was changed.
+
 ## Done: less work after small changes
 - [x] **Fewer checks after small changes** (PERF-004, LIB-002, LIB-008, NORM-037), 2026-12-30. Measured with an optimised build and 970 synthetic folders on this Mac, before and after:
   - Opening an album in a folder without changes: 64 ms, now 5 ms. Every opened album on a network drive is checked like this. The next search: 4 ms, now under 1 ms.

@@ -116,6 +116,56 @@ struct VinylGroovesTests {
     }
 }
 
+struct VinylLevelTests {
+    /// Points are the square root of the level, so 12 dB is a factor of 2.
+    private static func factor(_ decibels: Double) -> Float { Float(pow(10, decibels / 40)) }
+
+    @Test("VIN-017: an album is drawn at −16 LUFS, but its true peak never goes above 0 dBTP", arguments: [
+        (-16, 0, 0), (-6, 0, -10), (-28, -20, 12), (-28, -5, 5), (-20, 0, 0), (-20, 1.5, -1.5), (-8, 3, -8),
+    ] as [(Double, Double, Double)])
+    func gain(loudness: Double, truePeak: Double, gain: Double) {
+        let level = VinylLevel(loudness: loudness, peak: pow(10, truePeak / 20))
+        #expect(abs(level.factor - Self.factor(gain)) < 0.0001)
+    }
+
+    @Test("VIN-017: values that make no sense change nothing", arguments: [
+        (.nan, 1), (.infinity, 1), (-.infinity, 1), (1e300, 1), (-1e300, 1), (-10, .nan), (-10, .infinity), (-10, 0),
+        (-10, -1), (-10, 1e300), (-10, 1e-300),
+    ] as [(Double, Double)])
+    func meaningless(loudness: Double, peak: Double) {
+        #expect(VinylLevel(loudness: loudness, peak: peak) == .unchanged)
+        #expect(VinylLevel.unchanged.factor == 1)
+    }
+
+    @Test("VIN-017: a loud album gets shallower and narrower grooves, and its tracks keep their difference")
+    func grooves() {
+        let tracks = [VinylGroovesTests.track(200, 200), VinylGroovesTests.track(200, 100)]
+        let plain = VinylGrooves(tracks, speed: 45)
+        let turnedDown = VinylGrooves(tracks, speed: 45, level: VinylLevel(loudness: -4, peak: 1))
+        #expect(turnedDown.levels.first! == 100 && turnedDown.levels.last! == 50)
+        #expect(turnedDown.musicEnd > plain.musicEnd && turnedDown.rows == plain.rows)
+        // Turned up, as far as a point goes.
+        let turnedUp = VinylGrooves(tracks, speed: 45, level: VinylLevel(loudness: -28, peak: 0.1))
+        #expect(turnedUp.levels.first! == 255 && abs(Int(turnedUp.levels.last!) - 200) <= 1)
+    }
+
+    @Test("VIN-017: what is not measured looks as before, and so do the gaps")
+    func untouched() {
+        let level = VinylLevel(loudness: -4, peak: 1)
+        let empty = [VinylTrack(duration: 200, levels: Data())]
+        #expect(VinylGrooves(empty, speed: 45, level: level) == VinylGrooves(empty, speed: 45))
+        // Just loud enough to go on without a pause, but not after it is turned down (VIN-015).
+        let quiet = [VinylGroovesTests.track(200, 21), VinylGroovesTests.track(200, 21)]
+        let grooves = VinylGrooves(quiet, speed: 45, level: level)
+        #expect(grooves.levels.first! < VinylGrooves.silence)
+        let step = VinylGrooves.reach / Float(VinylGrooves.radii - 1)
+        #expect(!grooves.profile.enumerated().contains {
+            let r = Float($0.offset) * step
+            return r > grooves.musicEnd + 0.1 && r < VinylGrooves.musicStart - 0.1 && $0.element.y == 1
+        })
+    }
+}
+
 struct VinylPictureTests {
     private static func pixels(_ image: CGImage) -> (Int, Int) -> (Double, Double) {
         let bitmap = NSBitmapImageRep(cgImage: image)

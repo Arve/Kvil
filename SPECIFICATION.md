@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.57.0  
+**Version:** 0.58.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -400,6 +400,7 @@ The application SHOULD import these as temporary values.
 | VIN-014 | The label MUST be the album cover. Only an album without a cover has a label with its title and artist on two colours. There is no tonearm or turntable. |
 | VIN-015 | There MUST be no visible gap between tracks where the music goes on without a pause. |
 | VIN-016 | The full window player MAY hide an easter egg that is drawn from the groove data. It MUST NOT cost anything until it is found, MUST stand still when the music does, MUST be a still picture with Reduce Motion, and MUST have no flashes. |
+| VIN-017 | The record MUST be drawn as if the whole album were cut at −16 LUFS, with one value for all its sides, but never so that its true peak goes above 0 dBTP. An album that has not been measured is drawn as it is. This MUST NOT change the sound, the stored groove data or the easter egg (VIN-016). |
 
 Only 12-inch record representations are permitted.
 - Up to 25 minutes: EP, 45 RPM.

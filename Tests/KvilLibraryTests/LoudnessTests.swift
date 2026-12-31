@@ -393,6 +393,19 @@ struct FullPassTests {
         #expect(try await library.store.loudnessStatus().unmatchedCount == 0)
     }
 
+    @Test("VIN-017: the loudness and true peak of a whole album, and none for what is not measured")
+    func albumLevel() async throws {
+        let folder = try TestFolder()
+        try album(folder, [-20, -12])
+        let library = try library(folder)
+        await library.addRoot(folder.file("music"))
+        await library.waitUntilIdle()
+        let id = try #require(try await library.albums().first?.id)
+        let level = try #require(await library.albumLevel(id))
+        #expect(abs(level.loudness - (-12 - 2.4)) < 0.2 && abs(level.peak - pow(10, -12.0 / 20)) < 0.01)
+        #expect(await library.albumLevel(id + 1_000) == nil)
+    }
+
     @Test("Album ReplayGain follows a new grouping without measuring again")
     func regrouped() async throws {
         let folder = try TestFolder()
