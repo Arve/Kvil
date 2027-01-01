@@ -59,6 +59,18 @@ Differences this small are common by chance. No pattern was found for quiet or l
 - With 10 answers for each kind, 9 or 10 for one side is a clear preference. 6 or 7 can be chance.
 - The result decides only whether 40 is worth it if all files are read again for another reason. Until then the rate stays at 20.
 
+## Abandoned: Needlecam
+**Status:** abandoned by the user (2027-01-01), after trying it. Kvil was never changed. Do not take it up again unless the user asks.
+
+**The idea:** a ride inside the groove of the record, drawn from the sound itself and in time with the music.
+
+**Why it was abandoned:** it is simply too chaotic. It is also potentially harmful to people with photosensitive epilepsy, until the sound is downsampled by at least 2048 (about 21 points a second at 44.1 kHz). That limit is the user's judgement from looking at it. It was not measured, and does not mean that 2048 is safe.
+
+**Worth remembering**
+- At true speed, about 170 groove widths pass between two pictures at 60 a second, so they have nothing in common. Another lens or being inside the groove does not change that. Only slower or fewer points do.
+- In an `MTKView`, use `currentDrawable` only inside the view's own `draw()`. Otherwise every picture can go to the same surface, and the window does not change. Counting drawn pictures does not show this. Count those that macOS reports as shown.
+- The test app is in `Tools/Needlecam` on the branch `needlecam`, which is not meant to be merged. It flickers strongly with little downsampling.
+
 ## Suggested phases (not yet committed as a schedule)
 - [x] P0 — Resolve blocking TBD decisions and finalise schemas. Closed (2026-12-29), approved by the user: the decisions that are still open belong to later work.
 - [x] P1 — macOS app shell, build/sign scripts and test harness.
