@@ -245,7 +245,7 @@ extension LibraryStore {
                 measurement_error = NULL, sound_version = 0
             WHERE id = ? AND measurement_state <> 'not_measured'
             """, id)
-        for table in ["measurements", "grooves", "sounds"] {
+        for table in ["measurements", "grooves", "sounds", "likely_tempos"] {
             try db.run("DELETE FROM \(table) WHERE track_id = ?", id)
         }
     }
@@ -338,16 +338,28 @@ extension LibraryStore {
 
     private func save(_ sound: Sound?, of track: Int64) throws {
         try db.run("UPDATE tracks SET sound_version = \(Sound.version) WHERE id = ?", track)
+        try db.run("DELETE FROM likely_tempos WHERE track_id = ?", track)
         if let sound {
             try db.run("INSERT OR REPLACE INTO sounds VALUES (?, ?)", track, sound.data)
+            if !sound.likelyTempos.isEmpty {
+                try db.run("INSERT INTO likely_tempos VALUES (?, ?)", track, TrackTempo.data(sound.likelyTempos))
+            }
         } else {
             try db.run("DELETE FROM sounds WHERE track_id = ?", track)
         }
     }
 
     func sound(_ track: Int64) throws -> Sound? {
-        try db.query("SELECT features FROM sounds WHERE track_id = ?", track) { Sound($0.data(0)) }
-            .first ?? nil
+        try db.query(
+            """
+            SELECT s.features, l.tempos FROM sounds s LEFT JOIN likely_tempos l ON l.track_id = s.track_id
+            WHERE s.track_id = ?
+            """, track
+        ) { row in
+            var sound = Sound(row.data(0))
+            sound?.likelyTempos = row.optionalData(1).map(TrackTempo.tempos) ?? []
+            return sound
+        }.first ?? nil
     }
 
     /// Recalculates album ReplayGain where the tracks or their measurements changed.

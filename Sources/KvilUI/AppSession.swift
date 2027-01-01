@@ -367,7 +367,9 @@ public final class AppSession {
     // MARK: - Organising
 
     func editInfo(_ tracks: [Int64]) async {
-        editor = InfoEditor(await model.details(tracks))
+        // Tempos differ within an album, so only one track at a time has a field for it.
+        let tempo = tracks.count == 1 ? await model.tempo(tracks[0]) : nil
+        editor = InfoEditor(await model.details(tracks), tempo: tempo)
     }
 
     func editInfo(_ album: LibraryAlbum) async {
@@ -376,7 +378,8 @@ public final class AppSession {
 
     func saveEditor() {
         guard let editor, editor.canSave else { return }
-        model.correct(editor.tracks, editor.changes)
+        if !editor.changes.isEmpty { model.correct(editor.tracks, editor.changes) }
+        if let tempo = editor.tempo, tempo.isChanged { model.setTempo(editor.tracks[0], tempo.result) }
         self.editor = nil
     }
 

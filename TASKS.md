@@ -488,11 +488,16 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Now:** it asks after one, two and four beats, and accepts two or three parts in a beat. Tempos that are easily confused are compared without the preference for common ones. See `Specs/RECOMMENDATIONS.md`.
   - **Checked** on 22 tracks named in the issue or versions of them, which were only read: the copies that differed now agree. Of 201 random tracks with a clear beat, 182 keep their tempo, 13 are doubled or halved, and 6 change in other ways.
   - **The user's check so far (2027-01-01):** tapped about ten tracks, among them three slow songs in triplets that were wrong before. All agree except one, which is now a third of its tempo and was right before.
-  - [ ] **One more rule,** before merging: a slower tempo in the ratio 2:3 or 3:4 is only chosen if the music repeats at least 80 % as strongly after one of its beats. It puts that track right, and the other known ones stay right. Dotted rhythms get slightly worse (3 % wrong instead of none). The user taps two more tracks first.
-  - Every track is analysed again, once (`Sound.version` 2). The record does not use the tempo, but the synthwave landscape does.
-  - **Files:** `Sound.swift`. **Tests:** three new in `SoundTests.swift`. The ones for triplets and dotted rhythms fail with the old formula. No existing test was changed.
+  - **One more rule,** built (2027-01-01): a tempo gives way to the one half as fast again, if the music hardly repeats after one of its beats. It puts that track right, and the other known ones stay right.
+  - **Slow but busy music,** built (2027-01-01): a tempo below 88 is doubled from 5.2 hits a second. 24 recordings that the user has tapped, or versions of them, were measured with the final code, which only read the files. All agree with the user, where half or double was said to be right too, except one between 88 and 100, which is half of what the user tapped. That range is left alone on purpose.
+  - Every track is analysed again, once (`Sound.version` 3). The record does not use the tempo, but the synthwave landscape does.
+  - **Files:** `Sound.swift`. **Tests:** five new in `SoundTests.swift`. The ones for triplets, dotted rhythms, the long pattern and busy music fail without the changes. No existing test was changed.
 
-- [ ] **Choose the tempo of a track** (META-032, D-098). Asked for by the user (2027-01-01). Built after the plan is approved, on the same branch, so that the library is analysed only once more.
+- [ ] **Choose the tempo of a track** (META-032, D-098). Asked for by the user, who approved the plan (2027-01-01). Built (2027-01-01) on the same branch, so that the library is analysed only once more. Waiting for the user's check.
+  - **Now:** Edit Info has a tempo for one track at a time, with the likely ones in a menu, and a field for another number.
+  - **Also fixed:** searches and similar albums did not notice when a track was analysed again, and kept the old values until Kvil was restarted or something else changed.
+  - **Files:** `TrackTempo.swift` (new), `Sound.swift`, `LibraryStore.swift` (schema 19), `Loudness.swift`, `Library.swift`, `SearchMeasurements.swift`, `Similarity.swift`, `SoundCharacter.swift`, `InfoEditor.swift`, `InfoEditorView.swift`, `LibraryModel.swift`, `AppSession.swift`, `SceneryView.swift`, and the translations.
+  - **Tests:** new ones in `SoundTests.swift`, `OrganisingUITests.swift` and `OrganisingPageTests.swift`. With the user's approval, the setup of the existing test for META-028 also removes the two new tables. What it checks is the same.
 
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.

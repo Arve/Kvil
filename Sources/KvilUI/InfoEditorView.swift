@@ -16,6 +16,7 @@ struct InfoEditorView: View {
             .padding([.horizontal, .top], 20)
             Form {
                 ForEach(editor.fields) { FieldRow(field: $0, editor: editor) }
+                if let tempo = editor.tempo { TempoRow(tempo: tempo, editor: editor) }
             }
             .formStyle(.grouped)
             HStack {
@@ -55,6 +56,40 @@ private struct FieldRow: View {
             Text(InfoEditor.label(field.id))
             if let note = field.note {
                 Text(note).foregroundStyle(field.isValid ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+            }
+        }
+    }
+}
+
+/// Several tempos can be right, so the user has the last word (META-032).
+private struct TempoRow: View {
+    let tempo: InfoEditor.Tempo
+    let editor: InfoEditor
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                TextField(
+                    "Tempo", text: Binding { tempo.text } set: { editor.tempo?.text = $0 },
+                    prompt: Text(tempo.stored.measured.map(InfoEditor.Tempo.text) ?? String(localized: "Unknown"))
+                )
+                .labelsHidden().textFieldStyle(.roundedBorder).multilineTextAlignment(.leading)
+                Menu("Choose") {
+                    ForEach(tempo.choices, id: \.self) { choice in
+                        Button("\(InfoEditor.Tempo.text(choice)) BPM") {
+                            editor.tempo?.text = InfoEditor.Tempo.text(choice)
+                        }
+                    }
+                }
+                .fixedSize().disabled(tempo.choices.isEmpty).help("Tempos that fit the music")
+                Button("Use Measured") { editor.tempo?.text = "" }
+                    .disabled(tempo.text.isEmpty).help("Use the tempo that Kvil has measured")
+            }
+            .controlSize(.small)
+        } label: {
+            Text("Tempo (BPM)")
+            if let note = tempo.note {
+                Text(note).foregroundStyle(tempo.isValid ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
             }
         }
     }

@@ -199,6 +199,14 @@ public actor Library {
         try await store.details(tracks)
     }
 
+    public func tempo(_ track: Int64) async throws -> TrackTempo { try await store.tempo(track) }
+
+    /// META-032. Nil goes back to the measured tempo.
+    public func setTempo(_ track: Int64, _ tempo: Double?) async {
+        await attempt { try await store.setTempo(track, tempo) }
+        await publish()
+    }
+
     /// The folders that directly hold tracks (UI-011).
     public func folders() async throws -> [LibraryFolder] { try await store.folders() }
 

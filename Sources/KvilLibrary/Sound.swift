@@ -4,7 +4,7 @@ import Accelerate
 /// How a track sounds, apart from how loud it is (`Specs/RECOMMENDATIONS.md`).
 struct Sound: Equatable, Sendable {
     /// Raised when the numbers get another meaning, so that every track is analysed again.
-    static let version = 2
+    static let version = 3
 
     /// The order is that of the stored numbers. A change needs a new version.
     enum Feature: Int, CaseIterable {
@@ -30,6 +30,8 @@ struct Sound: Equatable, Sendable {
     }
 
     private(set) var values = [Float](repeating: 0, count: Feature.allCases.count)
+    /// Other tempos that fit, the slowest first (META-032). Stored beside the numbers above.
+    var likelyTempos: [Float] = []
 
     subscript(_ feature: Feature) -> Float {
         get { values[feature.rawValue] }
@@ -40,6 +42,15 @@ struct Sound: Equatable, Sendable {
         values.reduce(into: Data()) { data, value in
             withUnsafeBytes(of: value.bitPattern.littleEndian) { data.append(contentsOf: $0) }
         }
+    }
+
+    /// The tempo that the user has chosen. The beat counts as clear, because the user has heard it.
+    func with(tempo: Double?) -> Sound {
+        guard let tempo else { return self }
+        var sound = self
+        sound[.tempo] = Float(tempo)
+        sound[.beat] = max(self[.beat], 0.4)
+        return sound
     }
 
     init() {}
@@ -278,7 +289,7 @@ final class SoundAnalyzer {
         for (i, share) in pulses(14..<Self.bands).enumerated() {
             sound.set(Sound.Feature.high0.rawValue + i, share)
         }
-        if Double(sound[.busy]) > 0.3 { (sound[.tempo], sound[.beat]) = findTempo(onsets) }
+        if Double(sound[.busy]) > 0.3 { (sound[.tempo], sound[.beat], sound.likelyTempos) = findTempo(onsets, busy: sound[.busy]) }
         sound[.level] = Float(10 * log10(mean))
         sound[.seconds] = Float(Double(count) / Self.rate)
         return sound.values.allSatisfy(\.isFinite) ? sound : nil
@@ -322,7 +333,7 @@ final class SoundAnalyzer {
     }
 
     /// From how well eight seconds at a time repeat themselves after a beat.
-    private func findTempo(_ onsets: [Float]) -> (tempo: Float, beat: Float) {
+    private func findTempo(_ onsets: [Float], busy: Float) -> (tempo: Float, beat: Float, likely: [Float]) {
         let (delays, window) = (440, 800)
         var repetition = [Double](repeating: 0, count: delays)
         var windows = 0
@@ -336,7 +347,7 @@ final class SoundAnalyzer {
             for i in 0..<delays { repetition[i] += Double(result[i] / result[0]) }
             windows += 1
         }
-        guard windows > 0 else { return (0, 0) }
+        guard windows > 0 else { return (0, 0, []) }
         // Smoothed, so that a sharp peak between two moments is not missed.
         let weights = [1.0, 6, 15, 20, 15, 6, 1]
         var smooth = repetition
@@ -351,10 +362,22 @@ final class SoundAnalyzer {
         func strength(_ delay: Double) -> Double { value(smooth, delay) }
         /// How well the music repeats after one, two and four beats, and within a beat. Three parts of a
         /// beat also count, or triplets would seem to have another tempo.
-        func fit(_ tempo: Double) -> Double {
+        func shortFit(_ tempo: Double) -> Double {
             let delay = 60 * Self.perSecond / tempo
             let parts = max(strength(delay / 2), 0.4 * (strength(delay / 3) + strength(2 * delay / 3)))
-            return strength(delay) + 0.5 * strength(2 * delay) + strength(4 * delay) + 0.3 * parts
+            return strength(delay) + 0.5 * strength(2 * delay) + 0.3 * parts
+        }
+        func fit(_ tempo: Double) -> Double { shortFit(tempo) + strength(4 * 60 * Self.perSecond / tempo) }
+        func beat(_ tempo: Double) -> Double { strength(60 * Self.perSecond / tempo) }
+        /// The best within 2 % of a tempo.
+        func peak(near tempo: Double, _ fit: (Double) -> Double) -> (tempo: Double, score: Double) {
+            var best = (tempo: tempo, score: fit(tempo))
+            for step in -10...10 {
+                let near = tempo * (1 + 0.002 * Double(step))
+                let score = fit(near)
+                if score > best.score { best = (near, score) }
+            }
+            return best
         }
         var best = (tempo: 0.0, score: -Double.infinity)
         var tempo = 45.0
@@ -375,7 +398,29 @@ final class SoundAnalyzer {
                 tempo *= 1.004
             }
         }
-        return (Float(best.tempo), Float(max(value(repetition, 60 * Self.perSecond / best.tempo), 0)))
+        // A longer pattern can fit better than the beat in it. It is not the tempo if the music hardly
+        // repeats after one of its beats, compared with the faster one.
+        let faster = peak(near: best.tempo * 1.5, fit)
+        if faster.tempo <= 200, beat(best.tempo) < 0.7 * beat(faster.tempo), faster.score >= 0.8 * fit(best.tempo) {
+            best = faster
+        }
+        var clear = value(repetition, 60 * Self.perSecond / best.tempo)
+        // Listeners tap twice as fast when the beat is slow and the music is busy. The beat is as clear as before.
+        if best.tempo < 88, busy >= 5.2 {
+            best = peak(near: best.tempo * 2, fit)
+            clear = max(clear, value(repetition, 60 * Self.perSecond / best.tempo))
+        }
+
+        // What other listeners might say. Without the four beats, which are too long for slow tempos.
+        let enough = 0.7 * shortFit(best.tempo)
+        var others: [(tempo: Double, score: Double)] = []
+        for ratio in [1.0 / 3, 2.0 / 3, 3.0 / 4, 4.0 / 3, 3.0 / 2, 3.0] {
+            let other = peak(near: best.tempo * ratio, shortFit)
+            if (30...300).contains(other.tempo), other.score > 0, other.score >= enough { others.append(other) }
+        }
+        others.sort { $0.score > $1.score }
+        let likely = [best.tempo / 2, best.tempo * 2] + others.prefix(3).map(\.tempo)
+        return (Float(best.tempo), Float(max(clear, 0)), likely.sorted().map { Float($0) })
     }
 
     /// The share of the movement in some bands that is slow, faster and so on.

@@ -108,6 +108,102 @@ struct SoundTests {
         try expectTempo(tempo, rhythm(tempo, bar, beats: 2, seconds: 30))
     }
 
+    @Test("REC-002: a pattern of three beats is not taken for the tempo", arguments: [[0, 2, 4, 6], [0, 2, 4, 6, 7, 8]])
+    func longPattern(notes: [Int]) throws {
+        let bar = notes.map { (Double($0), Float(1)) }
+        try expectTempo(165, rhythm(165, bar, beats: 12, seconds: 24))
+    }
+
+    /// Four notes a beat, so 78 beats a minute are 5.2 hits a second.
+    @Test(
+        "REC-002: a slow tempo is doubled in busy music, but not in calmer music or from 88",
+        arguments: [(82.0, 164.0), (86, 172), (75, 75), (90, 90)])
+    func busyMusic(tempo: Double, expected: Double) throws {
+        let bar: [(Double, Float)] = [(0, 1), (0.25, 0.3), (0.5, 0.3), (0.75, 0.3)]
+        let sound = try sound([rhythm(tempo, bar, beats: 1, seconds: 30)])
+        #expect(abs(Double(sound[.busy]) / (tempo * 4 / 60) - 1) < 0.02)
+        #expect(abs(Double(sound[.tempo]) / expected - 1) < 0.02, "\(sound[.tempo]) instead of \(expected)")
+        #expect(sound[.beat] >= TrackMeasurements.clearBeat)
+        #expect(sound.likelyTempos.contains { abs(Double($0) / (expected / 2) - 1) < 0.02 })
+    }
+
+    @Test("META-032: half, double and a third are offered, the slowest first, and stored with the track")
+    func likelyTempos() async throws {
+        // Six quick notes, accented as two beats of three.
+        let bar: [(Double, Float)] = [(0, 1), (1, 0.4), (2, 0.4), (3, 0.8), (4, 0.4), (5, 0.4)]
+        let folder = try TestFolder()
+        _ = try write(folder, "music/A/1.wav", [rhythm(150, bar, beats: 6, seconds: 24)])
+        let library = try Library(databaseURL: folder.databaseURL, monitorsFolders: false, measuresLoudness: true)
+        await library.addRoot(folder.file("music"))
+        await library.waitUntilIdle()
+        let id = try #require(try await library.tracks().first?.id)
+        let tempo = try await library.tempo(id)
+        let measured = try #require(tempo.measured)
+        #expect(tempo.likely == tempo.likely.sorted() && (2...5).contains(tempo.likely.count))
+        for part in [0.5, 2] { #expect(tempo.likely.contains { abs($0 / (measured * part) - 1) < 0.001 }) }
+        // The quick notes and the beat are both there.
+        for wanted in [150.0, 50] {
+            #expect((tempo.likely + [measured]).contains { abs($0 / wanted - 1) < 0.03 }, "\(wanted) is not in \(tempo)")
+        }
+        // The choice is kept when the track is analysed again, and the file is as it was.
+        let file = try Data(contentsOf: folder.file("music/A/1.wav"))
+        await library.setTempo(id, 50)
+        try await library.store.forgetSounds()
+        #expect(try await library.tempo(id) == TrackTempo(chosen: 50))
+        await library.rescan()
+        await library.waitUntilIdle()
+        #expect(try await library.tempo(id) == TrackTempo(measured: measured, likely: tempo.likely, chosen: 50))
+        #expect(try Data(contentsOf: folder.file("music/A/1.wav")) == file)
+        await library.setTempo(id, nil)
+        #expect(try await library.tempo(id) == tempo)
+    }
+
+    @Test("META-032: a chosen tempo is found in searches and followed by the pictures, also without a clear beat")
+    func chosenTempo() async throws {
+        let folder = try TestFolder()
+        for name in ["1", "2"] { _ = try write(folder, "music/A/\(name).wav", [beat(120, seconds: 20)]) }
+        let library = try Library(databaseURL: folder.databaseURL, monitorsFolders: false, measuresLoudness: true)
+        await library.addRoot(folder.file("music"))
+        await library.waitUntilIdle()
+        let id = try #require(try await library.tracks().first?.id)
+        #expect(try await library.search("kind:track bpm:77").tracks.isEmpty)
+        let (sounds, search) = (try await library.store.soundState(), try await library.store.measurementState())
+        let before = try #require(await library.characters([id])[id])
+        await library.setTempo(id, 77)
+        #expect(try await library.search("kind:track bpm:77").tracks.map(\.key) == ["track:\(id)"])
+        #expect(try await library.store.soundState() != sounds)
+        #expect(try await library.store.measurementState() != search)
+        #expect(try #require(await library.characters([id])[id]).pace < before.pace)
+        let album = try #require(try await library.store.albumSounds().first { $0.sounds.count == 2 })
+        #expect(album.sounds.map { $0[.tempo] }.contains(77))
+        // Another choice is noticed too, and impossible ones are refused.
+        await library.setTempo(id, 78)
+        #expect(try await library.search("kind:track bpm:78").tracks.count == 1)
+        for odd in [0, -5, 19.9, 401, .nan, .infinity] { await library.setTempo(id, odd) }
+        #expect(try await library.tempo(id).chosen == 78)
+
+        var unclear = Sound()
+        (unclear[.tempo], unclear[.beat]) = (95, 0.02)
+        #expect(unclear.with(tempo: nil) == unclear)
+        let stored = StoredMeasurement(track: 1, loudness: -20, sound: unclear.with(tempo: 142))
+        #expect(await TrackMeasurements.all([stored])[1]?.bpm == 142)
+    }
+
+    @Test("SRCH-011, REC-002: tracks that are analysed again are noticed")
+    func analysedAgain() async throws {
+        let folder = try TestFolder()
+        _ = try write(folder, "music/A/1.wav", [beat(120, seconds: 12)])
+        let library = try Library(databaseURL: folder.databaseURL, monitorsFolders: false, measuresLoudness: true)
+        await library.addRoot(folder.file("music"))
+        await library.waitUntilIdle()
+        try await library.store.makeSoundsOld()
+        let (sounds, search) = (try await library.store.soundState(), try await library.store.measurementState())
+        await library.rescan()
+        await library.waitUntilIdle()
+        #expect(try await library.store.soundState() != sounds)
+        #expect(try await library.store.measurementState() != search)
+    }
+
     @Test("REC-002: eighth notes are not taken for triplets", arguments: [84.0, 100, 126, 150])
     func eighths(tempo: Double) throws {
         let bar: [(Double, Float)] = [(0, 1), (0.5, 0.7), (1, 0.8), (1.5, 0.7)]
@@ -212,6 +308,11 @@ struct SoundPassTests {
 extension LibraryStore {
     fileprivate func forgetSounds() throws {
         try db.script("DELETE FROM sounds; UPDATE tracks SET sound_version = 0;")
+    }
+
+    /// As after an update: the old values are there until the track is analysed again.
+    fileprivate func makeSoundsOld() throws {
+        try db.script("UPDATE tracks SET sound_version = \(Sound.version - 1);")
     }
 
     fileprivate func measuredAt() throws -> [Double] {

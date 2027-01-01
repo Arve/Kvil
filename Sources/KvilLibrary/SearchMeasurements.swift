@@ -107,27 +107,29 @@ extension LoudnessBlocks {
 }
 
 extension LibraryStore {
-    /// Changes when something has been measured.
+    /// Changes when something has been measured, also again, and when the user chooses a tempo.
     func measurementState() throws -> [Double] {
         try db.query(
             """
             SELECT (SELECT count(*) FROM measurements), (SELECT coalesce(max(measured_at), 0) FROM measurements),
-                (SELECT count(*) FROM sounds)
+                (SELECT count(*) FROM sounds), (SELECT total(sound_version) FROM tracks),
+                (SELECT total(tempo * (track_id % 1009 + 1)) FROM chosen_tempos), (SELECT count(*) FROM chosen_tempos)
             """
-        ) { [$0.double(0), $0.double(1), $0.double(2)] }.first ?? []
+        ) { row in (0..<6).map { row.double($0) } }.first ?? []
     }
 
     func storedMeasurements() throws -> [StoredMeasurement] {
         try db.query(
             """
-            SELECT m.track_id, m.loudness, m.loudness_range, m.true_peak, m.blocks, s.features
+            SELECT m.track_id, m.loudness, m.loudness_range, m.true_peak, m.blocks, s.features, c.tempo
             FROM measurements m LEFT JOIN sounds s ON s.track_id = m.track_id
+                LEFT JOIN chosen_tempos c ON c.track_id = m.track_id
             """
-        ) {
+        ) { row in
             StoredMeasurement(
-                track: $0.int64(0), loudness: $0.optionalDouble(1), range: $0.optionalDouble(2),
-                truePeak: $0.optionalDouble(3), loudestFifth: $0.optionalData(4).flatMap(LoudnessBlocks.loudestFifth),
-                sound: $0.optionalData(5).flatMap { Sound($0) })
+                track: row.int64(0), loudness: row.optionalDouble(1), range: row.optionalDouble(2),
+                truePeak: row.optionalDouble(3), loudestFifth: row.optionalData(4).flatMap(LoudnessBlocks.loudestFifth),
+                sound: row.optionalData(5).flatMap { Sound($0) }?.with(tempo: row.optionalDouble(6)))
         }
     }
 }

@@ -44,7 +44,7 @@ Refer to SRCH-001 to SRCH-022 of `../SPECIFICATION.md`, D-085, D-086 and D-087. 
 - `year` is the original year if it is known (META-017), otherwise that of the release.
 - `played` and `added` are ages: `30d`, `6w`, `3m`, `1y`, or `never` for `played`. An age without `>` or `<` means within that time.
 - On an album with several genres, a track is matched by its own.
-- `bpm` is 0 without a clear beat, so `bpm:0` finds that music, and `bpm:<73` leaves it out. A beat is clear when `Sound.beat` is at least 0.15. Below that are 53 % of the classical tracks in the test library, and 10 % of pop and rock.
+- `bpm` is 0 without a clear beat, so `bpm:0` finds that music, and `bpm:<73` leaves it out. A beat is clear when `Sound.beat` is at least 0.15. Below that are 53 % of the classical tracks in the test library, and 10 % of pop and rock. A tempo that the user has chosen counts in any case (META-032).
 - What lacks a value never matches it, and a minus does not leave it out. A minus leaves out exactly the albums that the operator finds without it. The results say when matches were left out for this reason.
 - Tracks that match are listed under Tracks. Choosing one opens its album (SRCH-004).
 

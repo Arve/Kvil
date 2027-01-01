@@ -277,6 +277,15 @@ actor LibraryStore {
         ) WITHOUT ROWID;
         UPDATE roots SET scan_pending = 1;
         """,
+        // Tempos that the analysis found besides the best one, and what the user has chosen (META-032).
+        """
+        CREATE TABLE likely_tempos (
+            track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, tempos BLOB NOT NULL
+        );
+        CREATE TABLE chosen_tempos (
+            track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, tempo REAL NOT NULL
+        );
+        """,
     ]
 
     private static func migrate(_ db: Database) throws {

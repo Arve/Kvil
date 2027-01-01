@@ -22,6 +22,7 @@ struct SceneryView: View {
     private struct Wanted: Equatable {
         var album: Int64
         var isAurora: Bool
+        var tempos: Int
     }
 
     var body: some View {
@@ -30,7 +31,7 @@ struct SceneryView: View {
         } else {
             picture
                 .accessibilityHidden(true)
-                .task(id: Wanted(album: album.id, isAurora: isAurora)) { await prepare() }
+                .task(id: Wanted(album: album.id, isAurora: isAurora, tempos: session.model.tempoRevision)) { await prepare() }
         }
     }
 

@@ -25,8 +25,13 @@ Each track is divided into short, overlapping windows. The median and the spread
 
 - Volume is removed before the other measurements.
 - Half and double tempo are easily confused, so 70 and 140 BPM count as close. Music without a steady beat has an unknown tempo.
-- The tempo is the one where the music repeats best after one, two and four beats, and within a beat. Common tempos are preferred, but only to choose between half and double. Tempos at two thirds, three quarters, four thirds and three halves are compared only by how well they fit. In made-up rhythms, 6.5 % came out as something other than the tempo, its half or its double, against 18.7 % with version 1 (2027-01-01).
-- Known limits of the tempo: even triplets, where the beat is hardly louder than the rest (about 40 % wrong, against 83 % with version 1), music slower than about 60 BPM, and music that changes tempo, which still gets one number.
+- The tempo is the one where the music repeats best after one, two and four beats, and within a beat. Common tempos are preferred, but only to choose between half and double. Tempos at two thirds, three quarters, four thirds and three halves are compared only by how well they fit.
+- A longer pattern can fit better than the beat in it. So a tempo gives way to the one that is half as fast again, if the music repeats less than 70 % as strongly after one of its beats as after one of the faster, and the faster fits at least 80 % as well.
+- A tempo below 88 is doubled if the music has at least 5.2 hits a second, because listeners then tap twice as fast. The user tapped eight such tracks, and all were right at the double (2027-01-01). Between 88 and 100 the answers differed, so nothing is doubled there. The beat counts as at least as clear as before.
+- Known limit of that rule: a few calm songs have many quick hits, and then the landscape is faster than the song feels. The measurements cannot tell them from fast music. The user can choose the slower tempo.
+- In made-up rhythms, about 9 % came out as something other than the tempo, its half or its double, against 23 % with version 1 (2027-01-01).
+- Known limits of the tempo: even triplets, where the beat is hardly louder than the rest (about half are wrong, against 95 % with version 1), music slower than about 60 BPM, and music that changes tempo, which still gets one number.
+- Up to five other tempos are stored with the track (META-032): always half and double, and those at a third, two thirds, three quarters, four thirds, three halves and three times that fit at least 70 % as well. A tempo that the user has chosen replaces the measured one here, and its beat counts as clear.
 - Major and minor keys are not used. They say little about mood.
 - Steadiness (constant pressure, or rising and falling) was tried and made the result worse, so it is not used.
 - Weights: tempo 0.5, loudness 0.3, all others 1.

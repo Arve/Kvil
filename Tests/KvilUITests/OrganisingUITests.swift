@@ -126,6 +126,35 @@ struct FolderTreeTests {
 
 @MainActor
 struct InfoEditorTests {
+    private func track(_ id: Int64) -> TrackDetails { TrackDetails(id: id, path: "/m/\(id).flac", tags: [:]) }
+
+    @Test("META-032: one of the likely tempos or another number can be chosen, and undone")
+    func tempo() throws {
+        let stored = TrackTempo(measured: 142.4, likely: [47.5, 71.2, 284.8])
+        let editor = try #require(InfoEditor([track(1)], tempo: stored))
+        #expect(editor.tempo?.choices == [47.5, 71.2, 142.4, 284.8])
+        #expect(!editor.canSave && editor.tempo?.note == nil)
+        for (text, tempo) in [("71.2", 71.2), ("71,2", 71.2), (" 165 ", 165), ("20", 20), ("400", 400)] {
+            editor.tempo?.text = text
+            #expect(editor.canSave && editor.tempo?.result == tempo && editor.tempo?.note == "Measured: 142.4")
+        }
+        for text in ["fast", "19", "401", "-90", "1e2", "nan", "0x50", "1.2.3", "1,000.5", "99999999999999999999"] {
+            editor.tempo?.text = text
+            #expect(!editor.canSave && editor.tempo?.result == nil, "\(text) was accepted")
+        }
+        editor.tempo?.text = ""
+        #expect(!editor.canSave)
+
+        let chosen = try #require(InfoEditor([track(1)], tempo: TrackTempo(measured: 142.4, chosen: 71)))
+        #expect(chosen.tempo?.text == "71" && !chosen.canSave)
+        // The tempo is not a tag.
+        chosen.resetAll()
+        #expect(chosen.tempo?.text == "71")
+        chosen.tempo?.text = ""
+        #expect(chosen.canSave && chosen.tempo?.result == nil)
+        #expect(try #require(InfoEditor([track(1), track(2)], tempo: stored)).tempo == nil)
+    }
+
     private let one = TrackDetails(
         id: 1, path: "/m/1.flac", tags: [.title: "One", .album: "A", .genre: "Jazz"],
         corrections: [.genre: nil])

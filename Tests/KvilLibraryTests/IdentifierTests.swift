@@ -73,6 +73,7 @@ struct IdentifierTests {
             try db.script(
                 """
                 DROP TABLE track_tags; DROP TABLE tags; DROP TABLE disc_releases;
+                DROP TABLE likely_tempos; DROP TABLE chosen_tempos;
                 UPDATE tracks SET tag_reader = 2; UPDATE roots SET scan_pending = 0; PRAGMA user_version = 17;
                 """)
         }

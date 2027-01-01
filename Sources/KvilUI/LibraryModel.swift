@@ -23,6 +23,8 @@ public final class LibraryModel {
     public private(set) var isLoaded = false
     /// Grows whenever the library may have changed, also when the counts stay the same.
     private(set) var revision = 0
+    /// Raised when the user has chosen a tempo, so that the playing picture follows it.
+    private(set) var tempoRevision = 0
     /// By name (SRCH-014).
     private(set) var savedSearches: [SavedSearch] = []
 
@@ -193,6 +195,17 @@ public final class LibraryModel {
 
     func correct(_ tracks: [Int64], _ changes: [CorrectableField: Correction]) {
         change { await $0.correct(tracks, changes) }
+    }
+
+    func tempo(_ track: Int64) async -> TrackTempo? { try? await library?.tempo(track) }
+
+    /// META-032. Nil goes back to the measured tempo.
+    func setTempo(_ track: Int64, _ tempo: Double?) {
+        guard let library else { return }
+        Task {
+            await library.setTempo(track, tempo)
+            tempoRevision += 1
+        }
     }
 
     func group(_ request: GroupingRequest) {

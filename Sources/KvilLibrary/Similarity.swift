@@ -387,7 +387,7 @@ extension Library {
 
 extension LibraryStore {
     /// Changes when tracks have been analysed or belong to other albums, when albums belong to other
-    /// artists, and when genres may have changed, in files or by the user.
+    /// artists, and when genres may have changed, in files or by the user, or tempos by the user.
     func soundState() throws -> [String] {
         // Nothing has been written since the last time, so going through all tracks is not needed.
         let changes = try db.query("SELECT total_changes()") { $0.int64(0) }.first
@@ -395,10 +395,12 @@ extension LibraryStore {
         let state = try db.query(
             """
             SELECT count(*) || ' ' || total(t.album_id * t.id % 1000003) || ' ' || total(t.modified)
+                || ' ' || total(t.sound_version)
             FROM sounds s JOIN tracks t ON t.id = s.track_id WHERE \(Self.visible)
             UNION ALL SELECT total(id * ifnull(artist_id, 0) % 1000003) FROM albums
             UNION ALL SELECT ifnull(group_concat(track_id || ifnull(value, '')), '')
             FROM track_corrections WHERE field = 'genre'
+            UNION ALL SELECT ifnull(group_concat(track_id || ' ' || tempo), '') FROM chosen_tempos
             """) { $0.optionalString(0) ?? "" }
         checkedSounds = (changes, state)
         return state
@@ -410,10 +412,10 @@ extension LibraryStore {
         var sounds: [Int64: [Sound]] = [:]
         for (album, sound) in try db.query(
             """
-            SELECT t.album_id, s.features FROM sounds s JOIN tracks t ON t.id = s.track_id
-                JOIN albums a ON a.id = t.album_id
+            SELECT t.album_id, s.features, c.tempo FROM sounds s JOIN tracks t ON t.id = s.track_id
+                JOIN albums a ON a.id = t.album_id LEFT JOIN chosen_tempos c ON c.track_id = t.id
             WHERE NOT a.is_single AND \(Self.visible) ORDER BY t.id
-            """, row: { ($0.int64(0), Sound($0.data(1))) })
+            """, row: { ($0.int64(0), Sound($0.data(1))?.with(tempo: $0.optionalDouble(2))) })
         {
             if let sound { sounds[album, default: []].append(sound) }
         }

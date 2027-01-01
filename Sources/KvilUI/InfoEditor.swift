@@ -60,14 +60,49 @@ final class InfoEditor: Identifiable {
         }
     }
 
+    /// The tempo is not a tag, so it is kept apart from the fields (META-032).
+    struct Tempo {
+        let stored: TrackTempo
+        var text: String
+
+        init(_ stored: TrackTempo) {
+            self.stored = stored
+            text = stored.chosen.map(Self.text) ?? ""
+        }
+
+        static func text(_ tempo: Double) -> String { MeasuredValue.text(tempo, decimals: 0...1) }
+
+        /// Nil for the measured tempo.
+        var result: Double? {
+            let text = trimmed.replacing(",", with: ".")
+            // Also refuses what Swift reads as a number, but people do not write, such as `1e2` and `nan`.
+            guard text.count <= 8, text.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
+                let tempo = Double(text), TrackTempo.allowed.contains(tempo)
+            else { return nil }
+            return tempo
+        }
+        private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var isValid: Bool { trimmed.isEmpty || result != nil }
+        var isChanged: Bool { text != (stored.chosen.map(Self.text) ?? "") }
+        /// The measured one is among them, because it can be chosen again.
+        var choices: [Double] { (stored.likely + [stored.measured].compactMap(\.self)).sorted() }
+        var note: String? {
+            guard isValid else { return String(localized: "Use a number from 20 to 400") }
+            guard !trimmed.isEmpty, let measured = stored.measured else { return nil }
+            return String(localized: "Measured: \(Self.text(measured))")
+        }
+    }
+
+    var tempo: Tempo?
     let tracks: [Int64]
     let title: String
     private(set) var fields: [Field]
     private var resetsAll = false
     private let isAnyCorrected: Bool
 
-    init?(_ details: [TrackDetails]) {
+    init?(_ details: [TrackDetails], tempo: TrackTempo? = nil) {
         guard let first = details.first else { return nil }
+        self.tempo = details.count == 1 ? tempo.map(Tempo.init) : nil
         tracks = details.map(\.id)
         isAnyCorrected = details.contains { !$0.corrections.isEmpty }
         title =
@@ -109,7 +144,9 @@ final class InfoEditor: Identifiable {
     }
 
     var canResetAll: Bool { !resetsAll && isAnyCorrected || fields.contains(where: \.canReset) }
-    var canSave: Bool { !changes.isEmpty && fields.allSatisfy(\.isValid) }
+    var canSave: Bool {
+        (!changes.isEmpty || tempo?.isChanged == true) && fields.allSatisfy(\.isValid) && tempo?.isValid != false
+    }
 
     var changes: [CorrectableField: Correction] {
         var result: [CorrectableField: Correction] = [:]

@@ -51,10 +51,13 @@ extension LibraryStore {
     func character(_ track: Int64) throws -> SoundCharacter? {
         try db.query(
             """
-            SELECT s.features, m.loudness_range FROM sounds s
-            LEFT JOIN measurements m ON m.track_id = s.track_id WHERE s.track_id = ?
+            SELECT s.features, m.loudness_range, c.tempo FROM sounds s
+            LEFT JOIN measurements m ON m.track_id = s.track_id
+            LEFT JOIN chosen_tempos c ON c.track_id = s.track_id WHERE s.track_id = ?
             """, track
-        ) { row in row.optionalData(0).flatMap { Sound($0) }.map { SoundCharacter($0, range: row.optionalDouble(1)) } }
-            .first ?? nil
+        ) { row in
+            row.optionalData(0).flatMap { Sound($0)?.with(tempo: row.optionalDouble(2)) }
+                .map { SoundCharacter($0, range: row.optionalDouble(1)) }
+        }.first ?? nil
     }
 }

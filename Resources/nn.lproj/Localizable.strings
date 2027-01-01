@@ -1,5 +1,6 @@
 /* Norwegian Nynorsk. The text in English is the key. */
 
+"%@ BPM" = "%@ BPM";
 "%@ × %@ pixels" = "%1$@ × %2$@ pikslar";
 "%@ (%@)" = "%@ (%@)";
 "%@ answered with an error (HTTP %@)." = "%@ svarte med ein feil (HTTP %@).";
@@ -57,6 +58,7 @@
 "Cancel" = "Avbryt";
 "Checking for missing album art" = "Ser etter manglande omslagsbilete";
 "Checking which album art is already saved" = "Kontrollerer kva for omslagsbilete som alt er lagra";
+"Choose" = "Vel";
 "Choose Album Art…" = "Vel omslagsbilete …";
 "Choose Picture" = "Vel bilete";
 "Choose a section" = "Vel ein del av biblioteket";
@@ -115,6 +117,12 @@
 "Show the northern lights" = "Vis nordlyset";
 "Show the synthwave landscape" = "Vis synthwave-landskapet";
 "Synthwave" = "Synthwave";
+"Tempo" = "Tempo";
+"Tempo (BPM)" = "Tempo (BPM)";
+"Tempos that fit the music" = "Tempo som passar til musikken";
+"Use Measured" = "Bruk målt";
+"Use a number from 20 to 400" = "Bruk eit tal frå 20 til 400";
+"Use the tempo that Kvil has measured" = "Bruk tempoet som Kvil har målt";
 "Vinyl" = "Vinyl";
 "results" = "øvste treffa";
 "Length" = "Lengd";

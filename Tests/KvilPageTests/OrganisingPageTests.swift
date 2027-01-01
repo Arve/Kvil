@@ -68,6 +68,29 @@ struct OrganisingPageTests {
         #expect(!screen.buttons("Remove").isEmpty)
     }
 
+    @Test("META-032: Edit Info has a tempo for one track, and the playing picture follows the choice")
+    func tempo() async throws {
+        let shop = try await Shop()
+        let (session, model) = (shop.session, shop.rig.model)
+        await session.editInfo(try shop.album("Gamma"))
+        let editor = try #require(session.editor)
+        let screen = Screen(InfoEditorView(editor: editor, session: session), width: 600, height: 1_400)
+        await screen.waitFor("Tempo (BPM)")
+        #expect(screen.buttons("Use Measured").first?.isEnabled == false)
+        editor.tempo?.text = "9000"
+        await screen.waitFor("Use a number from 20 to 400")
+        #expect(screen.buttons("Save").first?.isEnabled == false)
+        editor.tempo?.text = "82,5"
+        try await screen.press("Save")
+        #expect(session.editor == nil)
+        #expect(await soon { model.tempoRevision == 1 })
+        await session.editInfo(try shop.album("Gamma"))
+        #expect(session.editor?.tempo?.stored.chosen == 82.5)
+        await session.editInfo(try shop.album("Alpha"))
+        #expect(session.editor != nil && session.editor?.tempo == nil)
+        session.editor = nil
+    }
+
     @Test("META-002: Edit Info corrects the library, and leaves the files as they are")
     func editing() async throws {
         let shop = try await Shop()

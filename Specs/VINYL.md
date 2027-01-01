@@ -23,7 +23,7 @@ Key invariants:
 - It is drawn at the level of the record, but loud albums are turned down only half as many decibels (VIN-017, `VinylLevel.landscapeShare`). Only the height of the walls depends on the level.
 - `FlightLand` turns the groove data of the whole album into the walls of a valley. The left wall follows the left channel, and the right wall the right one. What is beside the ship is what is heard now. Tracks that are not measured are calm.
 - `SoundCharacter` puts the measurements of a track on a scale from 0 to 1, where ordinary music is in the middle. Each track has one value of each, so they change from track to track, over three seconds.
-  - Hits per second and tempo make the speed, from 2 to 28 rows a second. The tempo counts up to half, as far as the beat is clear. Half or double of the measured tempo is used if it fits the hits clearly better. Calm music is meant to feel serene. The ground cannot follow the beat itself, because Kvil does not know where each beat is.
+  - Hits per second and tempo make the speed, from 2 to 28 rows a second. The tempo counts up to half, as far as the beat is clear. Half or double of the tempo, measured or chosen by the user (META-032), is used if it fits the hits clearly better. Calm music is meant to feel serene. The ground cannot follow the beat itself, because Kvil does not know where each beat is.
   - Bass gives broad mountains close to the ship, hardness steep walls, brightness small sharp tips, dynamics a bigger difference between quiet and loud, and harmony that moves a winding valley.
 - The ground curves away, so that mountains come up over the horizon. Nothing is seen through them.
 - A row must take more than two pictures to pass, or the ground would seem to roll backwards.
