@@ -1,0 +1,5 @@
+# The track list and the results hold names and paths from someone's library.
+/Data/
+/*.json
+/.build/
+/*.app/
