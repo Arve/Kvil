@@ -483,21 +483,24 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - **Files:** `ArtDrop.swift` (new), `AlbumView.swift`, `RootView.swift`, `LibraryModel.swift`, `CoverStore.swift`, and the translations.
   - **Tests:** `ArtDropTests.swift` (new). No existing test was changed.
 
-- [ ] **The tempo is sometimes three quarters of what it is** (REC-002, SRCH-011, VIN-016, issue #1). Built (2027-01-01) on the branch `tempo`, waiting for the user's check.
+- [x] **The tempo is sometimes three quarters of what it is** (REC-002, SRCH-011, VIN-016, issue #1). Complete (2027-01-02). The user has tapped tracks and seen that the synthwave landscape moves at the right pace.
   - **Cause:** the search for the tempo also asked whether the music repeats after half a beat. Triplets have nothing there, so three quarters of the tempo looked better than the tempo itself.
   - **Now:** it asks after one, two and four beats, and accepts two or three parts in a beat. Tempos that are easily confused are compared without the preference for common ones. See `Specs/RECOMMENDATIONS.md`.
   - **Checked** on 22 tracks named in the issue or versions of them, which were only read: the copies that differed now agree. Of 201 random tracks with a clear beat, 182 keep their tempo, 13 are doubled or halved, and 6 change in other ways.
   - **The user's check so far (2027-01-01):** tapped about ten tracks, among them three slow songs in triplets that were wrong before. All agree except one, which is now a third of its tempo and was right before.
   - **One more rule,** built (2027-01-01): a tempo gives way to the one half as fast again, if the music hardly repeats after one of its beats. It puts that track right, and the other known ones stay right.
   - **Slow but busy music,** built (2027-01-01): a tempo below 88 becomes the double or the triple from 4 hits a second, at most 200. The user prefers too fast to too slow. 24 recordings that the user has tapped, or versions of them, were measured with the final code, which only read the files. All agree with the user's taps or with published tempos that the user prefers, except one between 88 and 100, which is half of what the user tapped. That range is left alone on purpose.
+  - **The whole library, analysed again (2027-01-02):** of 11,902 tracks, 7,720 keep their tempo, 1,648 are doubled, 336 change in other ways and 2,198 have no clear beat.
+  - **Known misses:** of six more tracks that the user could judge, by tapping or from published tempos, four are right. One that was right before is now two thirds of its tempo, and one that was half of its tempo is now two thirds of it. The right tempo is offered in Edit Info for both. To be looked at again before the public alpha.
   - Every track is analysed again, once (`Sound.version` 3). The record does not use the tempo, but the synthwave landscape does.
   - **Files:** `Sound.swift`. **Tests:** five new in `SoundTests.swift`. The ones for triplets, dotted rhythms, the long pattern and busy music fail without the changes. No existing test was changed.
 
-- [ ] **Scan everything again** (LIB-014). Asked for by the user, who approved the plan (2027-01-01). Built (2027-01-01). Waiting for the user's check.
+- [x] **Scan everything again** (LIB-014). Asked for by the user, who approved the plan (2027-01-01). Complete (2027-01-02).
+  - **Checked:** the user ran it on the whole library. All 11,998 tracks that can be measured have new values, the loudness is the same as before, and the 15 files that failed are the same as before.
   - **Now:** the overview of the library has **Scan Everything Again…**, which asks first. The database has the same format as before.
   - **Files:** `Library.swift`, `Loudness.swift`, `LibraryModel.swift`, `LibraryStatusView.swift` and the translations. **Tests:** new ones in `SoundTests.swift`, `LibraryTextTests.swift` and `StatusPageTests.swift`. No existing test was changed.
 
-- [ ] **Choose the tempo of a track** (META-032, D-098). Asked for by the user, who approved the plan (2027-01-01). Built (2027-01-01) on the same branch, so that the library is analysed only once more. Waiting for the user's check.
+- [x] **Choose the tempo of a track** (META-032, D-098). Asked for by the user, who approved the plan (2027-01-01). Built (2027-01-01) on the same branch, so that the library is analysed only once more. Complete (2027-01-02). The user has checked typing a tempo, Use Measured and the effect on the landscape. That half and double are always in the menu is only checked by automatic tests.
   - **Now:** Edit Info has a tempo for one track at a time, with the likely ones in a menu, and a field for another number.
   - **Also fixed:** searches and similar albums did not notice when a track was analysed again, and kept the old values until Kvil was restarted or something else changed.
   - **Files:** `TrackTempo.swift` (new), `Sound.swift`, `LibraryStore.swift` (schema 19), `Loudness.swift`, `Library.swift`, `SearchMeasurements.swift`, `Similarity.swift`, `SoundCharacter.swift`, `InfoEditor.swift`, `InfoEditorView.swift`, `LibraryModel.swift`, `AppSession.swift`, `SceneryView.swift`, and the translations.
@@ -526,6 +529,8 @@ This is the first public release. The order is a suggestion (2026-12-30), after 
 7. [ ] **`limit:` in searches** (SRCH-023). Small, and mixes build on it later. Decide the details first (TBD-027).
 8. [ ] **Review of the vinyl record**, with the user: how it looks (suggested earlier, not built: a calmer surface), and exactly how dragging the light works.
 9. [ ] **"Tune my recommendations"**: a feature that lets users make recommendations specific to their own collection. The method has only been tested with one listener and one collection. A starting point is the third test in `Specs/RECOMMENDATIONS.md`: Kvil shows artists from the user's own library, the user says what fits, and Kvil adapts. Everything stays on the Mac. Needs a design with the user first. Let a few people with other collections try it.
+10. [ ] **Look at the tempo again** (REC-002, SRCH-011, META-032, MIX-003). Asked for by the user (2027-01-02), who wants to search by tempo when making mixtapes and may accept another full scan then. Start with the known misses under "Bugs to fix later".
+    - **Idea, not decided:** without a new scan, a search for mixtapes could also show tracks where one of the other likely tempos fits, kept apart from the certain ones. Half and double are stored for every track, so they would have to be a choice of their own.
 
 ## After the first public release
 The order is a suggestion, as above. P10 to P12 are not placed yet.
@@ -546,6 +551,10 @@ In the specification, or mentioned by the user, but not planned. Discuss with th
   - The search for album art saves its whole queue at every step, on the main thread (`AlbumArtFinder`).
   - Kvil opens a new encrypted connection to the WiiM about every second (`WiiMSink`). Needs the user's test on the real device.
   - Measured and left as they are, because they cost little: the album gains of the whole library are calculated after each batch (12 ms), tracks are counted for each measured file (2.3 ms), and the page of an album reads the whole track table (1.8 ms).
+- [ ] **Mostly instrumental or vocal** (no requirement yet). Filed by the user (2027-01-01). An experiment comes first, outside the app, and nothing is built or specified before the user has seen the result.
+  - **Use:** choosing music before it starts, in searches and in mixes such as a quiet afternoon (MIX-004). Nothing is shown during playback.
+  - **Experiment:** about 50 tracks where the user knows the answer, including choirs, wordless singing, vocoders and sampled speech. Files are only read. The sound classifier that is built into macOS listens to a few short excerpts of each track, so a full scan should not be needed. Measure how often it is right and how long it takes.
+  - **Decide afterwards:** whether it is right often enough to be useful, and whether a new dependency on Apple is acceptable (TBD-023, `PORTING.md`).
 
 ## Checks for later
 Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9 at the latest.
