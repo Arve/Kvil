@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.60.0  
+**Version:** 0.61.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -99,6 +99,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | META-029 | A search for album art (META-024) MUST first use what identifies the album with certainty: the MusicBrainz release ID in the tags, and then the MusicBrainz disc ID in a rip log or the tags. IDs that disagree MUST NOT be used. When a disc is in several albums at MusicBrainz, such as an album and a box set, the artist and title MUST choose between these, and the disc MUST NOT be used unless exactly one fits. What MusicBrainz answers about a disc is remembered. Outside services MUST only be used in ways that they document. |
 | META-030 | A search for several albums MUST go through all of them in rounds: first everything that only needs the Cover Art Archive, then the disc IDs that MusicBrainz must be asked about, and artist and title last. When a service is busy (HTTP 503 or 429) or cannot be reached, what needs it MUST wait 25 to 40 seconds before a single new try. The rest goes on. The user MUST be able to see when the next try is, and to stop the search. What is left MUST survive a restart. When the refusal is about the application or the address of the user, the search MUST end without another try. |
 | META-031 | The user MUST be able to look for album art themselves: a menu beside the choice of album art opens a search for the artist and title at MusicBrainz or Discogs in the browser. The application MUST NOT contact the site itself. It MUST ask before it opens a site for the first time, and MUST remember a yes for that site. |
+| META-032 | The user MUST be able to choose the tempo of a track in Edit Info, when it is the only track being edited. The choices MUST be the measured tempo and the other tempos that the analysis found likely, and always half and double. The user MAY also type a tempo. A chosen tempo MUST take precedence wherever the application uses a tempo, also when the beat is unclear, MUST survive a new analysis (META-002), and MUST NOT be written to files. The user MUST be able to go back to the measured tempo. |
 
 #### 5.2.1 Multi-disc grouping
 

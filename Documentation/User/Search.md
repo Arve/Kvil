@@ -148,6 +148,7 @@ Kvil never guesses. An album without a genre is not found with `genre:rock`, eve
 
 ## What the measurements can and cannot tell
 - **Tempo** can be measured as half or double what you would tap along to. A ballad at 70 can be found at 140. Music without a clear beat has the value 0, so `bpm:0` finds it.
+- **Tempo has decimals**, but the results show whole numbers. `bpm:126` finds everything that is shown as 126. In a range, the decimals count: a track at 128.3 is shown as 128, but `bpm:124-128` does not find it, and `bpm:124-129` does. Tempo is measured in steps of about half a beat per minute, so search for `bpm:125-126` instead of `bpm:125.5`.
 - **Dynamics** resembles the score of the Dynamic Range Database, but it is not the same, and the numbers can differ by a point or two. It tells how hard the music was compressed when it was mastered, not how varied it is. Recordings from vinyl, and files such as MP3, can get too high a score.
 - **Tempo is not mood.** Slow music can be intense. For calm music, try `hardness:<30 busyness:<30`.
 

@@ -486,9 +486,13 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
 - [ ] **The tempo is sometimes three quarters of what it is** (REC-002, SRCH-011, VIN-016, issue #1). Built (2027-01-01) on the branch `tempo`, waiting for the user's check.
   - **Cause:** the search for the tempo also asked whether the music repeats after half a beat. Triplets have nothing there, so three quarters of the tempo looked better than the tempo itself.
   - **Now:** it asks after one, two and four beats, and accepts two or three parts in a beat. Tempos that are easily confused are compared without the preference for common ones. See `Specs/RECOMMENDATIONS.md`.
-  - **Checked** on 22 tracks named in the issue or versions of them, which were only read: the copies that differed now agree. The user tapped two of the tracks. One agrees with the new value. For the other the user trusts the measurement. Of 201 random tracks with a clear beat, 182 keep their tempo, 13 are doubled or halved, and 6 change in other ways. Which value is right for those is not known.
+  - **Checked** on 22 tracks named in the issue or versions of them, which were only read: the copies that differed now agree. Of 201 random tracks with a clear beat, 182 keep their tempo, 13 are doubled or halved, and 6 change in other ways.
+  - **The user's check so far (2027-01-01):** tapped about ten tracks, among them three slow songs in triplets that were wrong before. All agree except one, which is now a third of its tempo and was right before.
+  - [ ] **One more rule,** before merging: a slower tempo in the ratio 2:3 or 3:4 is only chosen if the music repeats at least 80 % as strongly after one of its beats. It puts that track right, and the other known ones stay right. Dotted rhythms get slightly worse (3 % wrong instead of none). The user taps two more tracks first.
   - Every track is analysed again, once (`Sound.version` 2). The record does not use the tempo, but the synthwave landscape does.
   - **Files:** `Sound.swift`. **Tests:** three new in `SoundTests.swift`. The ones for triplets and dotted rhythms fail with the old formula. No existing test was changed.
+
+- [ ] **Choose the tempo of a track** (META-032, D-098). Asked for by the user (2027-01-01). Built after the plan is approved, on the same branch, so that the library is analysed only once more.
 
 ## The queue after a restart
 Asked for by the user (2026-12-27), D-082. Two small branches.

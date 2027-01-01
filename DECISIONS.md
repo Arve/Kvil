@@ -557,3 +557,11 @@ Record settled product and technical decisions here. Each decision should have a
 - **Background:** At true speed, about 170 groove widths pass between two pictures at 60 a second, so the pictures have nothing in common. Another lens or place for the camera does not change that. Only a slower ride or fewer points do.
 - **Consequences:** Kvil was never changed. The test app is in `Tools/Needlecam` on the branch `needlecam`, which is not meant to be merged.
 - **Requirements:** None changed. VIN-002 and VIN-013 would have stood in the way.
+
+## D-098 — The user can choose between likely tempos
+- **Status:** Approved by the user (2027-01-01). Not built yet.
+- **Decision:** The analysis stores the other tempos that fit a track, not only the best one. In Edit Info the user chooses between them, or types one, for one track at a time. The choice is used in searches, in the comparison of albums and by the synthwave landscape. The landscape still goes to half or double when that fits the hits clearly better.
+- **Rationale:** Some music has several tempos that are all right. For a well-known song in 6/8, listeners gave three different numbers: the beat, and the quick notes counted one by one or two by two. No formula can choose for everyone. What matters most to the user is that the pictures follow the energy of the music.
+- **Consequences:** The database gets a new version, and every track is analysed once more. That is done together with the change to the formula that the user's tapping led to, so that it happens only once.
+- **Not now:** several tracks at once, because tempos differ within an album.
+- **Requirements:** META-032, META-002, SRCH-011, REC-002, VIN-016.
