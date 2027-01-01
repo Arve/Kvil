@@ -1,6 +1,6 @@
 # Implementation status
 
-**Status:** P1 to P5 and P6 part A complete. P8 complete (2026-12-25). P6 part B paused after step 2, at the user's request (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Album art (P13) and translation (P14) are complete (2026-12-27). Search is a view of its own, with operators and saved searches (2026-12-28). P7 is in progress: only the network in Home (step 7) and "Other versions" are left. One hardware check is left for later.
+**Status:** P1 to P6 complete (P6 on 2027-01-01). P8 complete (2026-12-25). The GitHub repository is set up (2026-12-27). Renamed to Kvil (2026-12-27). Album art (P13) and translation (P14) are complete (2026-12-27). Search is a view of its own, with operators and saved searches (2026-12-28). P7 is in progress: only the network in Home (step 7) and "Other versions" are left. One hardware check is left for later.
 
 ## Done: the groove test
 **Status:** complete (2026-12-31). The framework is in `Tools/ABTest`, with 11 tests. It no longer blocks other tasks.
@@ -66,7 +66,7 @@ Differences this small are common by chance. No pattern was found for quiet or l
 - [x] P3 — Audio decoding, local playback and gapless playback. (One hardware check left, see Checks for later.)
 - [x] P4 — Browse UI, file browser (UI-011–UI-018), Now Playing and macOS media controls.
 - [x] P5 — Full pass (SHA-256, R128/ReplayGain, groove data), sidecar logs and normalization.
-- [ ] P6 — WiiM UPnP server/control point and device volume.
+- [x] P6 — WiiM UPnP server/control point and device volume. Complete (2027-01-01). Coming back after losing the network (WIIM-029) is listed under "Before the public alpha".
 - [ ] P7 — Local recommendations (REC-001 to REC-016, D-079, D-081, TBD-021, `Specs/RECOMMENDATIONS.md`), star ratings (UI-044, UI-045), and tagging albums with language (META-026, D-080). Started 2026-12-27.
 - [x] P8 — Metal vinyl rendering, including depth maps from groove data. (Reviewed again before the public alpha.)
 - [ ] P9 — Hardening, privacy/security and packaging.
@@ -188,7 +188,7 @@ Differences this small are common by chance. No pattern was found for quiet or l
 - **Tests:** `Scripts/test.sh`, 273 pass. No test from before this step was changed.
 - **Also fixed:** a crash when a device hung up just as a connection opened. The fault was in the code from P6 part A.
 - **Then changed:** with only the WiiM let in, Kvil disappeared from the WiiM Home app, because the phone fetches the library itself. Kvil now asks once when a new device browses (`DeviceAccess.swift`, `Neighbours.swift`, `SharingPrompt.swift`). The log shows that the app browses as soon as it has found Kvil, so the question can come before the user opens Kvil there.
-- **Not yet:** see "Paused: P6 part B".
+- **Not yet:** see "Done: P6 part B".
 - **Decisions:** D-067, D-069 (replaces D-068).
 
 Do not begin a phase merely because it appears here. Confirm scope and dependencies first.
@@ -289,14 +289,14 @@ Complete (2026-12-25). `Scripts/test.sh`: 303 tests pass. Decisions: D-070 to D-
   - [x] Checked by the user (2026-12-30).
 - [x] **The More button as large as the other three** (UI-001), 2026-12-30. Asked for by the user. A test measures them.
 
-## Paused: P6 part B, the media server
-Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the WiiM Home app. Each step is its own small branch, merged when the user has checked it.
+## Done: P6 part B, the media server
+Complete (2027-01-01). Each step is its own small branch, merged when the user has checked it.
 - [x] **Stricter access** (SRV-002, SRV-003, D-069, D-091), 2026-12-30. No answers over a VPN or to requests meant for another address, and a WiiM is asked about like other devices. A question goes away after 2 minutes. Messages on the network that are not searches for Kvil cost no look at the Mac's networks (PERF-004).
   - [x] Checked by the user on the real devices (2026-12-30): the WiiM Home app finds Kvil and opens it after a question for the phone, and a restart brings up no new question. Playback to the WiiM works without one. The first time, Kvil had to be forgotten in the app and the app restarted before the question came.
 - [x] **Steady servers** (SRV-002, WIIM-008), 2026-12-30. Each of Kvil's two servers takes at most 48 connections, 12 from one device. A server that the system ends is started again, and playback keeps its addresses.
   - **Files:** `HTTPServer.swift`, `MediaServer.swift`, `LibraryServer.swift`, `WiiMSink.swift`.
   - **Tests:** `ServerLimitTests.swift` and `WiiMServerLossTests.swift` (new), and two more in `LibraryServerTests.swift`. No existing test was changed.
-  - [ ] The user checks that music goes on after a pause of at least 15 minutes on the WiiM.
+  - [x] Checked by the user (2027-01-01): music goes on after a pause of at least 15 minutes on the WiiM.
   - Settings now says "Sharing is not working right now. Kvil keeps trying.", because Kvil tries again by itself. With the user's approval, the two tests that expected the old words were changed (2026-12-30).
 - [x] **Step 3, `server-browse`** (WIIM-001, SRV-003, SRV-004), 2026-12-30. Artists, albums, genres, favorites and recently added, with covers. Original files, never converted. Follows the filters for lossy music and singles, does not count towards the play history, and is read-only. See `Specs/UPnP.md`.
   - **Access:** fetching a track or album art brings up the question for a new device too (D-069). Approved by the user.
@@ -315,7 +315,7 @@ Paused by the user on 2026-12-25. Until step 3 is done, Kvil looks empty in the 
   - **Not now:** buttons to allow or refuse a device in the notification itself. The user decided to leave it as it is (2026-12-30).
   - **Files:** `Notices.swift` (new), `HTTPServer.swift`, `LibraryServer.swift`, `SharingSettings.swift`, `SharingPrompt.swift`, `SettingsView.swift`, `AppSession.swift` and `KvilApp.swift`. `SharingPolicy`, `DeviceAccess` and `isPublic` are unchanged, and so is the database.
   - **Tests:** two more in `LibraryServerTests.swift` and five in `SettingsPageTests.swift`. No existing test was changed.
-- [ ] **A queued album without a gap on the WiiM** (WIIM part A). The WiiM refuses to add to its playlist with error 501. Find the format it accepts (`Specs/UPnP.md`).
+- [x] **A queued album without a gap on the WiiM** (WIIM part A). Closed without a change: the user accepts the gap as it is (2027-01-01), after listening to it, and reports a bug if it ever bothers them. The WiiM refuses to add to its playlist with error 501, and the format it accepts is not known (`Specs/UPnP.md`).
 
 ## Navigation
 Two problems reported by the user (2026-12-28). Both are to be fixed before the test of Home (P7, step 5), because they affect testing.
@@ -668,7 +668,7 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   3. Turn it on in the app, for the whole library. Result (2026-12-23): 267 new files in 95 seconds. Names, sizes and dates of all other files are unchanged, and so are the contents of the logs. A restart writes nothing.
 
 ### P6 part A — Play to a WiiM
-- **Status:** complete (2026-12-25), except for the gap before a queued album.
+- **Status:** complete (2026-12-25). The gap before a queued album is accepted by the user (2027-01-01).
 - **Requirements:** WIIM-002, WIIM-003, WIIM-005 to WIIM-017, WIIM-020 to WIIM-028, AUD-017, KEY-002, KEY-004.
 - **Steps:**
   - [x] `Scripts/wiim-check.py`, which only reads. Tested against a fake device, not a real one.
@@ -691,11 +691,11 @@ Needs a real audio output, so it cannot be automated (TEST-001). Do it before P9
   - The response is good now.
   - 2b: 352.8 and 384 kHz play, 705.6 and 768 kHz do not. Changed since: these two are refused (D-062, TBD-014). Checked by the user: only the two up to 384 kHz are left in the library.
   - H: Kvil stops correctly. Changed since: the notice tells a lost network from a WiiM that does not answer, and tracks are not reported as skipped (D-061). Checked by the user: works. Wished for: coming back by itself (WIIM-029).
-  - A queued album follows, but with a gap of about 4 seconds. The WiiM refused to add it to its playlist. Changed since: about 2.5 seconds less. The WiiM gives the reason as error 501, "AddTracksInQueue error". When Kvil had to send a new playlist anyway, with both albums in it, the WiiM went from one album to the next by itself. **Open:** find the format the WiiM accepts, so that albums join without a gap (`Specs/UPnP.md`).
+  - A queued album follows, but with a gap of about 4 seconds. The WiiM refused to add it to its playlist. Changed since: about 2.5 seconds less. The WiiM gives the reason as error 501, "AddTracksInQueue error". When Kvil had to send a new playlist anyway, with both albums in it, the WiiM went from one album to the next by itself. The format the WiiM accepts is not known (`Specs/UPnP.md`). The user accepts the gap (2027-01-01).
 - **Tests:** `Scripts/test.sh`, 237 pass (38 new). No test from before P6 was changed. The fake WiiM is `Tests/KvilPlaybackTests/FakeWiiM.swift`. A self-signed certificate and Bonjour were checked by hand with stand-ins on this Mac.
 - **Also added:** the Now Playing page with the queue (UI-038, requested by the user). The view that fills the window is now called Full Window Player. Checked by the user: works.
 - **Last check by the user (2026-12-25):** a queued album follows on the WiiM, and works very well.
-- **Waiting for the user's answer:** a script, run by the user, that tries ways of adding tracks to the WiiM's playlist, to remove the gap. The `Bugs` folder for bug reports, asked about at the same time, exists.
+- **Not needed:** a script that tries ways of adding tracks to the WiiM's playlist, because the user accepts the gap (2027-01-01). The `Bugs` folder for bug reports, asked about at the same time, exists.
 - **Also fixed:** on pages without albums, the playback bar floated in the middle of the window (UI-037, reported by the user).
 - **Decisions:** D-054 to D-062.
 - **Part B:** the media server for other streamers (WIIM-001, SRV-001 to SRV-004), in small branches: known networks, `server-discovery`, `server-browse`, `server-background`.
