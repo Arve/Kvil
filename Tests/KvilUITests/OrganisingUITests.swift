@@ -128,6 +128,17 @@ struct FolderTreeTests {
 struct InfoEditorTests {
     private func track(_ id: Int64) -> TrackDetails { TrackDetails(id: id, path: "/m/\(id).flac", tags: [:]) }
 
+    @Test("META-032: half and double are offered before the other tempos are known, if they are allowed")
+    func tempoBeforeAnalysis() throws {
+        func choices(_ stored: TrackTempo) throws -> [Double]? {
+            try #require(InfoEditor([track(1)], tempo: stored)).tempo?.choices
+        }
+        #expect(try choices(TrackTempo(measured: 55)) == [27.5, 55, 110])
+        #expect(try choices(TrackTempo(measured: 30)) == [30, 60])
+        #expect(try choices(TrackTempo(measured: 210)) == [105, 210])
+        #expect(try choices(TrackTempo()) == [])
+    }
+
     @Test("META-032: one of the likely tempos or another number can be chosen, and undone")
     func tempo() throws {
         let stored = TrackTempo(measured: 142.4, likely: [47.5, 71.2, 284.8])

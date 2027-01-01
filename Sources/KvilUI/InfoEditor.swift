@@ -84,8 +84,13 @@ final class InfoEditor: Identifiable {
         private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
         var isValid: Bool { trimmed.isEmpty || result != nil }
         var isChanged: Bool { text != (stored.chosen.map(Self.text) ?? "") }
-        /// The measured one is among them, because it can be chosen again.
-        var choices: [Double] { (stored.likely + [stored.measured].compactMap(\.self)).sorted() }
+        /// The measured one is among them, because it can be chosen again. Half and double are always offered,
+        /// also when the track was analysed before the others were stored.
+        var choices: [Double] {
+            guard let measured = stored.measured else { return stored.likely.sorted() }
+            let others = stored.likely.isEmpty ? [measured / 2, measured * 2] : stored.likely
+            return (others.filter(TrackTempo.allowed.contains) + [measured]).sorted()
+        }
         var note: String? {
             guard isValid else { return String(localized: "Use a number from 20 to 400") }
             guard !trimmed.isEmpty, let measured = stored.measured else { return nil }
