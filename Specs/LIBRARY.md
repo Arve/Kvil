@@ -32,6 +32,7 @@ Key invariants:
 - `AlbumArt.json`, beside the database, holds the log of the last run and what each online search answered. An answer counts only while the album has the same artist and title.
 - Opening an album on a network folder checks that folder for changes, at most every five minutes (LIB-008).
 - Schema 3 records which version of the tag reader last read each file. Raise `AudioFileReader.version` when more tags are read, and the next scan rereads older files once.
+- **Scan Everything Again** (LIB-014) needs no table of its own. `tag_reader = 0` makes the next scan read a file again, and `sound_version = -1` makes the full pass measure it from the beginning. New loudness values then win over those beside the music, because the database record matches the file (9.2). Tracks that failed are tried again.
 - A correction equal to the tag is not stored. A batch of corrections is applied completely or not at all, with one regrouping.
 - Folder rules match exact folders. The UI adds the subfolders before making a rule, so folders added later are not covered.
 - The full pass (`Loudness.swift`, `AudioMeasurer.swift`) reads each file into memory once, for fingerprint, loudness and groove data. It uses six files at a time, or one while music plays, and stops while a scan runs. Results are saved in batches of up to eight.

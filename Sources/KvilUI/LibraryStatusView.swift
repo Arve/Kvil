@@ -9,6 +9,7 @@ struct LibraryStatusView: View {
     var saver: AlbumArtSaver? = nil
     var showInFinder: ([String]) -> Void = { _ in }
 
+    @ViewState private var asksToScanAgain = false
     private var snapshot: LibrarySnapshot { model.snapshot }
 
     var body: some View {
@@ -19,6 +20,8 @@ struct LibraryStatusView: View {
                 if let failure = snapshot.failure {
                     Label(StoredText.translated(failure), systemImage: "exclamationmark.triangle")
                 }
+                Button("Scan Everything Again…") { asksToScanAgain = true }
+                    .disabled(snapshot.scan != nil || snapshot.roots.isEmpty)
             }
             Section("Folders") {
                 ForEach(snapshot.roots) { root in
@@ -61,6 +64,11 @@ struct LibraryStatusView: View {
         .toolbar {
             Button("Rescan", systemImage: "arrow.clockwise") { model.rescan() }
                 .disabled(snapshot.scan != nil)
+        }
+        .confirmationDialog("Scan everything again?", isPresented: $asksToScanAgain) {
+            Button("Scan Everything Again") { model.scanEverythingAgain() }
+        } message: {
+            Text(LibraryText.scanAgain)
         }
     }
 }
@@ -283,12 +291,24 @@ enum LibraryText {
         return Double(status.measured - status.soundWaiting) / Double(max(1, status.measured))
     }
 
+    static var scanAgain: String {
+        String(
+            localized:
+                "Kvil reads the tags of every file and measures every track again. This can take hours. Old values are used until there are new ones. What you have changed or chosen is kept, and your music files are not changed."
+        )
+    }
+
     static func loudness(_ status: LoudnessStatus) -> String {
         let (measured, total) = (status.measured.formatted(), count(status.total, "track", "tracks"))
         // Tracks measured before Kvil could analyse how they sound are read once more.
         if status.measured + status.failureCount >= status.total, status.soundWaiting > 0 {
             let analysed = (status.measured - status.soundWaiting).formatted()
             let all = count(status.measured, "track", "tracks")
+            if status.againWaiting > 0 {
+                return status.isPaused
+                    ? String(localized: "\(analysed) of \(all) measured again. Paused.")
+                    : String(localized: "\(analysed) of \(all) measured again")
+            }
             return status.isPaused
                 ? String(localized: "The sound of \(analysed) of \(all) analysed. Paused.")
                 : String(localized: "The sound of \(analysed) of \(all) analysed")

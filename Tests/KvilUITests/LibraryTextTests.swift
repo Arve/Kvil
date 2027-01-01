@@ -27,6 +27,16 @@ struct LibraryTextTests {
         #expect(LibraryText.loudness(status) == "Every track has been measured")
     }
 
+    @Test("LIB-014: a new scan of everything shows how far it has come")
+    func againProgress() {
+        var status = LoudnessStatus()
+        (status.total, status.measured, status.soundWaiting, status.againWaiting) = (10, 10, 6, 6)
+        #expect(LibraryText.loudness(status) == "4 of 10 tracks measured again")
+        #expect(abs(LibraryText.progress(status) - 0.4) < 0.001)
+        status.isPaused = true
+        #expect(LibraryText.loudness(status) == "4 of 10 tracks measured again. Paused.")
+    }
+
     @Test("The model opens an empty library and reports its state")
     func modelStarts() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

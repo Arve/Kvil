@@ -146,6 +146,19 @@ public actor Library {
         await publish()
     }
 
+    /// LIB-014: reads the tags of every file and measures every track again. Folders that are offline wait
+    /// until they are back.
+    public func scanEverythingAgain() async {
+        // Results from before must not be saved as new ones.
+        while let measuring {
+            measuring.cancel()
+            await measuring.value
+        }
+        await attempt { try await store.scanEverythingAgain() }
+        await rescan()
+        measureLoudness()
+    }
+
     /// A cheap check of one folder when it is opened (LIB-008).
     public func checkFolder(_ path: String) { enqueue(path, recursive: false) }
 

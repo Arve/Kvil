@@ -31,6 +31,20 @@ struct StatusPageTests {
         #expect(FileManager.default.fileExists(atPath: shop.rig.folder.appending(path: "music/Alpha/1.aiff").path))
     }
 
+    /// The question itself is a sheet, which could end up on the user's screen.
+    @Test("LIB-014: the overview offers to scan everything again, and the model starts it")
+    func scanEverythingAgain() async throws {
+        let shop = try await Shop()
+        let screen = Screen(LibraryStatusView(model: shop.rig.model, removedFromQueue: []) {}, height: 2_400)
+        await screen.waitFor("Scan Everything Again…")
+        let db = try Database(path: shop.rig.folder.appending(path: "db/Library.sqlite").path)
+        func wrong() -> Int { (try? db.query("SELECT count(*) FROM tracks WHERE genre = 'Wrong'") { $0.int(0) }.first) ?? -1 }
+        try db.script("UPDATE tracks SET genre = 'Wrong'")
+        #expect(wrong() > 0)
+        shop.rig.model.scanEverythingAgain()
+        #expect(await soon { wrong() == 0 })
+    }
+
     @Test("LIB-001: folders can be added from the overview, and from the toolbar when a folder is chosen")
     func addFolders() async throws {
         let shop = try await Shop()

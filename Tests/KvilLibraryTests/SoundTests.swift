@@ -290,6 +290,75 @@ struct SoundPassTests {
         #expect(await library.filesMeasured == 2)
     }
 
+    @Test("LIB-014: everything is read and measured again on request, also after a restart, and choices are kept")
+    func everythingAgain() async throws {
+        let folder = try TestFolder()
+        for name in ["1", "2"] { _ = try write(folder, "music/A/\(name).wav", [beat(120, seconds: 14)]) }
+        let before = try folder.contents("music")
+        var id: Int64 = 0
+        var right: [Double] = []
+        do {
+            let library = try library(folder)
+            await library.addRoot(folder.file("music"))
+            await library.waitUntilIdle()
+            id = try #require(try await library.tracks().first?.id)
+            await library.correct([id], [.title: .value("Mine")])
+            await library.setTempo(id, 77)
+            right = try await library.store.loudnessValues()
+            try await library.store.makeEverythingWrong()
+            // An ordinary scan trusts what it has.
+            await library.rescan()
+            await library.waitUntilIdle()
+            #expect(try await library.store.loudnessValues() == [-99, -99])
+
+            await library.setMeasuringPaused(true)
+            await library.scanEverythingAgain()
+            await library.waitUntilIdle()
+            #expect(try await library.store.genres() == [nil, nil])
+            let status = try await library.store.loudnessStatus()
+            #expect(status.againWaiting == 2 && status.measured == 2 && status.failureCount == 0)
+            // The old values serve until there are new ones.
+            #expect(try await library.store.loudnessValues() == [-99, -99])
+            #expect(try await library.store.sound(id) != nil)
+        }
+        let library = try library(folder)
+        await library.start()
+        await library.waitUntilIdle()
+        #expect(await library.filesMeasured == 2)
+        #expect(try await library.store.loudnessValues() == right)
+        let status = try await library.store.loudnessStatus()
+        #expect(status.againWaiting == 0 && status.soundWaiting == 0 && status.measured == 2)
+        let track = try #require(try await library.tracks().first { $0.id == id })
+        let tempo = try await library.tempo(id)
+        #expect(track.title == "Mine" && tempo.chosen == 77)
+        #expect(!tempo.likely.isEmpty)
+        #expect(try folder.contents("music") == before)
+    }
+
+    @Test("LIB-014: files that failed are tried again, and a file that is damaged now loses its old values")
+    func failuresAgain() async throws {
+        let folder = try TestFolder()
+        for name in ["1", "2"] { _ = try write(folder, "music/A/\(name).wav", [beat(120, seconds: 8)]) }
+        let library = try library(folder)
+        await library.addRoot(folder.file("music"))
+        await library.waitUntilIdle()
+        try await library.store.failFirst()
+        #expect(try await library.store.loudnessStatus().failureCount == 1)
+        await library.scanEverythingAgain()
+        await library.waitUntilIdle()
+        let status = try await library.store.loudnessStatus()
+        #expect(status.measured == 2 && status.failureCount == 0)
+
+        let id = try #require(try await library.tracks().first?.id)
+        try await library.store.scanEverythingAgain()
+        let pending = try #require(try await library.store.nextToMeasure(album: nil, except: [], offline: []))
+        #expect(pending.id == id && pending.isAgain && !pending.needsOnlySound)
+        try await library.store.save([(pending, .failure(.failed("Damaged")))])
+        #expect(try await library.store.loudnessStatus().failureCount == 1)
+        #expect(try await library.store.sound(id) == nil)
+        #expect(try await library.store.loudnessValues().count == 1)
+    }
+
     @Test("Section 9.2: a changed file loses its sound, and gets a new one")
     func changed() async throws {
         let folder = try TestFolder()
@@ -318,6 +387,30 @@ extension LibraryStore {
     /// As after an update: the old values are there until the track is analysed again.
     fileprivate func makeSoundsOld() throws {
         try db.script("UPDATE tracks SET sound_version = \(Sound.version - 1);")
+    }
+
+    /// As if an earlier version had got everything wrong, also in the results beside the music.
+    fileprivate func makeEverythingWrong() throws {
+        try db.script(
+            """
+            UPDATE measurements SET loudness = -99;
+            UPDATE tracks SET genre = 'Wrong';
+            DELETE FROM likely_tempos;
+            INSERT INTO log_values SELECT id, 'old', -55, 1, -55, full_fingerprint FROM tracks;
+            """)
+    }
+    fileprivate func failFirst() throws {
+        try db.script(
+            """
+            UPDATE tracks SET measurement_state = 'failed', measurement_error = 'Damaged'
+            WHERE id = (SELECT min(id) FROM tracks);
+            """)
+    }
+    fileprivate func loudnessValues() throws -> [Double] {
+        try db.query("SELECT loudness FROM measurements ORDER BY track_id") { $0.double(0) }
+    }
+    fileprivate func genres() throws -> [String?] {
+        try db.query("SELECT genre FROM tracks ORDER BY id") { $0.optionalString(0) }
     }
 
     fileprivate func measuredAt() throws -> [Double] {

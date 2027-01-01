@@ -319,6 +319,12 @@
 "The services could not be reached." = "Tenestene var ikkje tilgjengelege.";
 "The sound of %@ of %@ analysed" = "Lyden til %@ av %@ er analysert";
 "The sound of %@ of %@ analysed. Paused." = "Lyden til %@ av %@ er analysert. Sett på pause.";
+"%@ of %@ measured again" = "%@ av %@ er målte på nytt";
+"%@ of %@ measured again. Paused." = "%@ av %@ er målte på nytt. Sett på pause.";
+"Scan Everything Again" = "Skann alt på nytt";
+"Scan Everything Again…" = "Skann alt på nytt …";
+"Scan everything again?" = "Vil du skanne alt på nytt?";
+"Kvil reads the tags of every file and measures every track again. This can take hours. Old values are used until there are new ones. What you have changed or chosen is kept, and your music files are not changed." = "Kvil les taggane i alle filer og måler alle spor på nytt. Det kan ta fleire timar. Gamle verdiar blir brukte til det finst nye. Det du har endra eller valt, blir teke vare på, og musikkfilene dine blir ikkje endra.";
 "There is already a saved search with this name." = "Det finst allereie eit lagra søk med dette namnet.";
 "There is no saved search with this name." = "Det finst ikkje noko lagra søk med dette namnet.";
 "These saved searches include it, and will stop working:" = "Desse lagra søka inneheld det, og sluttar å verke:";

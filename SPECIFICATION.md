@@ -1,7 +1,7 @@
 # Kvil — Product and Technical Specification
 
 **Specification ID:** LMP-SPEC  
-**Version:** 0.61.0  
+**Version:** 0.62.0  
 **Status:** Draft — requirements baseline  
 **Platform:** macOS  
 **Primary implementation language:** Swift
@@ -61,6 +61,7 @@ Requirements have stable identifiers. Preserve them when implementing or discuss
 | LIB-001 | The user MUST be able to select one or more local music folders. |
 | LIB-002 | Selected folders MUST be monitored for changes. |
 | LIB-003 | The user MUST be able to initiate a full rescan. |
+| LIB-014 | The user MUST be able to have the tags of every file read again and every track measured again, also when the files have not changed. The application MUST ask first and say that it can take hours. Old values MUST stay in use until there are new ones, and the work MUST go on after a restart. Corrections, choices and history MUST be kept (META-002). Files in folders that are offline wait until the folder is back. |
 | LIB-004 | Original audio files MUST NOT be modified. |
 | LIB-005 | Metadata corrections MUST be stored separately from original files. |
 

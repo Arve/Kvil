@@ -33,6 +33,8 @@ public struct LoudnessStatus: Equatable, Sendable {
     public var total = 0
     /// Measured tracks whose sound still has to be analysed.
     public var soundWaiting = 0
+    /// Those of them that are measured from the beginning, because the user asked for it.
+    public var againWaiting = 0
     public var isPaused = false
     public var isRunning = false
     public var temporary = 0
@@ -227,6 +229,8 @@ struct PendingTrack: Sendable {
     var stamp: FileStamp
     /// Measured before Kvil analysed how tracks sound.
     var needsOnlySound = false
+    /// Measured before, but the user wants new values (LIB-014).
+    var isAgain = false
 }
 
 /// What reading one file gave.
@@ -250,6 +254,21 @@ extension LibraryStore {
         }
     }
 
+    /// LIB-014: every file counts as read by an older version, so the old values serve until there are new
+    /// ones, and the work goes on after a restart.
+    func scanEverythingAgain() throws {
+        try db.transaction {
+            try db.run("UPDATE tracks SET tag_reader = 0")
+            try db.run("UPDATE tracks SET sound_version = -1 WHERE measurement_state = 'measured'")
+            try db.run(
+                """
+                UPDATE tracks SET measurement_state = 'not_measured', measurement_error = NULL
+                WHERE measurement_state = 'failed'
+                """)
+            try db.run("UPDATE roots SET scan_pending = 1")
+        }
+    }
+
     /// The next track without current values, of one album or of all. When all have them, the next
     /// whose sound has not been analysed.
     func nextToMeasure(album: Int64?, except: Set<Int64>, offline: [String]) throws -> PendingTrack? {
@@ -263,7 +282,7 @@ extension LibraryStore {
         func next(_ index: String, _ condition: String, _ order: String, onlySound: Bool) throws -> PendingTrack? {
             try db.query(
                 """
-                SELECT t.id, t.path, t.album_id, t.size, t.modified FROM tracks t \(index)
+                SELECT t.id, t.path, t.album_id, t.size, t.modified, t.sound_version < 0 FROM tracks t \(index)
                 WHERE \(condition) AND \(Self.visible)
                     \(album == nil ? "AND ?1 IS NULL" : "AND t.album_id = ?1")
                     AND t.id NOT IN (SELECT value FROM json_each(?2))
@@ -275,7 +294,7 @@ extension LibraryStore {
                 PendingTrack(
                     id: $0.int64(0), path: $0.string(1), album: $0.optionalInt64(2),
                     stamp: FileStamp(size: $0.int64(3), modified: $0.double(4)),
-                    needsOnlySound: onlySound)
+                    needsOnlySound: onlySound && !$0.bool(5), isAgain: $0.bool(5))
             }.first
         }
         if let track = try next(
@@ -305,12 +324,14 @@ extension LibraryStore {
                     try save(nil, of: track.id)  // Its other values are still valid.
                 case .success(.sound(let sound)): try save(sound, of: track.id)
                 case .failure(.failed(let reason)):
+                    try discardMeasurement(track.id)
                     try db.run(
                         "UPDATE tracks SET measurement_state = 'failed', measurement_error = ? WHERE id = ?",
                         reason, track.id)
                 case .success(.full(var new)):
-                    // Values beside the music win if they are for exactly this audio (9.2).
-                    if let (loudness, range, peak) = try db.query(
+                    // Values beside the music win if they are for exactly this audio (9.2), unless the user
+                    // wants new ones.
+                    if !track.isAgain, let (loudness, range, peak) = try db.query(
                         """
                         SELECT loudness, loudness_range, true_peak FROM log_values
                         WHERE track_id = ? AND fingerprint = ?
@@ -495,11 +516,13 @@ extension LibraryStore {
             if state == "measured" { status.measured = count }
             if state == "failed" { status.failureCount = count }
         }
-        status.soundWaiting = try db.query(
-            """
-            SELECT count(*) FROM tracks t WHERE t.measurement_state = 'measured'
-                AND t.sound_version < \(Sound.version) AND \(Self.visible)
-            """) { $0.int(0) }.first ?? 0
+        (status.soundWaiting, status.againWaiting) =
+            try db.query(
+                """
+                SELECT count(*), ifnull(sum(t.sound_version < 0), 0) FROM tracks t
+                WHERE t.measurement_state = 'measured'
+                    AND t.sound_version < \(Sound.version) AND \(Self.visible)
+                """) { ($0.int(0), $0.int(1)) }.first ?? (0, 0)
         status.failures = try db.query(
             """
             SELECT t.path, t.measurement_error FROM tracks t

@@ -472,6 +472,7 @@ public final class LibraryModel {
 
     func removeFolder(_ root: LibraryRoot) { perform { await $0.removeRoot(root.id) } }
     func rescan() { perform { await $0.rescan() } }
+    func scanEverythingAgain() { perform { await $0.scanEverythingAgain() } }
 
     func answer(_ suggestion: GroupingSuggestion, accept: Bool) {
         perform { await $0.answer(suggestion, accept: accept) }

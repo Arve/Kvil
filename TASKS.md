@@ -493,6 +493,10 @@ Two problems reported by the user (2026-12-28). Both are to be fixed before the 
   - Every track is analysed again, once (`Sound.version` 3). The record does not use the tempo, but the synthwave landscape does.
   - **Files:** `Sound.swift`. **Tests:** five new in `SoundTests.swift`. The ones for triplets, dotted rhythms, the long pattern and busy music fail without the changes. No existing test was changed.
 
+- [ ] **Scan everything again** (LIB-014). Asked for by the user, who approved the plan (2027-01-01). Built (2027-01-01). Waiting for the user's check.
+  - **Now:** the overview of the library has **Scan Everything Again…**, which asks first. The database has the same format as before.
+  - **Files:** `Library.swift`, `Loudness.swift`, `LibraryModel.swift`, `LibraryStatusView.swift` and the translations. **Tests:** new ones in `SoundTests.swift`, `LibraryTextTests.swift` and `StatusPageTests.swift`. No existing test was changed.
+
 - [ ] **Choose the tempo of a track** (META-032, D-098). Asked for by the user, who approved the plan (2027-01-01). Built (2027-01-01) on the same branch, so that the library is analysed only once more. Waiting for the user's check.
   - **Now:** Edit Info has a tempo for one track at a time, with the likely ones in a menu, and a field for another number.
   - **Also fixed:** searches and similar albums did not notice when a track was analysed again, and kept the old values until Kvil was restarted or something else changed.
