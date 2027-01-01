@@ -549,3 +549,11 @@ Record settled product and technical decisions here. Each decision should have a
 - **Limits:** `#` alone is only a suggestion, and never counts in album titles, because it is also used for volumes. Editions beside each other (D-020, META-014) have overlapping numbers, and stay apart without a question.
 - **Consequences:** Two folders with different names are joined if their numbers go on. The user can undo it with Separate Albums. The version of the rules is kept in a number that SQLite sets aside for applications (`application_id`), so earlier versions of Kvil can still open the database.
 - **Requirements:** META-011, META-012, META-013, META-014, UI-012
+
+## D-097 — Needlecam is abandoned
+- **Status:** Rejected (2027-01-01) by the user, after trying it.
+- **Decision:** Kvil gets no ride inside the groove of the record. The idea was to draw the groove from the samples of the music, in time with it. Do not take it up again unless the user asks.
+- **Rationale:** It is too chaotic, and potentially harmful to people with photosensitive epilepsy until the sound is downsampled by at least 2048 (about 21 points a second at 44.1 kHz). That limit is the user's judgement from looking at it. It was not measured, and does not mean that 2048 is safe.
+- **Background:** At true speed, about 170 groove widths pass between two pictures at 60 a second, so the pictures have nothing in common. Another lens or place for the camera does not change that. Only a slower ride or fewer points do.
+- **Consequences:** Kvil was never changed. The test app is in `Tools/Needlecam` on the branch `needlecam`, which is not meant to be merged.
+- **Requirements:** None changed. VIN-002 and VIN-013 would have stood in the way.

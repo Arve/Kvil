@@ -30,3 +30,5 @@ Suggested in the discussion. The user has not decided on any of them.
 
 ## What already applies to Synthwave and Aurora
 VIN-013 asks for no flashes, a still picture with Reduce Motion, stillness when the music stops, and no cost while it is not shown. The suggestion is that all visualizers follow the same rules, with no cost when they are not shown.
+
+A picture drawn directly from the samples of the music flickers so fast that it can harm people with photosensitive epilepsy. That was one of the reasons to abandon Needlecam (D-097).

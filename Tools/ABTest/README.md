@@ -9,6 +9,7 @@ A small framework for tests of preference: two versions side by side, and the us
 **Tuning, with one version:** `TuneView` shows one picture and a slider for each `Parameter`, while a playlist plays. Every change is saved, and "End Test" closes the result. A test app gives it a `Tuning` (the parameters and where to save), the tracks, and a view that follows `TunedView`.
 
 - Start the app directly, not from an `async` main function. Otherwise nothing is ever loaded.
+- In an `MTKView`, use `currentDrawable` only inside the view's own `draw()`. Otherwise every picture can go to the same surface, and the window does not change. Counting drawn pictures does not show this: count those that macOS reports as shown.
 - Keep test apps and results outside git if they hold names from someone's library.
 - Never tell the user what separates the versions before the test has ended.
 
