@@ -25,6 +25,8 @@ Each track is divided into short, overlapping windows. The median and the spread
 
 - Volume is removed before the other measurements.
 - Half and double tempo are easily confused, so 70 and 140 BPM count as close. Music without a steady beat has an unknown tempo.
+- The tempo is the one where the music repeats best after one, two and four beats, and within a beat. Common tempos are preferred, but only to choose between half and double. Tempos at two thirds, three quarters, four thirds and three halves are compared only by how well they fit. In made-up rhythms, 6.5 % came out as something other than the tempo, its half or its double, against 18.7 % with version 1 (2027-01-01).
+- Known limits of the tempo: even triplets, where the beat is hardly louder than the rest (about 40 % wrong, against 83 % with version 1), music slower than about 60 BPM, and music that changes tempo, which still gets one number.
 - Major and minor keys are not used. They say little about mood.
 - Steadiness (constant pressure, or rising and falling) was tried and made the result worse, so it is not used.
 - Weights: tempo 0.5, loudness 0.3, all others 1.

@@ -44,6 +44,24 @@ private func beat(_ tempo: Double, seconds: Int, level: Float = 0.5) -> [Float] 
     }
 }
 
+/// Short bursts of noise at these places in a bar, counted in beats, with these strengths.
+private func rhythm(_ tempo: Double, _ bar: [(place: Double, strength: Float)], beats: Double, seconds: Int) -> [Float] {
+    var state = UInt32(1)
+    var samples = (0..<seconds * rate).map { 0.01 * sin(Float($0) * 0.06) }
+    let beat = Double(rate) * 60 / tempo
+    for number in 0..<Int(Double(samples.count) / (beat * beats)) + 1 {
+        for hit in bar {
+            let first = Int((Double(number) * beats + hit.place) * beat)
+            for i in first..<max(first, min(first + 6_000, samples.count)) {
+                state = state &* 1_664_525 &+ 1_013_904_223
+                let noise = Float(state >> 16) / 32_768 - 1
+                samples[i] += 0.4 * hit.strength * noise * Float(exp(-Double(i - first) / 800))
+            }
+        }
+    }
+    return samples
+}
+
 struct SoundTests {
     private func sound(_ channels: [[Float]]) throws -> Sound {
         let folder = try TestFolder()
@@ -67,6 +85,33 @@ struct SoundTests {
         #expect(abs(octaves - octaves.rounded()) < 0.03)
         #expect(sound[.beat] > 0.5)
         #expect(abs(Double(sound[.busy]) - expected / 60) < 0.3)
+    }
+
+    /// Half and double are allowed, but not three quarters or other parts of the tempo.
+    private func expectTempo(_ expected: Double, _ samples: [Float]) throws {
+        let found = Double(try sound([samples])[.tempo])
+        #expect(found > 0)
+        let octaves = log2(found / expected)
+        #expect(abs(octaves - octaves.rounded()) < 0.03, "\(found) instead of \(expected)")
+    }
+
+    // Not at 100: even triplets there are heard as 150, as before (`Specs/RECOMMENDATIONS.md`).
+    @Test("REC-002: triplets do not make the tempo three quarters of what it is", arguments: [126.0, 150])
+    func triplets(tempo: Double) throws {
+        let bar: [(Double, Float)] = [(0, 1), (1.0 / 3, 0.5), (2.0 / 3, 0.5)]
+        try expectTempo(tempo, rhythm(tempo, bar, beats: 1, seconds: 30))
+    }
+
+    @Test("REC-002: dotted rhythms do not change the tempo", arguments: [100.0, 126, 150])
+    func dotted(tempo: Double) throws {
+        let bar: [(Double, Float)] = [(0, 1), (0.75, 0.8), (1.5, 0.8)]
+        try expectTempo(tempo, rhythm(tempo, bar, beats: 2, seconds: 30))
+    }
+
+    @Test("REC-002: eighth notes are not taken for triplets", arguments: [84.0, 100, 126, 150])
+    func eighths(tempo: Double) throws {
+        let bar: [(Double, Float)] = [(0, 1), (0.5, 0.7), (1, 0.8), (1.5, 0.7)]
+        try expectTempo(tempo, rhythm(tempo, bar, beats: 2, seconds: 30))
     }
 
     @Test("REC-002: bass, brightness, noise and harmony are told apart")

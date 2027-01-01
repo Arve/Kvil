@@ -4,7 +4,7 @@ import Accelerate
 /// How a track sounds, apart from how loud it is (`Specs/RECOMMENDATIONS.md`).
 struct Sound: Equatable, Sendable {
     /// Raised when the numbers get another meaning, so that every track is analysed again.
-    static let version = 1
+    static let version = 2
 
     /// The order is that of the stored numbers. A change needs a new version.
     enum Feature: Int, CaseIterable {
@@ -337,23 +337,45 @@ final class SoundAnalyzer {
             windows += 1
         }
         guard windows > 0 else { return (0, 0) }
-        func strength(_ delay: Double) -> Double {
+        // Smoothed, so that a sharp peak between two moments is not missed.
+        let weights = [1.0, 6, 15, 20, 15, 6, 1]
+        var smooth = repetition
+        for i in 3..<delays - 3 {
+            smooth[i] = weights.indices.reduce(0) { $0 + weights[$1] * repetition[i + $1 - 3] } / 64
+        }
+        func value(_ values: [Double], _ delay: Double) -> Double {
             let i = Int(delay)
             guard i + 1 < delays else { return 0 }
-            let value = repetition[i] + (delay - Double(i)) * (repetition[i + 1] - repetition[i])
-            return value / Double(windows)
+            return (values[i] + (delay - Double(i)) * (values[i + 1] - values[i])) / Double(windows)
         }
-        var best = (tempo: 0.0, beat: 0.0, score: -1.0)
+        func strength(_ delay: Double) -> Double { value(smooth, delay) }
+        /// How well the music repeats after one, two and four beats, and within a beat. Three parts of a
+        /// beat also count, or triplets would seem to have another tempo.
+        func fit(_ tempo: Double) -> Double {
+            let delay = 60 * Self.perSecond / tempo
+            let parts = max(strength(delay / 2), 0.4 * (strength(delay / 3) + strength(2 * delay / 3)))
+            return strength(delay) + 0.5 * strength(2 * delay) + strength(4 * delay) + 0.3 * parts
+        }
+        var best = (tempo: 0.0, score: -Double.infinity)
         var tempo = 45.0
         while tempo <= 200 {
-            let delay = 60 * Self.perSecond / tempo
-            let sum = strength(delay) + 0.5 * strength(2 * delay) + 0.5 * strength(delay / 2)
-            // Common tempos are likelier.
-            let score = sum / 2 * exp(-0.5 * pow(log2(tempo / 110), 2) / 0.8)
-            if score > best.score { best = (tempo, max(strength(delay), 0), score) }
+            // Common tempos are likelier. This chooses between half and double.
+            let score = fit(tempo) * exp(-0.5 * pow(log2(tempo / 110), 2) / 0.8)
+            if score > best.score { best = (tempo, score) }
             tempo *= 1.004
         }
-        return (Float(best.tempo), Float(best.beat))
+        // Tempos that are easily confused with it are compared only by how well they fit. Below 55,
+        // four beats are longer than what is compared.
+        let first = best.tempo
+        best.score = fit(first)
+        for ratio in [2.0 / 3, 3.0 / 4, 4.0 / 3, 3.0 / 2] {
+            tempo = first * ratio * 0.98
+            while tempo <= first * ratio * 1.02 {
+                if (55...200).contains(tempo), fit(tempo) > best.score { best = (tempo, fit(tempo)) }
+                tempo *= 1.004
+            }
+        }
+        return (Float(best.tempo), Float(max(value(repetition, 60 * Self.perSecond / best.tempo), 0)))
     }
 
     /// The share of the movement in some bands that is slow, faster and so on.
