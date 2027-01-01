@@ -405,10 +405,15 @@ final class SoundAnalyzer {
             best = faster
         }
         var clear = value(repetition, 60 * Self.perSecond / best.tempo)
-        // Listeners tap twice as fast when the beat is slow and the music is busy. The beat is as clear as before.
-        if best.tempo < 88, busy >= 5.2 {
-            best = peak(near: best.tempo * 2, fit)
-            clear = max(clear, value(repetition, 60 * Self.perSecond / best.tempo))
+        // Many count the quick notes when the beat is slow and the music is not calm, two or three to a beat.
+        // Rather too fast than too slow: the user can choose another. The beat is as clear as before.
+        if best.tempo < 88, busy >= 4 {
+            let (double, triple) = (peak(near: best.tempo * 2, shortFit), peak(near: best.tempo * 3, shortFit))
+            let faster = triple.score > double.score ? triple : double
+            if faster.tempo <= 200 {
+                best = faster
+                clear = max(clear, value(repetition, 60 * Self.perSecond / best.tempo))
+            }
         }
 
         // What other listeners might say. Without the four beats, which are too long for slow tempos.

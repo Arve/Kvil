@@ -114,17 +114,22 @@ struct SoundTests {
         try expectTempo(165, rhythm(165, bar, beats: 12, seconds: 24))
     }
 
-    /// Four notes a beat, so 78 beats a minute are 5.2 hits a second.
+    /// Four notes a beat, so 60 beats a minute are 4 hits a second.
     @Test(
-        "REC-002: a slow tempo is doubled in busy music, but not in calmer music or from 88",
-        arguments: [(82.0, 164.0), (86, 172), (75, 75), (90, 90)])
-    func busyMusic(tempo: Double, expected: Double) throws {
-        let bar: [(Double, Float)] = [(0, 1), (0.25, 0.3), (0.5, 0.3), (0.75, 0.3)]
+        "REC-002: a slow tempo in busy music becomes double, or triple in triplets, but not above 200",
+        arguments: [
+            (75, false, 150), (86, false, 172), (90, false, 90), (58, true, 58), (62, true, 186), (75, true, 75),
+        ] as [(Double, Bool, Double)])
+    func busyMusic(tempo: Double, triplets: Bool, expected: Double) throws {
+        let bar: [(Double, Float)] =
+            triplets
+            ? [(0, 1), (1.0 / 3, 0.4), (2.0 / 3, 0.4), (5.0 / 6, 0.3)] : [(0, 1), (0.25, 0.3), (0.5, 0.3), (0.75, 0.3)]
         let sound = try sound([rhythm(tempo, bar, beats: 1, seconds: 30)])
         #expect(abs(Double(sound[.busy]) / (tempo * 4 / 60) - 1) < 0.02)
         #expect(abs(Double(sound[.tempo]) / expected - 1) < 0.02, "\(sound[.tempo]) instead of \(expected)")
         #expect(sound[.beat] >= TrackMeasurements.clearBeat)
-        #expect(sound.likelyTempos.contains { abs(Double($0) / (expected / 2) - 1) < 0.02 })
+        // The slow tempo can still be chosen.
+        #expect((sound.likelyTempos + [sound[.tempo]]).contains { abs(Double($0) / tempo - 1) < 0.02 })
     }
 
     @Test("META-032: half, double and a third are offered, the slowest first, and stored with the track")
